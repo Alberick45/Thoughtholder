@@ -1,3 +1,5 @@
+﻿import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
@@ -18,7 +20,7 @@ class UpdatesGroupScreen extends StatefulWidget {
 
 class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
   bool _isChecking = false;
-  String _installedVersionStr = 'Loading…';
+  String _installedVersionStr = 'Loadingâ€¦';
   AppInstalledVersion? _installedVersion;
 
   @override
@@ -127,8 +129,9 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
   void _showUpdatingModal(
     VersionManifest manifest,
     SettingsService settings,
-    BackgroundRecordingService recordingService,
-  ) {
+    BackgroundRecordingService recordingService, {
+    bool autoStart = true,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -151,11 +154,30 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
       ),
     );
 
+    if (!autoStart) return;
     AppUpdateService.instance.startUpdate(
       manifest: manifest,
       settings: settings,
       recordingService: recordingService,
     );
+  }
+
+  Future<void> _debugInstallFromFile(BuildContext context) async {
+    final settings = Provider.of<SettingsService>(context, listen: false);
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['exe','msi','apk']);
+    if (picked == null || picked.files.single.path == null) return;
+    final path = picked.files.single.path!;
+    final versionCtrl = TextEditingController(text: '9.9.2');
+    if (!context.mounted) return;
+    final ok = await showDialog<bool>(context: context, builder: (ctx)=>AlertDialog(
+      title: const Text('Debug install from file'),
+      content: Column(mainAxisSize: MainAxisSize.min, children:[Text(path, style: const TextStyle(fontSize: 12)), TextField(controller: versionCtrl, decoration: const InputDecoration(labelText:'Target version'))]),
+      actions:[TextButton(onPressed: ()=>Navigator.pop(ctx,false), child: const Text('Cancel')), FilledButton(onPressed: ()=>Navigator.pop(ctx,true), child: const Text('Install'))],
+    ));
+    if (ok != true || !context.mounted) return;
+    final manifest = VersionManifest(version: versionCtrl.text.trim(), build: 0, minSupportedBuild: 0, notes: const [], android: null, windows: null);
+    _showUpdatingModal(manifest, settings, Provider.of<BackgroundRecordingService>(context, listen: false), autoStart: false);
+    AppUpdateService.instance.debugInstallFromLocalFile(installerPath: path, version: versionCtrl.text.trim(), settings: settings);
   }
 
   Future<void> _createManualBackup(BuildContext context) async {
@@ -377,21 +399,33 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  height: 44,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _createManualBackup(context),
-                    icon: Icon(Icons.backup_outlined, color: colors.text, size: 18),
-                    label: Text(
-                      'Back up database now',
-                      style: TextStyle(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: colors.line),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _createManualBackup(context),
+                      icon: Icon(Icons.backup_outlined, color: colors.text, size: 18),
+                      label: Text(
+                        'Back up database now',
+                        style: TextStyle(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: colors.line),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
                     ),
                   ),
-                ),
+                  if (kDebugMode || const bool.fromEnvironment('DEBUG_INSTALL')) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _debugInstallFromFile(context),
+                        icon: Icon(Icons.bug_report_outlined, color: colors.text, size: 18),
+                        label: Text('Debug: install from file', style: TextStyle(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                        style: OutlinedButton.styleFrom(side: BorderSide(color: colors.line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                      ),
+                    ),
+                  ],
               ],
             ),
           ),
@@ -444,4 +478,5 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
     );
   }
 }
+
 

@@ -5,6 +5,8 @@
   [Parameter(Mandatory=$true)][string]$OldExePath,
   [Parameter(Mandatory=$true)][string]$ResultPath,
   [Parameter(Mandatory=$true)][string]$LogPath
+  ,
+  [Parameter(Mandatory=$false)][string]$Version = "unknown"
 )
 $ErrorActionPreference = 'Continue'
 function W([string]$m) {

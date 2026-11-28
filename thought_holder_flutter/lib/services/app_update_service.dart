@@ -670,6 +670,30 @@ class AppUpdateService extends ChangeNotifier {
   }
 
 
+  Future<void> debugInstallFromLocalFile({
+    required String installerPath,
+    required String version,
+    required SettingsService settings,
+  }) async {
+    _isCancelled = false;
+    _progress = const UpdateProgress(stage: UpdateStage.backingUp, statusMessage: 'Backing up thoughts and voice recordings...');
+    notifyListeners();
+    try {
+      final backup = await BackupService.instance.createBackup();
+      await settings.setLastBackupDate(backup.createdAt);
+      _progress = UpdateProgress(stage: UpdateStage.readyToInstall, statusMessage: 'Installing... ThoughtHolder will reopen', backupSummary: '${backup.ideaCount} thoughts saved');
+      notifyListeners();
+      final box = settings.box;
+      await box.put(_pendingUpdateTargetVersionKey, version);
+      await box.put(_pendingUpdateTargetBuildKey, 0);
+      await _launchWindowsInstallerHandoff(installerPath, version);
+    } catch (e, st) {
+      await _appendWindowsUpdateLog('Debug install failed: $e\n$st');
+      _progress = UpdateProgress(stage: UpdateStage.failed, statusMessage: 'Install failed', errorMessage: 'Could not start the installer: $e');
+      notifyListeners();
+    }
+  }
+
   Future<void> _launchWindowsInstallerHandoff(String installerPath, String version) async {
     final exePath = Platform.resolvedExecutable;
     final helperPath = windowsUpdateHelperPath;
@@ -677,34 +701,23 @@ class AppUpdateService extends ChangeNotifier {
     final resultPath = windowsUpdateResultPath;
     final appPid = pidFromCurrentProcess();
     await _appendWindowsUpdateLog('Preparing Windows handoff. exe=$exePath installer=$installerPath pid=$appPid version=$version');
-    try {
-      final data = await rootBundle.loadString('assets/updater/update_helper.ps1');
-      await File(helperPath).writeAsString(data, flush: true);
-      await _appendWindowsUpdateLog('Helper written: $helperPath');
-    } catch (e, st) {
-      await _appendWindowsUpdateLog('Helper write failed: $e\n$st');
-      rethrow;
-    }
-
+    final data = await rootBundle.loadString('assets/updater/update_helper.ps1');
+    await File(helperPath).writeAsString(data, flush: true);
+    await _appendWindowsUpdateLog('Helper written: $helperPath');
     final args = [
-      '-NoProfile',
-      '-ExecutionPolicy', 'Bypass',
-      '-File', helperPath,
-      '-AppPid', '$appPid',
-      '-InstallerPath', installerPath,
-      '-InstalledExePath', exePath,
-      '-OldExePath', exePath,
-      '-ResultPath', resultPath,
-      '-LogPath', logPath,
+      '-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',helperPath,
+      '-AppPid','$appPid','-InstallerPath',installerPath,'-InstalledExePath',exePath,'-OldExePath',exePath,'-ResultPath',resultPath,'-LogPath',logPath,'-Version',version,
     ];
-    final helper = await Process.start('powershell.exe', args, mode: ProcessStartMode.detached);
-    await _appendWindowsUpdateLog('helper started pid=${helper.pid}; verifying 2s');
+    // 'detached' gives powershell.exe no console and it exits without running
+    // the script; 'normal' works and the child outlives this process on Windows.
+    final helper = await Process.start('powershell.exe', args, mode: ProcessStartMode.normal);
+    helper.stdout.drain<void>();
+    helper.stderr.drain<void>();
+    await _appendWindowsUpdateLog('Helper started pid=${helper.pid}; verifying 2s');
     await Future.delayed(const Duration(seconds: 2));
     final alive = await _isWindowsProcessAlive(helper.pid);
     await _appendWindowsUpdateLog('Helper alive after 2s=$alive');
-    if (!alive) {
-      throw Exception('Helper process exited early. Log: $logPath');
-    }
+    if (!alive) { throw Exception('Could not start the installer. Helper exited early. Log: $logPath'); }
     _progress = UpdateProgress(stage: UpdateStage.readyToInstall, statusMessage: 'Installing... ThoughtHolder will reopen', backupSummary: _progress.backupSummary);
     notifyListeners();
     await Future.delayed(const Duration(seconds: 2));
