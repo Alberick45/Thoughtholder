@@ -1,3 +1,4 @@
+import 'achievement_service.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -378,13 +379,54 @@ class GamificationService extends ChangeNotifier {
     }
   }
 
-  Future<void> awardTriviaLevel(int level) async {
+  Future<({int xp,int coins})> awardTriviaAnswer({required int difficulty, required String questionId}) async {
     await init();
-    final key = 'trivia_level:$level:${_getTodayString()}';
-    await _grantCoinsOnce(key, EconomyConfig.triviaLevelXpReward > 0 ? EconomyConfig.triviaLevelCoinReward : EconomyConfig.triviaLevelCoinReward, 'trivia_level');
-    _totalXp += EconomyConfig.triviaLevelXpReward;
-    await _saveMetaKey('total_xp', '$_totalXp');
+    final today = _getTodayString();
+    final d = difficulty.clamp(1, 5);
+    final baseXp = EconomyConfig.triviaXpByDifficulty[d];
+    final baseCoins = EconomyConfig.triviaCoinsByDifficulty[d];
+    final xpKey = 'trivia_xp_day:$today';
+    final coinKey = 'trivia_coin_day:$today';
+    final xpUsed = int.tryParse((await _getMeta(xpKey)) ?? '0') ?? 0;
+    final coinsUsed = int.tryParse((await _getMeta(coinKey)) ?? '0') ?? 0;
+    final xpGrant = (EconomyConfig.triviaDailyXpCap - xpUsed).clamp(0, baseXp);
+    final coinGrant = (EconomyConfig.triviaDailyCoinCap - coinsUsed).clamp(0, baseCoins);
+    final idKey = 'trivia_ans:$questionId:$today';
+    if (_coinAwardsGranted.contains(idKey)) return (xp: 0, coins: 0);
+    if (xpGrant > 0) { _totalXp += xpGrant; await _saveMetaKey('total_xp', '$_totalXp'); await _saveMetaKey(xpKey, '${xpUsed + xpGrant}'); }
+    if (coinGrant > 0) { _coinBalance = await DatabaseHelper.instance.awardCoins(amount: coinGrant, reason: 'trivia_answer', refId: idKey, idempotencyKey: idKey); await _saveMetaKey(coinKey, '${coinsUsed + coinGrant}'); }
+    _coinAwardsGranted.add(idKey);
+    await _saveMetaKey('coin_awards_granted', jsonEncode(_coinAwardsGranted.toList()));
     notifyListeners();
+    return (xp: xpGrant, coins: coinGrant);
+  }
+
+  Future<({int xp,int coins})> awardTriviaLevelCompletion({required int rankLevel, required bool perfect}) async {
+    await init();
+    final today = _getTodayString();
+    final key = 'trivia_level:$rankLevel:$today';
+    if (_coinAwardsGranted.contains(key)) return (xp: 0, coins: 0);
+    final coinKey = 'trivia_coin_day:$today';
+    final coinsUsed = int.tryParse((await _getMeta(coinKey)) ?? '0') ?? 0;
+    var coins = EconomyConfig.triviaLevelCompletionBonusCoins + (perfect ? EconomyConfig.triviaPerfectLevelBonusCoins : 0);
+    coins = (EconomyConfig.triviaDailyCoinCap - coinsUsed).clamp(0, coins);
+    final xp = EconomyConfig.triviaLevelXpReward;
+    final xpKey = 'trivia_xp_day:$today';
+    final xpUsed = int.tryParse((await _getMeta(xpKey)) ?? '0') ?? 0;
+    final xpGrant = (EconomyConfig.triviaDailyXpCap - xpUsed).clamp(0, xp);
+    if (xpGrant > 0) { _totalXp += xpGrant; await _saveMetaKey('total_xp', '$_totalXp'); await _saveMetaKey(xpKey, '${xpUsed + xpGrant}'); }
+    if (coins > 0) { _coinBalance = await DatabaseHelper.instance.awardCoins(amount: coins, reason: 'trivia_level', refId: key, idempotencyKey: key); await _saveMetaKey(coinKey, '${coinsUsed + coins}'); }
+    _coinAwardsGranted.add(key);
+    await _saveMetaKey('coin_awards_granted', jsonEncode(_coinAwardsGranted.toList()));
+    notifyListeners();
+    return (xp: xpGrant, coins: coins);
+  }
+
+  Future<String?> _getMeta(String key) async {
+    final db = await DatabaseHelper.instance.database;
+    final rows = await db.query('gamification_meta', where: 'key=?', whereArgs: [key], limit: 1);
+    if (rows.isEmpty) return null;
+    return rows.first['value']?.toString();
   }
 
   /// Sets daily goal target. Part 1: user-settable per-day target (1-20).
@@ -525,6 +567,7 @@ class GamificationService extends ChangeNotifier {
     if (_mainGoalCompletedToday) return RewardEvent(level: level);
     _mainGoalCompletedToday = true;
     await _saveMetaKey(_mainGoalMetaKey, todayStr);
+    await AchievementService.instance.bump('main_days');
 
     final prevLevel = level;
     int xpAdded = 0;

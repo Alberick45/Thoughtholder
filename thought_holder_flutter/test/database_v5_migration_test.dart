@@ -70,7 +70,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     var versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 7);
+    expect(versionRows.first.values.first, 8);
 
     final thoughtCols = (await db.rawQuery('PRAGMA table_info(thoughts)'))
         .map((r) => r['name'])
@@ -99,7 +99,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 7);
+    expect(versionRows.first.values.first, 8);
 
     await db.close();
     await tempDir.delete(recursive: true);

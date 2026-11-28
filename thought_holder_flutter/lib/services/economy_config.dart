@@ -1,4 +1,4 @@
-class EconomyConfig {
+﻿class EconomyConfig {
   static const int dailyGoalCoinReward = 25;
   static const int levelUpCoinReward = 20;
   static const int mainGoalBonusXp = 10;
@@ -22,4 +22,14 @@ class EconomyConfig {
   static const int hint5050Cost = 10;
   static const int hintSkipCost = 15;
   static const int hintRevealCost = 20;
+
+  // v1.6.0 difficulty rewards: index 0 unused
+  static const List<int> triviaXpByDifficulty = [0, 5, 8, 12, 16, 20];
+  static const List<int> triviaCoinsByDifficulty = [0, 1, 2, 3, 4, 5];
+  static const int triviaLevelCompletionBonusCoins = 5;
+  static const int triviaPerfectLevelBonusCoins = 10;
+  static const int triviaDailyCoinCap = 40;
+  static const int triviaDailyXpCap = 50; // main XP cap; trivia rank uncapped
+  static const int triviaLevelsPerTier = 10;
+  static const int triviaQuestionsPerRankLevel = 5;
 }

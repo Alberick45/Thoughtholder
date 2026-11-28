@@ -18,7 +18,7 @@ class DatabaseMigrationService {
   DatabaseMigrationService._();
   static final DatabaseMigrationService instance = DatabaseMigrationService._();
 
-  static const int currentSchemaVersion = 7;
+  static const int currentSchemaVersion = 8;
   String? lastSafeBackupPath;
   String? migrationError;
 
@@ -325,6 +325,32 @@ class DatabaseMigrationService {
         await db.execute(
           'CREATE UNIQUE INDEX IF NOT EXISTS idx_coin_ledger_idempotency_key_unique ON coin_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL',
         );
+        break;
+
+      case 8:
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS trivia_rank (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS achievements (
+            id TEXT PRIMARY KEY,
+            unlocked_at INTEGER,
+            progress INTEGER DEFAULT 0
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS question_reports (
+            id TEXT PRIMARY KEY,
+            question_id TEXT NOT NULL,
+            reason TEXT,
+            created_at INTEGER NOT NULL
+          )
+        ''');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_question_reports_qid ON question_reports(question_id)');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_achievements_unlocked ON achievements(unlocked_at)');
         break;
 
       default:

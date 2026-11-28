@@ -95,10 +95,10 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 7,
+      version: 8,
       onCreate: (db, version) async {
         await _createDB(db, version);
-        await db.execute('PRAGMA user_version = 7');
+        await db.execute('PRAGMA user_version = 8');
       },
       onOpen: (db) async {
         await _onOpenDB(db);
@@ -297,6 +297,11 @@ CREATE TABLE coin_ledger (
   }
 
   Future<void> _onOpenDB(Database db) async {
+    await db.execute('CREATE TABLE IF NOT EXISTS trivia_rank (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    await db.execute('CREATE TABLE IF NOT EXISTS achievements (id TEXT PRIMARY KEY, unlocked_at INTEGER, progress INTEGER DEFAULT 0)');
+    await db.execute('CREATE TABLE IF NOT EXISTS question_reports (id TEXT PRIMARY KEY, question_id TEXT NOT NULL, reason TEXT, created_at INTEGER NOT NULL)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_question_reports_qid ON question_reports(question_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_achievements_unlocked ON achievements(unlocked_at)');
     // 1. Ensure thoughts columns exist
     final List<Map<String, dynamic>> tCols =
         await db.rawQuery('PRAGMA table_info(thoughts)');
