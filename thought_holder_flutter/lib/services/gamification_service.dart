@@ -391,7 +391,7 @@ class GamificationService extends ChangeNotifier {
     final coinsUsed = int.tryParse((await _getMeta(coinKey)) ?? '0') ?? 0;
     final xpGrant = (EconomyConfig.triviaDailyXpCap - xpUsed).clamp(0, baseXp);
     final coinGrant = (EconomyConfig.triviaDailyCoinCap - coinsUsed).clamp(0, baseCoins);
-    final idKey = 'trivia_ans:$questionId:$today';
+    final idKey = 'trivia_ans:$questionId';
     if (_coinAwardsGranted.contains(idKey)) return (xp: 0, coins: 0);
     if (xpGrant > 0) { _totalXp += xpGrant; await _saveMetaKey('total_xp', '$_totalXp'); await _saveMetaKey(xpKey, '${xpUsed + xpGrant}'); }
     if (coinGrant > 0) { _coinBalance = await DatabaseHelper.instance.awardCoins(amount: coinGrant, reason: 'trivia_answer', refId: idKey, idempotencyKey: idKey); await _saveMetaKey(coinKey, '${coinsUsed + coinGrant}'); }

@@ -24,8 +24,8 @@
   static const int hintRevealCost = 20;
 
   // v1.6.0 difficulty rewards: index 0 unused
-  static const List<int> triviaXpByDifficulty = [0, 5, 8, 12, 16, 20];
-  static const List<int> triviaCoinsByDifficulty = [0, 1, 2, 3, 4, 5];
+  static const List<int> triviaXpByDifficulty = [0, 1, 2, 3, 5, 8];
+  static const List<int> triviaCoinsByDifficulty = [0, 0, 0, 1, 2, 4];
   static const int triviaLevelCompletionBonusCoins = 5;
   static const int triviaPerfectLevelBonusCoins = 10;
   static const int triviaDailyCoinCap = 40;
