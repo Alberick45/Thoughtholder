@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
@@ -336,16 +336,27 @@ class AppUpdateService extends ChangeNotifier {
     String? message;
 
     if (pendingVersion != null && pendingVersion.isNotEmpty) {
+      final resultPath = windowsUpdateResultPath;
+      bool? helperOk;
+      int? helperExit;
+      try {
+        final rf = File(resultPath);
+        if (await rf.exists()) {
+          final obj = json.decode(await rf.readAsString());
+          if (obj is Map) { helperOk = obj['ok'] == true; helperExit = (obj['exitCode'] as num?)?.toInt(); }
+        }
+      } catch (_) {}
       final changed = seen != null && seen != current;
       if (changed || installed.versionName == pendingVersion) {
         message = 'Updated to v${installed.versionName}';
-        await _appendWindowsUpdateLog('Post-update: success. installed=$current pending=$pendingVersion+${pendingBuild ?? ''}');
+        await _appendWindowsUpdateLog('Post-update: success. installed=$current pending=$pendingVersion+${pendingBuild ?? ''} helperOk=$helperOk helperExit=$helperExit');
       } else {
-        message = 'Update did not install. See log';
-        await _appendWindowsUpdateLog('Post-update: version unchanged. installed=$current pending=$pendingVersion+${pendingBuild ?? ''} seen=$seen');
+        message = 'Update did not install';
+        await _appendWindowsUpdateLog('Post-update: failed/unchanged. installed=$current pending=$pendingVersion+${pendingBuild ?? ''} seen=$seen helperOk=$helperOk helperExit=$helperExit log=$windowsUpdateLogPath');
       }
       await box.delete(_pendingUpdateTargetVersionKey);
       await box.delete(_pendingUpdateTargetBuildKey);
+      try { final rf = File(resultPath); if (await rf.exists()) await rf.delete(); } catch (_) {}
     }
 
     await box.put(_lastInstalledVersionKey, current);
@@ -360,6 +371,16 @@ class AppUpdateService extends ChangeNotifier {
   String get windowsInstallerLogPath {
     final tempDir = Platform.environment['TEMP'] ?? Directory.systemTemp.path;
     return p.join(tempDir, 'thoughtholder-installer.log');
+  }
+
+  String get windowsUpdateResultPath {
+    final tempDir = Platform.environment['TEMP'] ?? Directory.systemTemp.path;
+    return p.join(tempDir, 'thoughtholder-update-result.json');
+  }
+
+  String get windowsUpdateHelperPath {
+    final tempDir = Platform.environment['TEMP'] ?? Directory.systemTemp.path;
+    return p.join(tempDir, 'thoughtholder-update-helper.ps1');
   }
 
   Future<void> _appendWindowsUpdateLog(String line) async {
@@ -633,27 +654,7 @@ class AppUpdateService extends ChangeNotifier {
         }
         await _updaterChannel.invokeMethod('installApk', {'filePath': downloadFile.path});
       } else if (Platform.isWindows) {
-        final installerLog = windowsInstallerLogPath;
-        final args = [
-          '/SILENT',
-          '/SUPPRESSMSGBOXES',
-          '/CLOSEAPPLICATIONS',
-          '/RESTARTAPPLICATIONS',
-          '/LOG="$installerLog"',
-        ];
-        await _appendWindowsUpdateLog('Launching installer: ${downloadFile.path}');
-        await _appendWindowsUpdateLog('Installer args: ${args.join(' ')}');
-        await _appendWindowsUpdateLog('Installer log: $installerLog');
-
-        final launched = await Process.start(
-          'cmd',
-          ['/c', 'start', '', downloadFile.path, ...args],
-          mode: ProcessStartMode.detached,
-        );
-        await _appendWindowsUpdateLog('Detached launcher started: pid=${launched.pid}');
-        await Future.delayed(const Duration(seconds: 2));
-        await _appendWindowsUpdateLog('Exiting app for installer handoff');
-        exit(0);
+        await _launchWindowsInstallerHandoff(downloadFile.path, manifest.version);
       }
     } catch (e, st) {
       await _appendWindowsUpdateLog('Install launch failed: $e\n$st');
@@ -665,6 +666,61 @@ class AppUpdateService extends ChangeNotifier {
         errorMessage: 'Could not launch installer: $e\nLog: ${windowsUpdateLogPath}',
       );
       notifyListeners();
+    }
+  }
+
+
+  Future<void> _launchWindowsInstallerHandoff(String installerPath, String version) async {
+    final exePath = Platform.resolvedExecutable;
+    final helperPath = windowsUpdateHelperPath;
+    final logPath = windowsUpdateLogPath;
+    final resultPath = windowsUpdateResultPath;
+    final appPid = pidFromCurrentProcess();
+    await _appendWindowsUpdateLog('Preparing Windows handoff. exe=$exePath installer=$installerPath pid=$appPid version=$version');
+    try {
+      final data = await rootBundle.loadString('assets/updater/update_helper.ps1');
+      await File(helperPath).writeAsString(data, flush: true);
+      await _appendWindowsUpdateLog('Helper written: $helperPath');
+    } catch (e, st) {
+      await _appendWindowsUpdateLog('Helper write failed: $e\n$st');
+      rethrow;
+    }
+
+    final args = [
+      '-NoProfile',
+      '-ExecutionPolicy', 'Bypass',
+      '-File', helperPath,
+      '-AppPid', '$appPid',
+      '-InstallerPath', installerPath,
+      '-InstalledExePath', exePath,
+      '-OldExePath', exePath,
+      '-ResultPath', resultPath,
+      '-LogPath', logPath,
+    ];
+    final helper = await Process.start('powershell.exe', args, mode: ProcessStartMode.detached);
+    await _appendWindowsUpdateLog('helper started pid=${helper.pid}; verifying 2s');
+    await Future.delayed(const Duration(seconds: 2));
+    final alive = await _isWindowsProcessAlive(helper.pid);
+    await _appendWindowsUpdateLog('Helper alive after 2s=$alive');
+    if (!alive) {
+      throw Exception('Helper process exited early. Log: $logPath');
+    }
+    _progress = UpdateProgress(stage: UpdateStage.readyToInstall, statusMessage: 'Installing... ThoughtHolder will reopen', backupSummary: _progress.backupSummary);
+    notifyListeners();
+    await Future.delayed(const Duration(seconds: 2));
+    await _appendWindowsUpdateLog('Exiting app after verified helper handoff');
+    exit(0);
+  }
+
+  int pidFromCurrentProcess() => pid;
+
+  Future<bool> _isWindowsProcessAlive(int pidToCheck) async {
+    try {
+      final r = await Process.run('tasklist', ['/FI', 'PID eq $pidToCheck', '/FO', 'CSV', '/NH']);
+      final out = '${r.stdout}';
+      return out.contains('"$pidToCheck"');
+    } catch (_) {
+      return false;
     }
   }
 }

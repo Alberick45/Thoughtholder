@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/update_config.dart';
@@ -446,7 +447,7 @@ class UpdatingModal extends StatelessWidget {
               // Step 4: Install and restart
               _buildStepRow(
                 title: 'Install and restart',
-                subtitle: isInstalling ? 'Launching platform installer…' : null,
+                subtitle: isInstalling ? 'Installing... ThoughtHolder will reopen' : null,
                 isDone: false,
                 isActive: isInstalling,
                 isFailed: isFailed && progress.statusMessage.contains('Install'),
@@ -492,6 +493,12 @@ class UpdatingModal extends StatelessWidget {
                     style: const TextStyle(fontSize: 13, color: Color(0xFFFF8A80)),
                   ),
                 ),
+                if (progress.errorMessage!.contains('Helper process exited early') || progress.errorMessage!.contains('Could not launch installer')) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, children: [
+                    OutlinedButton(onPressed: () { Process.start('explorer.exe', ['/select,${AppUpdateService.instance.windowsUpdateLogPath}']); }, child: const Text('Open log')),
+                  ]),
+                ],
               ],
 
               const SizedBox(height: 24),

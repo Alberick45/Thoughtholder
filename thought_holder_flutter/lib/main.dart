@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -265,8 +265,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   ? SnackBarAction(
                       label: 'Open log',
                       onPressed: () {
-                        final logPath = AppUpdateService.instance.windowsUpdateLogPath;
-                        Process.start('explorer.exe', ['/select,$logPath']);
+                        Process.start('explorer.exe', ['/select,${AppUpdateService.instance.windowsUpdateLogPath}']);
                       },
                     )
                   : null,

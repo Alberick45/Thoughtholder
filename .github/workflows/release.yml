@@ -1,4 +1,4 @@
-name: Release Pipeline
+﻿name: Release Pipeline
 
 on:
   push:
@@ -23,11 +23,7 @@ jobs:
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "Building ThoughtHolder version: $VERSION"
 
-          PUBSPEC_BUILD=$(awk -F'+' '/^version:/ {print $2; exit}' thought_holder_flutter/pubspec.yaml | tr -d ' \r')
-          BUILD_NUM=${{ github.run_number }}
-          if [ -n "$PUBSPEC_BUILD" ] && [ "$PUBSPEC_BUILD" -gt "$BUILD_NUM" ]; then
-            BUILD_NUM=$PUBSPEC_BUILD
-          fi
+          BUILD_NUM=$((100 + ${{ github.run_number }}))
           echo "BUILD_NUM=$BUILD_NUM" >> $GITHUB_ENV
           echo "Building ThoughtHolder build: $BUILD_NUM"
 
@@ -92,11 +88,7 @@ jobs:
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "Building ThoughtHolder version: $VERSION"
 
-          PUBSPEC_BUILD=$(awk -F'+' '/^version:/ {print $2; exit}' thought_holder_flutter/pubspec.yaml | tr -d ' \r')
-          BUILD_NUM=${{ github.run_number }}
-          if [ -n "$PUBSPEC_BUILD" ] && [ "$PUBSPEC_BUILD" -gt "$BUILD_NUM" ]; then
-            BUILD_NUM=$PUBSPEC_BUILD
-          fi
+          BUILD_NUM=$((100 + ${{ github.run_number }}))
           echo "BUILD_NUM=$BUILD_NUM" >> $GITHUB_ENV
           echo "Building ThoughtHolder build: $BUILD_NUM"
 
@@ -175,11 +167,7 @@ jobs:
           VERSION=${GITHUB_REF#refs/tags/v}
           echo "VERSION=$VERSION" >> $GITHUB_ENV
 
-          PUBSPEC_BUILD=$(awk -F'+' '/^version:/ {print $2; exit}' thought_holder_flutter/pubspec.yaml | tr -d ' \r')
-          BUILD_NUM=${{ github.run_number }}
-          if [ -n "$PUBSPEC_BUILD" ] && [ "$PUBSPEC_BUILD" -gt "$BUILD_NUM" ]; then
-            BUILD_NUM=$PUBSPEC_BUILD
-          fi
+          BUILD_NUM=$((100 + ${{ github.run_number }}))
           echo "BUILD_NUM=$BUILD_NUM" >> $GITHUB_ENV
           echo "Building ThoughtHolder build: $BUILD_NUM"
 
@@ -218,4 +206,6 @@ jobs:
             release_assets/thoughtholder-setup-${{ env.VERSION }}.exe
             release_assets/version.json
             release_assets/version-beta.json
+
+
 
