@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
+import 'game_widgets.dart';
 import '../thought_provider.dart';
 import '../services/economy_config.dart';
 import '../settings_service.dart';
@@ -93,55 +94,190 @@ class _SortGameScreenState extends State<SortGameScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ThoughtProvider>();
     final settings = context.watch<SettingsService>();
-    final buckets = provider.getOrderedBuckets(settings.bucketOrder).map((b)=>b['name'].toString()).where((n)=>n.toLowerCase()!='raw').where((n)=>n.toLowerCase().contains(_bucketQuery.toLowerCase())).toList();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Sort Game')),
-      body: _loading ? const Center(child: CircularProgressIndicator())
-        : _items.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children:[const Text('No unsorted items ready right now.'), const SizedBox(height:8), ElevatedButton(onPressed: _load, child: const Text('Refresh'))]))
-        : _index >= _items.length ? const Center(child: Text('Batch done'))
-        : SafeArea(child: ListView(padding: const EdgeInsets.all(16), children:[
-            Builder(builder: (ctx){
-              final s = ctx.watch<SettingsService>();
-              final today = s.sortGameSortedToday();
-              final need = EconomyConfig.sortBatchSize;
-              return Text('Item ${_index+1}/${_items.length}  •  Today sorted: $today/$need for coins (cap ${EconomyConfig.dailySortCoinCap}/day)', style: const TextStyle(fontSize: 12));
-            }),
-            const SizedBox(height: 12),
-            Card(child: SizedBox(height: 170, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
-              Expanded(child: SingleChildScrollView(child: Text((_items[_index]['content'] ?? '').toString(), style: const TextStyle(fontSize: 18), maxLines: _expanded ? null : 4, overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis))),
-              Align(alignment: Alignment.centerRight, child: TextButton(onPressed: ()=>setState(()=>_expanded=!_expanded), child: Text(_expanded ? 'Show less' : 'Read more'))),
-            ])))),
-            const SizedBox(height: 12),
-            Text('Sorted this batch: ${_sortedIds.length}', style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 8),
-            TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search buckets...', isDense: true, border: OutlineInputBorder()), onChanged: (v)=>setState(()=>_bucketQuery=v)),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 180,
-              child: buckets.isEmpty
-                ? const Center(child: Text('No buckets match. Create one.'))
-                : ListView.builder(
-                    itemCount: buckets.length,
-                    itemBuilder: (ctx, i) {
-                      final b = buckets[i];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: ElevatedButton(onPressed: ()=>_assign(b), child: Align(alignment: Alignment.centerLeft, child: Text(b))),
-                      );
-                    },
+    final colors = AppColors.of(settings.theme);
+    final buckets = provider
+        .getOrderedBuckets(settings.bucketOrder)
+        .map((b) => b['name'].toString())
+        .where((n) => n.toLowerCase() != 'raw')
+        .where((n) => n.toLowerCase().contains(_bucketQuery.toLowerCase()))
+        .toList();
+
+    Widget body;
+    if (_loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_items.isEmpty) {
+      body = _emptyState(colors, Icons.inbox_outlined, 'All caught up',
+          'No unsorted thoughts are ready right now. Capture some more, or check back after the cooldown.',
+          action: FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')));
+    } else if (_index >= _items.length) {
+      body = _emptyState(colors, Icons.check_circle_outline, 'Batch done', 'Nice sorting.');
+    } else {
+      body = SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              children: [
+                _progressCard(colors, settings),
+                const SizedBox(height: 14),
+                _thoughtCard(colors),
+                SectionTitle('Where does it go?', colors: colors),
+                TextField(
+                  style: appFont(color: colors.text, fontSize: 15),
+                  decoration: InputDecoration(
+                    prefixIcon: Icon(Icons.search, color: colors.mute),
+                    hintText: 'Search buckets',
+                    hintStyle: appFont(color: colors.mute, fontSize: 15),
+                    isDense: true,
+                    filled: true,
+                    fillColor: colors.card,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: colors.line)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: colors.line)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: colors.gold)),
                   ),
+                  onChanged: (v) => setState(() => _bucketQuery = v),
+                ),
+                const SizedBox(height: 12),
+                if (buckets.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: Center(child: Text('No buckets match. Create one below.', style: appFont(color: colors.mute, fontSize: 13))),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [for (final b in buckets) _bucketChip(colors, b)],
+                  ),
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(child: _action(colors, Icons.add, 'New bucket', colors.gold, () async {
+                    final name = await showCreateBucketSheet(context, provider, colors);
+                    if (name != null && mounted) await _assign(name);
+                  })),
+                  const SizedBox(width: 8),
+                  Expanded(child: _action(colors, Icons.skip_next, 'Skip', colors.mute, _skip)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _action(colors, Icons.delete_outline, 'Trash', colors.bad, _trash)),
+                ]),
+              ],
             ),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('New bucket'), onPressed: () async {
-                final colors = AppColors.of(Theme.of(context).brightness == Brightness.dark ? 'dark' : 'light');
-                final name = await showCreateBucketSheet(context, provider, colors);
-                if (name != null && mounted) await _assign(name);
-              }),
-              OutlinedButton(onPressed: _trash, child: const Text('Trash')),
-              OutlinedButton(onPressed: _skip, child: const Text('Skip for now')),
-            ]),
-          ])),
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: colors.bg,
+      appBar: AppBar(backgroundColor: colors.bg, elevation: 0, title: const Text('Sort Game')),
+      body: body,
+    );
+  }
+
+  Widget _emptyState(AppColors colors, IconData icon, String title, String text, {Widget? action}) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 64, color: colors.mute),
+          const SizedBox(height: 14),
+          Text(title, style: appFont(color: colors.text, fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(text, textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 14)),
+          if (action != null) ...[const SizedBox(height: 18), action],
+        ]),
+      ),
+    );
+  }
+
+  Widget _progressCard(AppColors colors, SettingsService settings) {
+    final today = settings.sortGameSortedToday();
+    final need = EconomyConfig.sortBatchSize;
+    return GameCard(
+      colors: colors,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text('Thought ${_index + 1} of ${_items.length}',
+                style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+          ),
+          Icon(Icons.monetization_on, size: 16, color: colors.gold),
+          const SizedBox(width: 4),
+          Text('+${EconomyConfig.sortBatchReward} at $need', style: appFont(color: colors.gold, fontSize: 12, fontWeight: FontWeight.w800)),
+        ]),
+        const SizedBox(height: 12),
+        SegmentedProgress(total: _items.length, done: _index, colors: colors),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: ThinBar(value: need == 0 ? 0 : today / need, color: colors.ok, colors: colors, height: 5)),
+          const SizedBox(width: 10),
+          Text('$today/$need today', style: appFont(color: colors.mute, fontSize: 12)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _thoughtCard(AppColors colors) {
+    final text = (_items[_index]['content'] ?? '').toString();
+    final long = text.length > 160;
+    return GameCard(
+      colors: colors,
+      accent: colors.gold,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.format_quote, color: colors.gold.withValues(alpha: .6), size: 26),
+        const SizedBox(height: 4),
+        Text(
+          text,
+          maxLines: _expanded ? null : 5,
+          overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: appFont(color: colors.text, fontSize: 19, fontWeight: FontWeight.w600, height: 1.4),
+        ),
+        if (long)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              child: Text(_expanded ? 'Show less' : 'Read more', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          )
+        else
+          const SizedBox(height: 8),
+      ]),
+    );
+  }
+
+  Widget _bucketChip(AppColors colors, String b) {
+    return Material(
+      color: colors.card,
+      shape: StadiumBorder(side: BorderSide(color: colors.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => _assign(b),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.folder_outlined, size: 16, color: colors.gold),
+            const SizedBox(width: 8),
+            Flexible(child: Text(b, overflow: TextOverflow.ellipsis, style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.2))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _action(AppColors colors, IconData icon, String label, Color color, VoidCallback onTap) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 18, color: color),
+      label: Text(label, style: appFont(color: color, fontSize: 13, fontWeight: FontWeight.w700, height: 1.1)),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        side: BorderSide(color: color.withValues(alpha: .5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
     );
   }
 }

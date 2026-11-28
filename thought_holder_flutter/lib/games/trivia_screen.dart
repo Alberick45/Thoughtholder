@@ -1,6 +1,8 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../app_theme.dart';
 import '../services/achievement_service.dart';
+import 'game_widgets.dart';
 import 'package:provider/provider.dart';
 import '../database_helper.dart';
 import '../models/trivia_question.dart';
@@ -25,6 +27,7 @@ class _TriviaScreenState extends State<TriviaScreen> {
   int reviveCost = EconomyConfig.reviveBaseCost;
   int correctInLevel = 0;
   bool _answeredCurrent = false;
+  int? _picked; // option tapped for the current question (drives the reveal colours)
   List<TriviaQuestion> questions = [];
   bool loading = true;
   String? message;
@@ -70,6 +73,8 @@ class _TriviaScreenState extends State<TriviaScreen> {
     _answeredCurrent = true;
     final q = questions[qIndex];
     final correct = i == q.correctIndex;
+    final settingsRef = context.read<SettingsService>();
+    setState(() => _picked = i);
     await TriviaProgressService.instance.recordQuestionResult(correct: correct);
     if (correct) {
       correctInLevel++;
@@ -80,16 +85,22 @@ class _TriviaScreenState extends State<TriviaScreen> {
       await AchievementService.instance.refresh();
     } else {
       lives--;
-      await context.read<SettingsService>().setTriviaLivesRemaining(lives);
-      message = 'Wrong - life lost.';
+      await settingsRef.setTriviaLivesRemaining(lives);
+      message = 'Not quite - the answer was "${q.options[q.correctIndex]}".';
+    }
+    if (mounted) setState(() {});
+    final reduce = settingsRef.reduceAnimations;
+    await Future.delayed(Duration(milliseconds: reduce ? 500 : (correct ? 900 : 1500)));
+    if (!mounted) return;
+    _picked = null;
+    if (lives <= 0) {
+      // Out of lives: stay on this question so it can be retried after a revive.
+      if (mounted) setState(() {});
+      return;
     }
     qIndex++;
     await TriviaProgressService.instance.setLevelProgress(qIndex.clamp(0, EconomyConfig.triviaQuestionsPerRankLevel - 1));
 
-    if (lives <= 0) {
-      if (mounted) setState(() {});
-      return;
-    }
     if (qIndex >= questions.length) {
       final perfect = correctInLevel == questions.length;
       final levelResult = await GamificationService.instance.awardTriviaLevelCompletion(rankLevel: rankLevel, perfect: perfect);
@@ -123,69 +134,274 @@ class _TriviaScreenState extends State<TriviaScreen> {
     final ok = await GamificationService.instance.spendCoins(reviveCost, 'trivia_revive', refId: 'revive:$rankLevel:${DateTime.now().millisecondsSinceEpoch}');
     if (!ok) { setState(() => message = 'Not enough coins'); return; }
     lives = 1;
+    _answeredCurrent = false;
+    _picked = null;
     reviveCost = (reviveCost * EconomyConfig.reviveMultiplier).clamp(EconomyConfig.reviveBaseCost, EconomyConfig.reviveCostCap).toInt();
     await settings.setTriviaLivesRemaining(lives);
     await settings.setTriviaReviveCost(reviveCost);
     setState(() => message = 'Revived!');
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    final dead = lives <= 0;
-    final q = questions.isEmpty ? null : questions[qIndex.clamp(0, questions.length - 1)];
-    context.watch<SettingsService>();
-    final missing = (reviveCost - context.watch<GamificationService>().coinBalance).clamp(0, 1 << 30);
-    final nextReset = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day).add(const Duration(days: 1));
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Trivia L$rankLevel'),
+  void _showCredits() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Question credits'),
+        content: const Text(
+          'Many questions come from the Open Trivia Database (opentdb.com), '
+          'licensed under CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/). '
+          'Questions are used as-is; additions made by ThoughtHolder are shared under the same licence.',
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Question credits',
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Question credits'),
-                content: const Text(
-                  'Many questions come from the Open Trivia Database (opentdb.com), '
-                  'licensed under CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/). '
-                  'Questions are used as-is; additions made by ThoughtHolder are shared under the same licence.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => launchUrl(Uri.parse('https://opentdb.com/')),
-                    child: const Text('Open opentdb.com'),
-                  ),
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-                ],
-              ),
-            ),
+          TextButton(
+            onPressed: () => launchUrl(Uri.parse('https://opentdb.com/')),
+            child: const Text('Open opentdb.com'),
           ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
       ),
-      body: SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: q == null ? const Center(child: Text('No questions available')) : ListView(children: [
-        Text('Lives: $lives  •  Q ${(qIndex + 1).clamp(1, questions.length)}/${questions.length}'),
-        const SizedBox(height: 12),
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(q.question, style: const TextStyle(fontSize: 18)))),
-        const SizedBox(height: 12),
-        for (int i = 0; i < q.options.length; i++)
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: ElevatedButton(onPressed: dead ? null : () => _answer(i), child: Text(q.options[i]))),
-        TextButton.icon(onPressed: () => _reportQuestion(q), icon: const Icon(Icons.flag_outlined), label: const Text('Report this question')),
-        if (dead) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Out of lives. Revive cost: $reviveCost coins. Balance: ${context.watch<GamificationService>().coinBalance}. Missing: $missing.'),
-          const SizedBox(height: 6),
-          Text('Revive cost increases each revive and resets tomorrow.', style: const TextStyle(fontSize: 12)),
-          Text('Next free lives: ${nextReset.hour.toString().padLeft(2,'0')}:${nextReset.minute.toString().padLeft(2,'0')} local time.', style: const TextStyle(fontSize: 12)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            ElevatedButton(onPressed: _revive, child: Text('Revive ($reviveCost)')),
-            OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen())), child: const Text('Earn coins')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsService>();
+    final colors = AppColors.of(settings.theme);
+    if (loading) {
+      return Scaffold(backgroundColor: colors.bg, body: const Center(child: CircularProgressIndicator()));
+    }
+    final game = context.watch<GamificationService>();
+    final dead = lives <= 0;
+    final q = questions.isEmpty ? null : questions[qIndex.clamp(0, questions.length - 1)];
+    final missing = (reviveCost - game.coinBalance).clamp(0, 1 << 30);
+    final title = TriviaProgressService.instance.tierTitleForLevel(rankLevel);
+    return Scaffold(
+      backgroundColor: colors.bg,
+      appBar: AppBar(
+        backgroundColor: colors.bg,
+        elevation: 0,
+        title: const Text('Trivia'),
+        actions: [
+          IconButton(tooltip: 'Question credits', icon: const Icon(Icons.info_outline), onPressed: _showCredits),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: q == null
+                ? Center(child: Text('No questions available', style: appFont(color: colors.mute)))
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                    children: [
+                      _header(colors, title),
+                      const SizedBox(height: 14),
+                      _tags(colors, q),
+                      const SizedBox(height: 12),
+                      GameCard(
+                        colors: colors,
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                        child: Text(q.question,
+                            style: appFont(color: colors.text, fontSize: 20, fontWeight: FontWeight.w700, height: 1.35)),
+                      ),
+                      const SizedBox(height: 14),
+                      for (int i = 0; i < q.options.length; i++) _option(colors, q, i, dead),
+                      if (message != null && !dead)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Center(
+                            child: Text(message!,
+                                textAlign: TextAlign.center,
+                                style: appFont(
+                                    color: message!.startsWith('Correct') ? colors.ok : colors.mute,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      if (dead) _deadEnd(colors, game.coinBalance, missing),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: () => _reportQuestion(q),
+                          icon: Icon(Icons.flag_outlined, size: 16, color: colors.mute),
+                          label: Text('Report this question', style: appFont(color: colors.mute, fontSize: 12)),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(AppColors colors, String title) {
+    return GameCard(
+      colors: colors,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(children: [
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(color: colors.goldBg, borderRadius: BorderRadius.circular(10)),
+            child: Text('L$rankLevel', style: appFont(color: colors.gold, fontSize: 15, fontWeight: FontWeight.w800, height: 1)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w700))),
+          HeartsRow(lives: lives, max: EconomyConfig.livesPerDay, colors: colors),
+        ]),
+        const SizedBox(height: 14),
+        SegmentedProgress(total: questions.length, done: qIndex, colors: colors),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Question ${(qIndex + 1).clamp(1, questions.length)} of ${questions.length}',
+              style: appFont(color: colors.mute, fontSize: 12)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _tags(AppColors colors, TriviaQuestion q) {
+    final d = q.difficulty.toLowerCase();
+    final dc = tierColor(d == 'easy' || d == 'medium' || d == 'hard' ? d : 'medium', colors);
+    final lvl = _difficultyLevel(q.difficulty);
+    final coins = EconomyConfig.triviaCoinsByDifficulty[lvl];
+    final xp = EconomyConfig.triviaXpByDifficulty[lvl];
+    return Wrap(spacing: 8, runSpacing: 6, children: [
+      Tag(q.category.replaceFirst('Entertainment: ', '').replaceFirst('Science: ', ''), color: colors.mute),
+      Tag(d.isEmpty ? 'medium' : d, color: dc),
+      Tag(coins > 0 ? '+$xp XP  +$coins coins' : '+$xp XP', color: colors.gold),
+    ]);
+  }
+
+  Widget _option(AppColors colors, TriviaQuestion q, int i, bool dead) {
+    final revealed = _picked != null;
+    final isPicked = _picked == i;
+    final isAnswer = i == q.correctIndex;
+    Color border = colors.line;
+    Color fill = colors.card;
+    Color letterBg = colors.line;
+    Color letterFg = colors.mute;
+    IconData? trailing;
+    if (revealed) {
+      if (isAnswer) {
+        border = colors.ok;
+        fill = colors.ok.withValues(alpha: .14);
+        letterBg = colors.ok;
+        letterFg = colors.bg;
+        trailing = Icons.check_circle;
+      } else if (isPicked) {
+        border = colors.bad;
+        fill = colors.bad.withValues(alpha: .14);
+        letterBg = colors.bad;
+        letterFg = colors.bg;
+        trailing = Icons.cancel;
+      }
+    }
+    final dim = revealed && !isAnswer && !isPicked;
+    final tint = trailing == Icons.check_circle ? colors.ok : colors.bad;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Opacity(
+        opacity: dim ? .45 : 1,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: (dead || revealed || _answeredCurrent) ? null : () => _answer(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: border, width: revealed && (isAnswer || isPicked) ? 2 : 1),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: letterBg, shape: BoxShape.circle),
+                  child: Text(String.fromCharCode(65 + i),
+                      style: appFont(color: letterFg, fontSize: 13, fontWeight: FontWeight.w800, height: 1)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(q.options[i],
+                      style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(trailing, color: tint, size: 22),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _deadEnd(AppColors colors, int balance, int missing) {
+    final nextReset = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day).add(const Duration(days: 1));
+    final hh = nextReset.hour.toString().padLeft(2, '0');
+    final mm = nextReset.minute.toString().padLeft(2, '0');
+    final canRevive = missing == 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: GameCard(
+        colors: colors,
+        accent: colors.bad,
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.heart_broken, color: colors.bad, size: 28),
+            const SizedBox(width: 10),
+            Text('Out of lives', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w800)),
           ]),
-        ]))),
-        if (message != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(message!)),
-      ]))),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: StatPill(colors: colors, icon: Icons.monetization_on, value: '$balance', label: 'Your coins')),
+            const SizedBox(width: 10),
+            Expanded(
+              child: StatPill(
+                colors: colors,
+                icon: Icons.favorite,
+                value: '$reviveCost',
+                label: canRevive ? 'Revive cost' : '$missing short',
+                tint: colors.bad,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Text(
+            'Each revive costs more than the last and resets tomorrow. Free lives return at $hh:$mm local time.',
+            style: appFont(color: colors.mute, fontSize: 12, height: 1.35),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: canRevive ? _revive : null,
+                icon: const Icon(Icons.favorite, size: 18),
+                label: Text('Revive  ($reviveCost)'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen())),
+                icon: const Icon(Icons.swap_vert_circle_outlined, size: 18),
+                label: const Text('Earn coins'),
+              ),
+            ),
+          ]),
+          if (message != null && message!.startsWith('Not enough'))
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text(message!, style: appFont(color: colors.bad, fontSize: 12))),
+        ]),
+      ),
     );
   }
 }
