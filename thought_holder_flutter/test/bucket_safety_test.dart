@@ -113,4 +113,16 @@ void main() {
     final r = await row(dup);
     expect(r['trashed'], 1);
   });
+
+  test('renaming and deleting a bucket mark its ideas as changed so sync carries it', () async {
+    await p.addBucket('Garden');
+    final id = await newIdea('plant tomatoes');
+    await p.fileThought(id, 'Garden');
+    final before = (await row(id))['revision'] as int;
+    await p.renameBucket('Garden', 'Yard');
+    final afterRename = (await row(id))['revision'] as int;
+    expect(afterRename, greaterThan(before));
+    await p.deleteBucketWithUndo('Yard');
+    expect((await row(id))['revision'] as int, greaterThan(afterRename));
+  });
 }

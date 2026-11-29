@@ -425,17 +425,23 @@ class SettingsService extends ChangeNotifier {
   }
 
   /// Test Groq API key with a fast validation ping
-  Future<bool> testGroqKey(String key) async {
+  Future<bool> testGroqKey(String key) async => (await probeGroqKey(key)) == 'ok';
+
+  /// 'ok' (works), 'rejected' (Groq says no: wrong or deleted key) or
+  /// 'offline' (could not reach Groq, so we cannot tell).
+  Future<String> probeGroqKey(String key) async {
     final trimmed = key.trim();
-    if (!trimmed.startsWith('gsk_')) return false;
+    if (!trimmed.startsWith('gsk_')) return 'rejected';
     try {
       final res = await http.get(
         Uri.parse('https://api.groq.com/openai/v1/models'),
         headers: {'Authorization': 'Bearer $trimmed'},
       ).timeout(const Duration(seconds: 8));
-      return res.statusCode == 200;
+      if (res.statusCode == 200) return 'ok';
+      if (res.statusCode == 401 || res.statusCode == 403) return 'rejected';
+      return 'offline';
     } catch (_) {
-      return false;
+      return 'offline';
     }
   }
 

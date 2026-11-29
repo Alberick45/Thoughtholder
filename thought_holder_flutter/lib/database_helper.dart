@@ -1111,8 +1111,15 @@ UPDATE buckets SET
 WHERE name = ?
 ''', [trimmed, Hlc.now(node).toString(), node, oldName]);
 
-      await txn.update('thoughts', {'bucket': trimmed},
-          where: 'LOWER(TRIM(bucket)) = ?', whereArgs: [oldName.trim().toLowerCase()]);
+      // Mark the ideas as changed too, so the next sync carries the new name over.
+      await txn.rawUpdate('''
+UPDATE thoughts SET
+  bucket = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE LOWER(TRIM(bucket)) = ?
+''', [trimmed, Hlc.now(node).toString(), node, oldName.trim().toLowerCase()]);
     });
   }
 
@@ -1166,12 +1173,15 @@ WHERE LOWER(TRIM(name)) = ?
         );
       }
 
-      unfiledCount = await txn.update(
-        'thoughts',
-        {'bucket': null, 'bucket_id': null},
-        where: 'LOWER(TRIM(bucket)) = ?',
-        whereArgs: [name.trim().toLowerCase()],
-      );
+      unfiledCount = await txn.rawUpdate('''
+UPDATE thoughts SET
+  bucket = NULL,
+  bucket_id = NULL,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE LOWER(TRIM(bucket)) = ?
+''', [hlcStr, node, name.trim().toLowerCase()]);
       await txn.delete('buckets', where: 'name = ?', whereArgs: [name]);
     });
     return unfiledCount;

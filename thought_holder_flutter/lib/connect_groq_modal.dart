@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'settings_service.dart';
 import 'app_theme.dart';
 import 'widgets/keyboard_safe_sheet.dart';
+
+/// Pulls a Groq key out of whatever was copied (spaces, quotes or a whole
+/// sentence around it are fine). Returns null when there isn't one.
+String? extractGroqKey(String? text) {
+  if (text == null) return null;
+  final m = RegExp(r'gsk_[A-Za-z0-9]{20,}').firstMatch(text);
+  return m?.group(0);
+}
 
 class ConnectGroqModal extends StatefulWidget {
   const ConnectGroqModal({super.key});
@@ -12,35 +21,104 @@ class ConnectGroqModal extends StatefulWidget {
   State<ConnectGroqModal> createState() => _ConnectGroqModalState();
 }
 
-class _ConnectGroqModalState extends State<ConnectGroqModal> {
+class _ConnectGroqModalState extends State<ConnectGroqModal> with WidgetsBindingObserver {
+  static const _signUpUrl = 'https://console.groq.com';
+  static const _keysUrl = 'https://console.groq.com/keys';
+
   int _currentStep = 1; // 1 to 4
   final TextEditingController _keyController = TextEditingController();
   bool _isTesting = false;
   String? _statusMessage;
   bool _isSuccess = false;
+  String? _linkNote; // shown under the link buttons if the browser would not open
+  bool _canSaveAnyway = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _keyController.dispose();
     super.dispose();
   }
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+  /// Coming back from the browser: if a Groq key was just copied, grab it so
+  /// nobody has to find the paste box themselves.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _currentStep >= 2) {
+      _pasteFromClipboard(auto: true);
     }
   }
 
-  Future<void> _saveAndTest(SettingsService settings) async {
-    final rawKey = _keyController.text.trim();
+  Future<void> _pasteFromClipboard({bool auto = false}) async {
+    final settings = context.read<SettingsService>();
+    if (settings.hasGroqKey) return;
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final key = extractGroqKey(data?.text);
+    if (!mounted) return;
+    if (key == null) {
+      if (!auto) {
+        setState(() {
+          _isSuccess = false;
+          _statusMessage =
+              "I can't see a Groq key in what you copied. On the Groq page, press Copy next to your key, then try again.";
+        });
+      }
+      return;
+    }
+    setState(() {
+      _currentStep = 4;
+      _keyController.text = key;
+      _isSuccess = true;
+      _statusMessage = 'Found your key. Press "Save and test".';
+    });
+  }
+
+  Future<void> _launchUrl(String url) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!mounted) return;
+    if (opened) {
+      setState(() => _linkNote = null);
+      return;
+    }
+    // The browser would not open. Put the link on the clipboard so it can be pasted.
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    setState(() => _linkNote =
+        "I couldn't open your browser. The link is copied: open your browser, paste it in the address bar, and press go.\n$url");
+  }
+
+  Future<void> _saveAndTest(SettingsService settings, {bool force = false}) async {
+    final rawKey = extractGroqKey(_keyController.text) ?? _keyController.text.trim();
     if (rawKey.isEmpty) return;
 
     if (!rawKey.startsWith('gsk_')) {
       setState(() {
         _isSuccess = false;
+        _canSaveAnyway = false;
         _statusMessage =
-            "That key doesn't start with gsk_. Check for extra spaces or make a new key.";
+            "That doesn't look like a Groq key. It starts with gsk_. Go back one step and press Copy next to your key.";
+      });
+      return;
+    }
+
+    if (force) {
+      await settings.setGroqApiKey(rawKey);
+      if (!mounted) return;
+      setState(() {
+        _isSuccess = true;
+        _canSaveAnyway = false;
+        _statusMessage = 'Key saved. It stays on this device.';
       });
       return;
     }
@@ -48,25 +126,34 @@ class _ConnectGroqModalState extends State<ConnectGroqModal> {
     setState(() {
       _isTesting = true;
       _statusMessage = null;
+      _canSaveAnyway = false;
     });
 
-    final success = await settings.testGroqKey(rawKey);
+    final result = await settings.probeGroqKey(rawKey);
     if (!mounted) return;
 
-    if (success) {
+    if (result == 'ok') {
       await settings.setGroqApiKey(rawKey);
+      if (!mounted) return;
       setState(() {
         _isTesting = false;
         _isSuccess = true;
-        _statusMessage = 'Key works. It stays on this device.';
+        _statusMessage = 'Done! Voice notes will now turn into text. The key stays on this device.';
+      });
+    } else if (result == 'offline') {
+      setState(() {
+        _isTesting = false;
+        _isSuccess = false;
+        _canSaveAnyway = true;
+        _statusMessage =
+            "I couldn't reach Groq to check it (no internet?). If you're sure you copied it right, you can save it anyway.";
       });
     } else {
-      // Even if network ping timed out, check format and offer to save
       setState(() {
         _isTesting = false;
         _isSuccess = false;
         _statusMessage =
-            "That key didn't work. Check for extra spaces or create a new key.";
+            "Groq didn't accept that key. Make a new one on the Groq page (Create API Key) and copy it again.";
       });
     }
   }
@@ -228,97 +315,80 @@ class _ConnectGroqModalState extends State<ConnectGroqModal> {
     );
   }
 
+  Widget _linkButton(AppColors colors, IconData icon, String label, String url) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ElevatedButton.icon(
+        onPressed: () => _launchUrl(url),
+        icon: Icon(icon, size: 20, color: Colors.black),
+        label: Text(label, style: appFont(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: colors.gold,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+      TextButton.icon(
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: url));
+          if (!mounted) return;
+          setState(() => _linkNote = 'Link copied. Paste it into your browser: $url');
+        },
+        icon: Icon(Icons.copy, size: 16, color: colors.mute),
+        label: Text('Copy the link instead', style: appFont(fontSize: 14, color: colors.mute)),
+      ),
+      if (_linkNote != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: SelectableText(_linkNote!, style: appFont(fontSize: 13, color: colors.text, height: 1.35)),
+        ),
+    ]);
+  }
+
+  Widget _stepHead(AppColors colors, String step, String title, String body) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(step, style: appFont(fontSize: 14, fontWeight: FontWeight.bold, color: colors.gold)),
+      const SizedBox(height: 6),
+      Text(title, style: appFont(fontSize: 19, fontWeight: FontWeight.bold, color: colors.text)),
+      const SizedBox(height: 8),
+      Text(body, style: appFont(fontSize: 16, color: colors.mute, height: 1.4)),
+    ]);
+  }
+
   Widget _buildStepBody(SettingsService settings, AppColors colors) {
     switch (_currentStep) {
       case 1:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Step 1 of 4',
-              style: appFont(fontSize: 14, fontWeight: FontWeight.bold, color: colors.gold),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Open Groq and sign up',
-              style: appFont(fontSize: 19, fontWeight: FontWeight.bold, color: colors.text),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Make a free account with email, Google or GitHub. A free tier is available and no credit card is needed to start.',
-              style: appFont(fontSize: 16, color: colors.mute),
-            ),
-            const SizedBox(height: 14),
-            ElevatedButton.icon(
-              onPressed: () => _launchUrl('https://console.groq.com'),
-              icon: const Icon(Icons.open_in_new, size: 20, color: Colors.black),
-              label: Text(
-                'Open Groq',
-                style: appFont(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.gold,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ],
-        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _stepHead(
+            colors,
+            'Step 1 of 4',
+            'Make a free Groq account',
+            'Press the button. A web page opens. Choose "Continue with Google" (or your email) to sign up. '
+                'It is free and needs no card. When you are in, come back here and press Next.',
+          ),
+          const SizedBox(height: 14),
+          _linkButton(colors, Icons.open_in_new, 'Open Groq', _signUpUrl),
+        ]);
 
       case 2:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Step 2 of 4',
-              style: appFont(fontSize: 14, fontWeight: FontWeight.bold, color: colors.gold),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Create an API key',
-              style: appFont(fontSize: 19, fontWeight: FontWeight.bold, color: colors.text),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Open the API Keys page, tap "Create API Key", and name it "ThoughtHolder".',
-              style: appFont(fontSize: 16, color: colors.mute),
-            ),
-            const SizedBox(height: 14),
-            ElevatedButton.icon(
-              onPressed: () => _launchUrl('https://console.groq.com/keys'),
-              icon: const Icon(Icons.vpn_key_outlined, size: 20, color: Colors.black),
-              label: Text(
-                'Open API Keys',
-                style: appFont(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.gold,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ],
-        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _stepHead(
+            colors,
+            'Step 2 of 4',
+            'Make your key',
+            'Press the button to open the keys page. Press "Create API Key", type any name like ThoughtHolder, '
+                'and press Submit. A key appears.',
+          ),
+          const SizedBox(height: 14),
+          _linkButton(colors, Icons.vpn_key_outlined, 'Open the keys page', _keysUrl),
+        ]);
 
       case 3:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Step 3 of 4',
-              style: appFont(fontSize: 14, fontWeight: FontWeight.bold, color: colors.gold),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Copy your key',
-              style: appFont(fontSize: 19, fontWeight: FontWeight.bold, color: colors.text),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'It starts with gsk_. Groq shows it only once, so copy it before closing the box. Lost it? Delete it and create a new one.',
-              style: appFont(fontSize: 16, color: colors.mute),
-            ),
-          ],
+        return _stepHead(
+          colors,
+          'Step 3 of 4',
+          'Copy the key',
+          'Press "Copy" next to the key (it starts with gsk_). Groq only shows it once, so copy it before closing the box. '
+              'Then come back to this app. I will pick it up for you.',
         );
 
       case 4:
@@ -327,18 +397,13 @@ class _ConnectGroqModalState extends State<ConnectGroqModal> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Step 4 of 4',
-              style: appFont(fontSize: 14, fontWeight: FontWeight.bold, color: colors.gold),
-            ),
+            Text('Step 4 of 4', style: appFont(fontSize: 14, fontWeight: FontWeight.bold, color: colors.gold)),
             const SizedBox(height: 6),
-            Text(
-              'Paste it here',
-              style: appFont(fontSize: 19, fontWeight: FontWeight.bold, color: colors.text),
-            ),
+            Text(hasKey ? 'You are all set' : 'Paste it here',
+                style: appFont(fontSize: 19, fontWeight: FontWeight.bold, color: colors.text)),
             const SizedBox(height: 8),
             Text(
-              'Your key stays on this device.',
+              hasKey ? 'Voice notes now turn into text.' : 'Your key stays on this device.',
               style: appFont(fontSize: 15, color: colors.mute),
             ),
             const SizedBox(height: 14),
@@ -383,12 +448,23 @@ class _ConnectGroqModalState extends State<ConnectGroqModal> {
                 ),
               ),
             ] else ...[
+              OutlinedButton.icon(
+                onPressed: _pasteFromClipboard,
+                icon: Icon(Icons.content_paste, size: 18, color: colors.gold),
+                label: Text('Paste my copied key',
+                    style: appFont(fontSize: 16, fontWeight: FontWeight.bold, color: colors.gold)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: colors.gold),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: _keyController,
-                obscureText: true,
                 style: appFont(fontSize: 16, color: colors.text),
                 decoration: InputDecoration(
-                  hintText: 'gsk_...',
+                  hintText: 'or paste here: gsk_...',
                   hintStyle: appFont(fontSize: 16, color: colors.mute),
                   filled: true,
                   fillColor: colors.card,
@@ -423,6 +499,11 @@ class _ConnectGroqModalState extends State<ConnectGroqModal> {
                         style: appFont(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black),
                       ),
               ),
+              if (_canSaveAnyway)
+                TextButton(
+                  onPressed: () => _saveAndTest(settings, force: true),
+                  child: Text('Save it anyway', style: appFont(fontSize: 15, color: colors.gold, fontWeight: FontWeight.bold)),
+                ),
             ],
             if (_statusMessage != null) ...[
               const SizedBox(height: 12),
