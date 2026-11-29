@@ -44,8 +44,14 @@ class _SortGameScreenState extends State<SortGameScreen> {
   Future<void> _finishIfDone() async {
     if (_index < _items.length) return;
     final settings = context.read<SettingsService>();
+    int heartsEarned = 0;
     if (_sortedIds.isNotEmpty) {
+      // Every 5 ideas sorted today earns a heart that every game can use.
+      final before = settings.sortGameSortedToday();
       await settings.recordSortGameSorted(_sortedIds.length);
+      final after = settings.sortGameSortedToday();
+      final owed = (after ~/ EconomyConfig.sortedPerHeart) - (before ~/ EconomyConfig.sortedPerHeart);
+      if (owed > 0) heartsEarned = await settings.addHearts(owed, cap: EconomyConfig.heartsCap);
       final n = _sortedIds.toSet().length;
       await AchievementService.instance.bump('sorted_total', n);
       await AchievementService.instance.bump(DailyQuests.sortedKey(), n);
@@ -58,9 +64,10 @@ class _SortGameScreenState extends State<SortGameScreen> {
         ? await SortGameService.instance.completeBatch(sortedIds: _sortedIds, requiredCount: 1)
         : await SortGameService.instance.completeBatch(sortedIds: const [], requiredCount: 999);
     if (!mounted) return;
+    final heartNote = heartsEarned > 0 ? ' +$heartsEarned heart${heartsEarned == 1 ? '' : 's'} for your games!' : '';
     final msg = shouldAward
-        ? 'Sorted ${_sortedIds.length} this batch. Today: $dailySorted/$requiredDaily. +${res.awardedCoins} coins${res.capReached ? ' (daily cap reached)' : ''}. Balance: ${res.newBalance}.'
-        : 'Sorted ${_sortedIds.length} this batch. Today: $dailySorted/$requiredDaily. Sort $requiredDaily total today to earn coins. You can leave and come back.';
+        ? 'Sorted ${_sortedIds.length} this batch. Today: $dailySorted/$requiredDaily. +${res.awardedCoins} coins${res.capReached ? ' (daily cap reached)' : ''}. Balance: ${res.newBalance}.$heartNote'
+        : 'Sorted ${_sortedIds.length} this batch. Today: $dailySorted/$requiredDaily. Sort $requiredDaily total today to earn coins.$heartNote You can leave and come back.';
     await showDialog(context: context, builder: (ctx)=>AlertDialog(
       title: Text(shouldAward ? 'Progress saved' : 'Batch paused'),
       content: Text(msg),

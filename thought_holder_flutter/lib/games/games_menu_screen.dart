@@ -30,6 +30,12 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
   void initState() {
     super.initState();
     _load();
+    // Make sure today's hearts exist before the first look at the menu.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<SettingsService>().ensureTriviaLivesForToday(
+          defaultLives: EconomyConfig.livesPerDay, defaultReviveCost: EconomyConfig.reviveBaseCost);
+    });
   }
 
   @override
@@ -41,6 +47,41 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
   Future<void> _load() async {
     final r = await TriviaProgressService.instance.getRankLevel();
     if (mounted) setState(() => _rank = r);
+  }
+
+  /// Starting a mind game uses one heart. With none left, point to the way to earn more.
+  Future<void> _play(Widget screen) async {
+    final settings = context.read<SettingsService>();
+    await settings.ensureTriviaLivesForToday(
+        defaultLives: EconomyConfig.livesPerDay, defaultReviveCost: EconomyConfig.reviveBaseCost);
+    if (!mounted) return;
+    if (!await settings.spendHeart(EconomyConfig.heartCostToPlay)) {
+      if (!mounted) return;
+      final colors = AppColors.of(settings.theme);
+      final goSort = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: colors.card,
+          title: Row(children: [
+            Icon(Icons.heart_broken, color: colors.bad),
+            const SizedBox(width: 10),
+            Text('Out of hearts', style: appFont(color: colors.text, fontWeight: FontWeight.w800, fontSize: 18)),
+          ]),
+          content: Text(
+            'Every game uses hearts. Sort ${EconomyConfig.sortedPerHeart} ideas to earn one back, and a fresh set arrives tomorrow.',
+            style: appFont(color: colors.mute, fontSize: 14, height: 1.4),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sort to earn hearts')),
+          ],
+        ),
+      );
+      if (goSort == true && mounted) await _open(const SortGameScreen());
+      return;
+    }
+    if (!mounted) return;
+    await _open(screen);
   }
 
   Future<void> _open(Widget screen) async {
@@ -60,9 +101,9 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
       _pulse.repeat(reverse: true);
     }
     final todaySorted = settings.sortGameSortedToday();
-    final lives = settings.triviaLivesRemaining;
+    final lives = settings.hearts;
 
-    Widget tile(IconData icon, String title, String subtitle, Color tint, Widget screen, {String? status}) =>
+    Widget tile(IconData icon, String title, String subtitle, Color tint, Widget screen, {String? status, bool costsHeart = false}) =>
         _GameTile(
           colors: colors,
           icon: icon,
@@ -71,7 +112,7 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
           status: status,
           tint: tint,
           reduce: reduce,
-          onTap: () => _open(screen),
+          onTap: () => costsHeart ? _play(screen) : _open(screen),
         );
 
     String bestOf(String id) => settings.gameBest(id) > 0 ? 'Best ${settings.gameBest(id)}' : 'Not played yet';
@@ -94,25 +135,25 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                 onTap: () => _open(const TriviaScreen()),
               ),
               const SizedBox(height: 12),
-              _statsRow(colors, game),
+              _statsRow(colors, game, lives),
 
               // 2. Mind games
-              SectionTitle('Mind games', colors: colors, trailing: '4 to play'),
+              SectionTitle('Mind games', colors: colors, trailing: '1 heart each'),
               LayoutBuilder(builder: (context, box) {
                 final wide = box.maxWidth >= 560;
                 final items = [
                   tile(Icons.grid_view_rounded, 'Memory Match', 'Find the pairs', const Color(0xFF26A69A),
                       const MemoryMatchScreen(),
-                      status: bestOf('memory_6')),
+                      status: bestOf('memory_6'), costsHeart: true),
                   tile(Icons.graphic_eq, 'Pattern Echo', 'Repeat the lights', const Color(0xFF42A5F5),
                       const PatternEchoScreen(),
-                      status: bestOf('pattern_echo')),
+                      status: bestOf('pattern_echo'), costsHeart: true),
                   tile(Icons.view_module_rounded, 'Block Stack', 'Fit falling blocks', const Color(0xFFAB47BC),
                       const BlockStackGame(),
-                      status: bestOf('block_stack')),
+                      status: bestOf('block_stack'), costsHeart: true),
                   tile(Icons.directions_car_filled_rounded, 'Lane Racer', 'Dodge the traffic', const Color(0xFFEF5350),
                       const LaneRacerGame(),
-                      status: bestOf('lane_racer')),
+                      status: bestOf('lane_racer'), costsHeart: true),
                 ];
                 if (!wide) {
                   return Column(children: [for (final w in items) Padding(padding: const EdgeInsets.only(bottom: 10), child: w)]);
@@ -133,14 +174,14 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
               }),
 
               // 3. Earn coins (kept for last)
-              SectionTitle('Earn coins', colors: colors),
+              SectionTitle('Earn hearts and coins', colors: colors),
               tile(
                 Icons.swap_vert_circle_outlined,
                 'Sort Game',
                 'Sort unsorted thoughts into buckets and earn coins.',
                 colors.gold,
                 const SortGameScreen(),
-                status: '$todaySorted/${EconomyConfig.sortBatchSize} sorted today  •  +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}',
+                status: '$todaySorted sorted today  •  +1 heart per ${EconomyConfig.sortedPerHeart} sorted  •  +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}',
               ),
             ]),
           ),
@@ -149,14 +190,27 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
     );
   }
 
-  Widget _statsRow(AppColors colors, GamificationService game) {
+  Widget _statsRow(AppColors colors, GamificationService game, int hearts) {
     return GameCard(
       colors: colors,
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       child: Row(children: [
         Expanded(
-          child: Text('Coins ${game.coinBalance}  •  Lv ${game.level}  •  Streak ${game.streak}',
-              style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Coins ${game.coinBalance}  •  Lv ${game.level}  •  Streak ${game.streak}',
+                style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 6),
+            Row(children: [
+              HeartsRow(lives: hearts, max: hearts > EconomyConfig.livesPerDay ? hearts : EconomyConfig.livesPerDay, colors: colors),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text('Hearts for all games. Sort to earn more.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(color: colors.mute, fontSize: 11)),
+              ),
+            ]),
+          ]),
         ),
         TextButton(onPressed: () => _open(const ProfileScreen()), child: const Text('Profile')),
       ]),

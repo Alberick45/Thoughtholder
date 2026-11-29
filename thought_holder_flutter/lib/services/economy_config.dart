@@ -12,7 +12,11 @@
   static const int reviewItemCooldownDays = 14;
 
   // Trivia
-  static const int livesPerDay = 3;
+  // Hearts are shared by every game. They refill daily and are earned by sorting.
+  static const int livesPerDay = 5;
+  static const int heartsCap = 10;
+  static const int heartCostToPlay = 1; // entering a mind game
+  static const int sortedPerHeart = 5; // sort this many ideas, earn 1 heart
   static const int reviveBaseCost = 30;
   static const int reviveMultiplier = 2;
   static const int reviveCostCap = 480;

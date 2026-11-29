@@ -22,6 +22,14 @@ void restore() {
   _errs.clear();
 }
 
+/// Skips disk writes that cannot finish inside a widget test.
+class _QuietSettings extends SettingsService {
+  @override
+  Future<void> persistHearts(int value) async {}
+  @override
+  Future<void> persistGameBest(String gameId, int score) async {}
+}
+
 void main() {
   late SettingsService settings;
 
@@ -35,7 +43,7 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     Hive.init(dir.path);
-    settings = SettingsService();
+    settings = _QuietSettings();
     await settings.init();
     await settings.setSoundsEnabled(false); // no audio plugin in tests
   });
@@ -113,5 +121,26 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     restore();
     expect(errors.where((e) => !e.contains("overflowed")), isEmpty);
+  });
+
+  testWidgets('A mind game uses a heart, and with none left offers Sort', (tester) async {
+    await settings.setTriviaLivesRemaining(1);
+    final errors = await show(tester, const GamesMenuScreen());
+    await tester.tap(find.text('Memory Match'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(settings.hearts, 0);
+    expect(find.text('Memory Match'), findsWidgets); // opened the game
+    // Back to the menu, now with no hearts.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await show(tester, const GamesMenuScreen());
+    await tester.tap(find.text('Pattern Echo'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Out of hearts'), findsOneWidget);
+    expect(find.text('Sort to earn hearts'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(errors.where((e) => !e.contains('overflowed')), isEmpty);
   });
 }

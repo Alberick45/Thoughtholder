@@ -396,7 +396,7 @@ class _TriviaScreenState extends State<TriviaScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen())),
                 icon: const Icon(Icons.swap_vert_circle_outlined, size: 18),
-                label: const Text('Earn coins'),
+                label: const Text('Sort to earn hearts'),
               ),
             ),
           ]),

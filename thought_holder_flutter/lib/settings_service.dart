@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -995,24 +996,56 @@ class SettingsService extends ChangeNotifier {
     return sortGameSortedTodayDate == today ? sortGameSortedTodayCount : 0;
   }
 
-  int get triviaLivesRemaining => (_box.get('trivia_lives_remaining', defaultValue: 3) as num).toInt();
+  int? _heartsNow; // in memory first; the disk write happens in the background
+  int get triviaLivesRemaining => _heartsNow ?? (_box.get('trivia_lives_remaining', defaultValue: 3) as num).toInt();
   String get triviaLivesDate => (_box.get('trivia_lives_date', defaultValue: '') as String);
   int get triviaReviveCost => (_box.get('trivia_revive_cost', defaultValue: 30) as num).toInt();
 
+  /// Hearts are shared by every game (stored under the old trivia key so nothing is lost).
+  int get hearts => triviaLivesRemaining;
+
+  /// Uses one heart. Returns false (and changes nothing) when there are none.
+  Future<bool> spendHeart([int amount = 1]) async {
+    final now = hearts;
+    if (now < amount) return false;
+    await setTriviaLivesRemaining(now - amount);
+    return true;
+  }
+
+  /// Adds hearts (up to [cap]). Returns how many were really added.
+  Future<int> addHearts(int amount, {int cap = 10}) async {
+    final now = hearts;
+    final next = (now + amount).clamp(0, cap < now ? now : cap);
+    if (next == now) return 0;
+    await setTriviaLivesRemaining(next);
+    return next - now;
+  }
+
+  String? _heartsDate;
   Future<void> ensureTriviaLivesForToday({int defaultLives = 3, int defaultReviveCost = 30}) async {
     final today = _todayDateString();
-    if (triviaLivesDate != today) {
-      await _box.put('trivia_lives_date', today);
-      await _box.put('trivia_lives_remaining', defaultLives);
-      await _box.put('trivia_revive_cost', defaultReviveCost);
+    if ((_heartsDate ?? triviaLivesDate) != today) {
+      // A new day tops hearts up to the daily amount, but never takes earned extras away.
+      final current = triviaLivesRemaining;
+      _heartsDate = today;
+      _heartsNow = current > defaultLives ? current : defaultLives;
       notifyListeners();
+      await persistHearts(_heartsNow!);
+      unawaited(_box.put('trivia_revive_cost', defaultReviveCost));
     }
   }
 
   Future<void> setTriviaLivesRemaining(int value) async {
+    _heartsNow = value;
+    _heartsDate = _todayDateString();
+    notifyListeners();
+    await persistHearts(value);
+  }
+
+  @visibleForTesting
+  Future<void> persistHearts(int value) async {
     await _box.put('trivia_lives_date', _todayDateString());
     await _box.put('trivia_lives_remaining', value);
-    notifyListeners();
   }
 
   Future<void> setTriviaReviveCost(int value) async {
