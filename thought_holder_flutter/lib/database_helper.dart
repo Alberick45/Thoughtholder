@@ -810,11 +810,16 @@ WHERE id = ?
     final node = deviceId ?? currentDeviceId;
 
     String? resolvedBucketId = bucketId;
-    if (resolvedBucketId == null && bucket != null && bucket.trim().isNotEmpty) {
+    // Match the bucket ignoring capitals, and use its stored spelling, so typing
+    // "work" files under "Work" instead of making a ghost name.
+    if (bucket != null && bucket.trim().isNotEmpty) {
       final bRows = await db.query('buckets',
-          columns: ['id'], where: 'name = ?', whereArgs: [bucket.trim()]);
+          columns: ['id', 'name'],
+          where: 'LOWER(TRIM(name)) = ?',
+          whereArgs: [bucket.trim().toLowerCase()]);
       if (bRows.isNotEmpty) {
-        resolvedBucketId = bRows.first['id'] as String?;
+        resolvedBucketId ??= bRows.first['id'] as String?;
+        bucket = bRows.first['name'] as String? ?? bucket;
       }
     }
 
@@ -1078,8 +1083,16 @@ WHERE id = ?
 
     await db.transaction((txn) async {
       // Protect Raw, Main, Sides from renaming
-      final rows = await txn.query('buckets', where: 'name = ?', whereArgs: [oldName]);
+      final rows = await txn.query('buckets',
+          where: 'LOWER(TRIM(name)) = ?', whereArgs: [oldName.trim().toLowerCase()]);
       if (rows.isNotEmpty) {
+        oldName = rows.first['name'] as String? ?? oldName; // exact stored spelling
+        // Never end up with two buckets of the same name.
+        final clash = await txn.query('buckets',
+            columns: ['id'],
+            where: 'LOWER(TRIM(name)) = ? AND id != ?',
+            whereArgs: [trimmed.toLowerCase(), rows.first['id']]);
+        if (clash.isNotEmpty) return;
         final bType = (rows.first['type'] as String?)?.toLowerCase();
         final nLower = oldName.trim().toLowerCase();
         if (bType == 'raw' || bType == 'main' || bType == 'sides' ||
@@ -1099,7 +1112,7 @@ WHERE name = ?
 ''', [trimmed, Hlc.now(node).toString(), node, oldName]);
 
       await txn.update('thoughts', {'bucket': trimmed},
-          where: 'bucket = ?', whereArgs: [oldName]);
+          where: 'LOWER(TRIM(bucket)) = ?', whereArgs: [oldName.trim().toLowerCase()]);
     });
   }
 
@@ -1113,8 +1126,8 @@ UPDATE buckets SET
   updated_at = ?,
   updated_by = ?,
   revision = revision + 1
-WHERE name = ?
-''', [icon, Hlc.now(node).toString(), node, name]);
+WHERE LOWER(TRIM(name)) = ?
+''', [icon, Hlc.now(node).toString(), node, name.trim().toLowerCase()]);
   }
 
   /// Deleting a bucket creates a tombstone and returns its thoughts to Unsorted (Section 4 & 6)
@@ -1126,8 +1139,10 @@ WHERE name = ?
     int unfiledCount = 0;
 
     await db.transaction((txn) async {
-      final rows = await txn.query('buckets', where: 'name = ?', whereArgs: [name]);
+      final rows = await txn.query('buckets',
+          where: 'LOWER(TRIM(name)) = ?', whereArgs: [name.trim().toLowerCase()]);
       if (rows.isNotEmpty) {
+        name = rows.first['name'] as String? ?? name; // exact stored spelling
         // Protect Raw, Main, Sides from deletion
         final bType = (rows.first['type'] as String?)?.toLowerCase();
         final nLower = name.trim().toLowerCase();
@@ -1154,8 +1169,8 @@ WHERE name = ?
       unfiledCount = await txn.update(
         'thoughts',
         {'bucket': null, 'bucket_id': null},
-        where: 'bucket = ?',
-        whereArgs: [name],
+        where: 'LOWER(TRIM(bucket)) = ?',
+        whereArgs: [name.trim().toLowerCase()],
       );
       await txn.delete('buckets', where: 'name = ?', whereArgs: [name]);
     });

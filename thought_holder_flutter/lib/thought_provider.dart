@@ -141,7 +141,8 @@ class ThoughtProvider with ChangeNotifier {
 
   String getBucketIcon(String bucketName) {
     try {
-      final b = _buckets.firstWhere((item) => item['name'] == bucketName);
+      final want = bucketName.trim().toLowerCase();
+      final b = _buckets.firstWhere((item) => (item['name'] as String).trim().toLowerCase() == want);
       return (b['icon'] as String?) ?? 'folder';
     } catch (_) {
       return 'folder';
@@ -743,15 +744,53 @@ class ThoughtProvider with ChangeNotifier {
     return trimmed;
   }
 
-  Future<void> renameBucket(String oldName, String newName) async {
+  /// True when another bucket already uses this name (ignoring capitals).
+  bool bucketNameTaken(String name, {String? except}) {
+    final n = name.trim().toLowerCase();
+    final ex = except?.trim().toLowerCase();
+    return _buckets.any((b) {
+      final other = (b['name'] as String).trim().toLowerCase();
+      return other == n && other != ex;
+    });
+  }
+
+  /// Renames a bucket. Returns false (and changes nothing) when the new name is
+  /// empty, belongs to another bucket, or the bucket is a protected system one.
+  Future<bool> renameBucket(String oldName, String newName) async {
     final lower = oldName.trim().toLowerCase();
     if (lower == 'raw' || lower == 'main' || lower == 'sides') {
-      return; // Protected system bucket
+      return false; // Protected system bucket
     }
     final trimmed = newName.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty) return false;
+    if (bucketNameTaken(trimmed, except: oldName)) return false;
     await DatabaseHelper.instance.renameBucket(oldName, trimmed);
     await loadAll();
+    return true;
+  }
+
+  /// Deletes a bucket (ideas go back to Unsorted) and returns a function that
+  /// puts everything back exactly as it was, or null if nothing was deleted.
+  Future<Future<void> Function()?> deleteBucketWithUndo(String name) async {
+    final lower = name.trim().toLowerCase();
+    if (lower == 'raw' || lower == 'main' || lower == 'sides') return null;
+    final match = _buckets.where((b) => (b['name'] as String).trim().toLowerCase() == lower);
+    if (match.isEmpty) return null;
+    final storedName = match.first['name'] as String;
+    final icon = (match.first['icon'] as String?) ?? 'folder';
+    final db = await DatabaseHelper.instance.database;
+    final rows = await db.query('thoughts',
+        columns: ['id'], where: 'LOWER(TRIM(bucket)) = ?', whereArgs: [lower]);
+    final ids = [for (final r in rows) r['id'].toString()];
+    await DatabaseHelper.instance.deleteBucket(storedName);
+    await loadAll();
+    return () async {
+      await DatabaseHelper.instance.insertBucket(storedName, icon: icon);
+      for (final id in ids) {
+        await DatabaseHelper.instance.updateThoughtBucket(id, storedName);
+      }
+      await loadAll();
+    };
   }
 
   Future<void> updateBucketIcon(String name, String icon) async {
@@ -1019,11 +1058,11 @@ class ThoughtProvider with ChangeNotifier {
     );
   }
 
-  /// Merges duplicate ideas, keeping the designated winner and deleting duplicates (Section 4)
+  /// Keeps one copy and moves the others to Trash, so nothing is lost for good.
   Future<void> mergeDuplicates(String keepId, List<String> duplicateIds) async {
     for (final id in duplicateIds) {
       if (id != keepId) {
-        await DatabaseHelper.instance.deleteThought(id);
+        await DatabaseHelper.instance.updateThoughtTrashed(id, true);
       }
     }
     await loadAll();

@@ -263,13 +263,18 @@ class _StreamScreenState extends State<StreamScreen> {
     await provider.splitNoteIntoIdeas(log149['id'], bucketed);
 
     if (mounted) {
-      _showUndoSnackBar('Successfully split note into separate ideas', () {});
+      _showUndoSnackBar('Successfully split note into separate ideas', null);
     }
   }
 
   // --- Toast Notification in Bottom-Left Message Box with [X] Close & Undo ---
-  void _showUndoSnackBar(String message, VoidCallback onUndo) {
+  /// Shows a toast. The UNDO button only appears when there is something to undo.
+  void _showUndoSnackBar(String message, VoidCallback? onUndo) {
     final settings = context.read<SettingsService>();
+    if (onUndo == null) {
+      AppToast.show(context, message: message);
+      return;
+    }
     AppToast.show(
       context,
       message: message,
@@ -3358,7 +3363,7 @@ class _StreamScreenState extends State<StreamScreen> {
                           });
                           setState(() {});
                         } else {
-                          _showUndoSnackBar('Created bucket "$name"', () {});
+                          _showUndoSnackBar('Created bucket "$name"', null);
                         }
                       }
                     },
@@ -3564,9 +3569,16 @@ class _StreamScreenState extends State<StreamScreen> {
                   if (newName.isNotEmpty && newName != oldName) {
                     final settings = context.read<SettingsService>();
                     Navigator.pop(ctx);
-                    await provider.renameBucket(oldName, newName);
+                    final ok = await provider.renameBucket(oldName, newName);
+                    if (!mounted) return;
+                    if (!ok) {
+                      _showUndoSnackBar('A bucket named "$newName" already exists. Pick another name.', null);
+                      return;
+                    }
                     SoundService.instance.play(SoundEvent.save, settings: settings);
-                    _showUndoSnackBar('Renamed bucket to "$newName"', () {});
+                    _showUndoSnackBar('Renamed bucket to "$newName"', () {
+                      provider.renameBucket(newName, oldName);
+                    });
                   }
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: colors.gold),
@@ -3647,7 +3659,7 @@ class _StreamScreenState extends State<StreamScreen> {
                 onPressed: () async {
                   Navigator.pop(ctx);
                   await provider.updateBucketIcon(bucketName, selected);
-                  _showUndoSnackBar('Updated icon for "$bucketName"', () {});
+                  _showUndoSnackBar('Updated icon for "$bucketName"', null);
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: colors.gold),
                 child: Text('Save',
@@ -3675,7 +3687,7 @@ class _StreamScreenState extends State<StreamScreen> {
         title: Text('Delete "$bucketName"?',
             style: appFont(color: colors.bad, fontWeight: FontWeight.bold)),
         content: Text(
-          'This will move all $ideaCount ideas back to Unsorted. Ideas will not be deleted.',
+          'The ideas in this bucket go back to Unsorted (${ideaCount == 1 ? '1 open idea' : '$ideaCount open ideas'}, plus any finished or trashed ones). Nothing is deleted, and you can undo.',
           style: appFont(color: colors.text, height: 1.4),
         ),
         actions: [
@@ -3686,8 +3698,9 @@ class _StreamScreenState extends State<StreamScreen> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await provider.deleteBucket(bucketName);
-              _showUndoSnackBar('Deleted bucket "$bucketName"', () {});
+              final undo = await provider.deleteBucketWithUndo(bucketName);
+              if (!mounted) return;
+              _showUndoSnackBar('Deleted bucket "$bucketName"', undo == null ? null : () => undo());
             },
             style: ElevatedButton.styleFrom(backgroundColor: colors.bad),
             child: Text('Delete bucket',
@@ -4091,7 +4104,7 @@ class _StreamScreenState extends State<StreamScreen> {
               onTap: () {
                 Navigator.pop(ctx);
                 Clipboard.setData(ClipboardData(text: content));
-                _showUndoSnackBar('Copied "$ideaName" to clipboard', () {});
+                _showUndoSnackBar('Copied "$ideaName" to clipboard', null);
               },
             ),
 
@@ -5003,7 +5016,7 @@ class _StreamScreenState extends State<StreamScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: content));
-                        _showUndoSnackBar('Copied "$name" to clipboard', () {});
+                        _showUndoSnackBar('Copied "$name" to clipboard', null);
                       },
                       icon: Icon(Icons.copy_outlined,
                           size: 18, color: colors.text),
@@ -5212,7 +5225,7 @@ class _StreamScreenState extends State<StreamScreen> {
                         }
                         await provider.updateContent(idea['id'], newContent, editedAt: now);
                         SoundService.instance.play(SoundEvent.save, settings: s);
-                        _showUndoSnackBar('Updated "${newTitle.isNotEmpty ? newTitle : currentTitle}"', () {});
+                        _showUndoSnackBar('Updated "${newTitle.isNotEmpty ? newTitle : currentTitle}"', null);
                       }
                     },
                     icon: const Icon(Icons.check, size: 18),

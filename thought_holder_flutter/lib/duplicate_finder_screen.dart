@@ -39,7 +39,7 @@ class _DuplicateFinderScreenState extends State<DuplicateFinderScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Review ideas with identical text. Choose "Merge" to keep one and safely remove the other.',
+                'Review ideas with identical text. Choose "Merge" to keep one. The other copies go to Trash, so you can still get them back.',
                 style: appFont(color: colors.mute, fontSize: 14, height: 1.4),
               ),
               const SizedBox(height: 20),
@@ -131,7 +131,7 @@ class _DuplicateFinderScreenState extends State<DuplicateFinderScreen> {
                                       if (context.mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
-                                            content: Text('Merged into ${keep['thought_id']}'),
+                                            content: Text('Merged. Extra copies are in Trash'),
                                             backgroundColor: const Color(0xFF141416),
                                           ),
                                         );

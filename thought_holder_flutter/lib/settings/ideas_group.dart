@@ -7,8 +7,6 @@ import '../starter_buckets_screen.dart';
 import '../history_screen.dart';
 import '../duplicate_finder_screen.dart';
 import 'group_page_scaffold.dart';
-import 'settings_state.dart';
-import 'settings_widgets.dart';
 import 'create_bucket_sheet.dart';
 
 class IdeasGroupScreen extends StatelessWidget {
@@ -31,14 +29,12 @@ class IdeasGroupContent extends StatefulWidget {
 }
 
 class _IdeasGroupContentState extends State<IdeasGroupContent> {
-  static const String _groupId = 'ideas_group';
 
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsService>();
     final thoughtProvider = context.watch<ThoughtProvider>();
     final colors = AppColors.of(settings.theme);
-    final isExpanded = SettingsState.isExpanded(_groupId);
 
     final finishedCount = thoughtProvider.doneCount;
     final finishedText = '$finishedCount finished idea${finishedCount == 1 ? '' : 's'}';
@@ -271,7 +267,7 @@ class _IdeasGroupContentState extends State<IdeasGroupContent> {
         ),
 
         // 6. Collapsible Starter buckets (under "Show more options")
-        if (isExpanded) ...[
+        ...[
           const SizedBox(height: 20),
           Divider(color: colors.line, height: 1),
           const SizedBox(height: 16),
@@ -296,25 +292,6 @@ class _IdeasGroupContentState extends State<IdeasGroupContent> {
                       style: appFont(color: colors.mute, fontSize: 13),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await showCreateBucketSheet(
-                      context, thoughtProvider, colors);
-                  if (mounted) setState(() {});
-                },
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('New bucket'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.gold,
-                  side: BorderSide(color: colors.gold),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
                 ),
               ),
             ],
@@ -413,17 +390,6 @@ class _IdeasGroupContentState extends State<IdeasGroupContent> {
           }),
         ],
 
-        const SizedBox(height: 12),
-        ShowMoreButton(
-          count: 1,
-          isExpanded: isExpanded,
-          onTap: () {
-            setState(() {
-              SettingsState.toggleExpanded(_groupId);
-            });
-          },
-          colors: colors,
-        ),
       ],
     );
   }
