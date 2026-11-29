@@ -830,6 +830,20 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- Recently used buckets (feeds the "best matches" when sorting) ---
+  List<String> get recentBuckets {
+    final raw = _box.get('recent_buckets');
+    return raw is List ? raw.map((e) => e.toString()).toList() : <String>[];
+  }
+
+  Future<void> pushRecentBucket(String name) async {
+    final n = name.trim();
+    if (n.isEmpty) return;
+    final list = recentBuckets..removeWhere((e) => e.toLowerCase() == n.toLowerCase());
+    list.insert(0, n);
+    await _box.put('recent_buckets', list.take(6).toList());
+  }
+
   // --- Snoozed tasks ("come back to this later") ---
   // In-memory copy is the source of truth for the UI; the box is written in the background.
   Map<String, int>? _snoozeCache;

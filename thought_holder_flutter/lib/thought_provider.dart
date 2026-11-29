@@ -563,6 +563,9 @@ class ThoughtProvider with ChangeNotifier {
     _sessionSkippedIds.remove(id);
     final lower = bucket.trim().toLowerCase();
     await DatabaseHelper.instance.updateThoughtBucket(id, bucket);
+    if (lower != 'raw' && lower != 'main' && lower != 'sides' && lower.isNotEmpty) {
+      _settings?.pushRecentBucket(bucket); // remembered for "best matches"
+    }
     if (lower != 'main' && lower != 'sides') {
       await DatabaseHelper.instance.updateThoughtRecurrence(id, null);
     }

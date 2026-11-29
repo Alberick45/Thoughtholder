@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../services/achievement_service.dart';
 import '../services/daily_quests.dart';
+import '../services/bucket_suggester.dart';
+import '../widgets/bucket_chooser.dart';
+import '../widgets/suggest_buckets_sheet.dart' show BucketClassifier;
 import 'game_widgets.dart';
 import '../thought_provider.dart';
 import '../services/economy_config.dart';
@@ -21,7 +24,10 @@ class _SortGameScreenState extends State<SortGameScreen> {
   bool _loading = true;
   int _index = 0;
   bool _expanded = false;
-  String _bucketQuery = '';
+  // cache so suggestions are not recomputed on every rebuild
+  String? _sugForId;
+  int _sugThoughtCount = -1;
+  List<BucketSuggestion> _sug = const [];
   final List<String> _sortedIds = [];
 
   @override
@@ -65,6 +71,94 @@ class _SortGameScreenState extends State<SortGameScreen> {
 
   void _next() { setState(() { _index++; _expanded = false; }); }
 
+  List<String> _allBuckets(ThoughtProvider provider, SettingsService settings) => provider
+      .getOrderedBuckets(settings.bucketOrder)
+      .map((b) => b['name'].toString())
+      .where((n) => n.toLowerCase() != 'raw')
+      .toList();
+
+  List<BucketSuggestion> _suggestionsFor(
+      ThoughtProvider provider, SettingsService settings, Map<String, dynamic> thought, List<String> buckets) {
+    final id = thought['id'].toString();
+    final count = provider.thoughts.length;
+    if (_sugForId == id && _sugThoughtCount == count) return _sug;
+    final samples = <String, List<String>>{};
+    for (final t in provider.thoughts) {
+      final b = (t['bucket'] ?? '').toString().trim();
+      if (b.isEmpty || (t['trashed'] as num?)?.toInt() == 1) continue;
+      final list = samples.putIfAbsent(b, () => <String>[]);
+      if (list.length < 40) list.add('${t['title'] ?? ''} ${t['content'] ?? ''}');
+    }
+    final guess = BucketClassifier.suggestBucket(thought, buckets);
+    _sug = BucketSuggester.suggest(
+      text: '${thought['title'] ?? ''} ${thought['content'] ?? ''}',
+      buckets: buckets,
+      samples: samples,
+      recent: settings.recentBuckets,
+      classifierGuess: guess.toLowerCase() == 'general' ? null : guess,
+    );
+    _sugForId = id;
+    _sugThoughtCount = count;
+    return _sug;
+  }
+
+  /// One tap on a suggestion: create the bucket first when the suggestion is new.
+  Future<void> _pick(String name, List<String> existing) async {
+    final provider = context.read<ThoughtProvider>();
+    var target = name;
+    if (!existing.any((b) => b.toLowerCase() == name.toLowerCase())) {
+      target = await provider.addBucket(name);
+      if (target.isEmpty) return;
+    }
+    await _assign(target);
+  }
+
+  Future<void> _changeBucket(String id, Map<String, dynamic> thought) async {
+    final provider = context.read<ThoughtProvider>();
+    final settings = context.read<SettingsService>();
+    final colors = AppColors.of(settings.theme);
+    final buckets = _allBuckets(provider, settings);
+    _sugForId = null; // thoughts changed since; recompute
+    final suggestions = _suggestionsFor(provider, settings, thought, buckets);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: colors.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 18, 16, MediaQuery.of(ctx).viewInsets.bottom + 18),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('Move to a different bucket', style: appFont(color: colors.text, fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text('No pressure. You can change it again any time.', style: appFont(color: colors.mute, fontSize: 13)),
+            BucketChooser(
+              colors: colors,
+              suggestions: suggestions,
+              buckets: buckets,
+              onPick: (name) => Navigator.pop(ctx, name),
+              onCreateNew: () async {
+                final name = await showCreateBucketSheet(ctx, provider, colors);
+                if (name != null && ctx.mounted) Navigator.pop(ctx, name);
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    var target = picked;
+    if (!buckets.any((b) => b.toLowerCase() == picked.toLowerCase())) {
+      target = await provider.addBucket(picked);
+      if (target.isEmpty) return;
+    }
+    await provider.fileThought(id, target);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Moved to $target')));
+  }
+
   Future<void> _assign(String bucket) async {
     if (_index >= _items.length) return;
     final t = _items[_index];
@@ -72,6 +166,13 @@ class _SortGameScreenState extends State<SortGameScreen> {
     await context.read<ThoughtProvider>().fileThought(id, bucket);
     _sortedIds.add(id);
     if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Filed to $bucket'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(label: 'Change', onPressed: () => _changeBucket(id, t)),
+      ));
     _next();
     await _finishIfDone();
   }
@@ -101,12 +202,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
     final provider = context.watch<ThoughtProvider>();
     final settings = context.watch<SettingsService>();
     final colors = AppColors.of(settings.theme);
-    final buckets = provider
-        .getOrderedBuckets(settings.bucketOrder)
-        .map((b) => b['name'].toString())
-        .where((n) => n.toLowerCase() != 'raw')
-        .where((n) => n.toLowerCase().contains(_bucketQuery.toLowerCase()))
-        .toList();
+    final allBuckets = _allBuckets(provider, settings);
 
     Widget body;
     if (_loading) {
@@ -128,44 +224,21 @@ class _SortGameScreenState extends State<SortGameScreen> {
                 _progressCard(colors, settings),
                 const SizedBox(height: 14),
                 _thoughtCard(colors),
-                SectionTitle('Where does it go?', colors: colors),
-                TextField(
-                  style: appFont(color: colors.text, fontSize: 15),
-                  decoration: InputDecoration(
-                    prefixIcon: Icon(Icons.search, color: colors.mute),
-                    hintText: 'Search buckets',
-                    hintStyle: appFont(color: colors.mute, fontSize: 15),
-                    isDense: true,
-                    filled: true,
-                    fillColor: colors.card,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: colors.line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: colors.line)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: colors.gold)),
-                  ),
-                  onChanged: (v) => setState(() => _bucketQuery = v),
-                ),
-                const SizedBox(height: 12),
-                if (buckets.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    child: Center(child: Text('No buckets match. Create one below.', style: appFont(color: colors.mute, fontSize: 13))),
-                  )
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [for (final b in buckets) _bucketChip(colors, b)],
-                  ),
-                const SizedBox(height: 18),
-                Row(children: [
-                  Expanded(child: _action(colors, Icons.add, 'New bucket', colors.gold, () async {
+                BucketChooser(
+                  key: ValueKey(_items[_index]['id']), // fresh state for every thought
+                  colors: colors,
+                  suggestions: _suggestionsFor(provider, settings, _items[_index], allBuckets),
+                  buckets: allBuckets,
+                  onPick: (name) => _pick(name, allBuckets),
+                  onCreateNew: () async {
                     final name = await showCreateBucketSheet(context, provider, colors);
                     if (name != null && mounted) await _assign(name);
-                  })),
-                  const SizedBox(width: 8),
+                  },
+                ),
+                const SizedBox(height: 18),
+                Row(children: [
                   Expanded(child: _action(colors, Icons.skip_next, 'Skip', colors.mute, _skip)),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(child: _action(colors, Icons.delete_outline, 'Trash', colors.bad, _trash)),
                 ]),
               ],
@@ -252,25 +325,6 @@ class _SortGameScreenState extends State<SortGameScreen> {
         else
           const SizedBox(height: 8),
       ]),
-    );
-  }
-
-  Widget _bucketChip(AppColors colors, String b) {
-    return Material(
-      color: colors.card,
-      shape: StadiumBorder(side: BorderSide(color: colors.line)),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: () => _assign(b),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.folder_outlined, size: 16, color: colors.gold),
-            const SizedBox(width: 8),
-            Flexible(child: Text(b, overflow: TextOverflow.ellipsis, style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.2))),
-          ]),
-        ),
-      ),
     );
   }
 
