@@ -6,7 +6,6 @@ import '../app_theme.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
 import '../desktop_manager.dart';
-import '../google_drive_service.dart';
 import 'look_group.dart';
 import 'ideas_group.dart';
 import 'voice_group.dart';
@@ -30,8 +29,6 @@ class SettingsMenuScreen extends StatefulWidget {
 class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final GoogleDriveService _driveService = GoogleDriveService();
-  bool _driveSignedIn = false;
   bool _advancedOpen = false;
   Timer? _debounceTimer;
   String _searchQuery = '';
@@ -39,7 +36,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
   @override
   void initState() {
     super.initState();
-    _checkDriveStatus();
   }
 
   @override
@@ -50,16 +46,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
     super.dispose();
   }
 
-  Future<void> _checkDriveStatus() async {
-    try {
-      final signedIn = await _driveService.isSignedIn;
-      if (mounted) {
-        setState(() {
-          _driveSignedIn = signedIn;
-        });
-      }
-    } catch (_) {}
-  }
 
   String _getThemeSummary(String theme) {
     switch (theme) {
@@ -93,9 +79,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
     final nudgesOn = settings.startHereFrequency != 'off';
     final remindersOn = settings.captureReminderFrequency != 'off';
     final notificationsSummary = 'Nudges ${nudgesOn ? 'on' : 'off'} · reminders ${remindersOn ? 'on' : 'off'}';
-    final pairedCount = settings.getPairedDevices().length;
-    final driveStatus = _driveSignedIn ? 'connected' : 'not connected';
-    final devicesSummary = '$pairedCount paired devices · Google Drive $driveStatus';
+    const devicesSummary = 'Wi-Fi sync, export, import, backups';
     final gesturesTabs = (settings.swipeSortedUnsorted || settings.swipeCaptureStream)
         ? 'Tab swipe on'
         : 'Tab swipe off';
@@ -103,7 +87,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
     final gesturesSummary = '$gesturesTabs · $gesturesCards';
     final trayStatus = settings.closeToTray ? 'on' : 'off';
     final startupStatus = settings.launchAtStartup ? 'on' : 'off';
-    final computerSummary = 'Tray $trayStatus · startup $startupStatus';
+    final computerSummary = 'Pointer, tray $trayStatus, startup $startupStatus';
 
     return KeyboardSafeSheet(
       openingHeight: MediaQuery.of(context).size.height * 0.94,
@@ -348,6 +332,8 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
             const NotificationsGroupScreen()),
         row(Icons.volume_up_outlined, 'Sounds', soundsSummary, const SoundsGroupScreen()),
         row(Icons.swipe_outlined, 'Gestures', gesturesSummary, const GesturesGroupScreen()),
+        if (isDesktop)
+          row(Icons.mouse_outlined, 'This computer', computerSummary, const ComputerGroupScreen()),
         row(Icons.explore_outlined, 'Take the tour', 'A one-minute walkthrough of the app',
             const OnboardingScreen()),
 
@@ -381,8 +367,6 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
           ),
         ),
         if (_advancedOpen) ...[
-          if (isDesktop)
-            row(Icons.desktop_windows_outlined, 'This computer', computerSummary, const ComputerGroupScreen()),
           row(Icons.health_and_safety_outlined, 'Diagnostics', 'Database health, backups, and self-checks',
               const DiagnosticsScreen()),
         ],

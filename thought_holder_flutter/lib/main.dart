@@ -40,6 +40,7 @@ import 'services/backup_service.dart';
 import 'services/database_migration_service.dart';
 import 'widgets/migration_failure_screen.dart';
 import 'widgets/update_sheets.dart';
+import 'utils/pointer_style.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -114,7 +115,17 @@ class ThoughtHolderApp extends StatelessWidget {
     final settings = context.watch<SettingsService>();
     final colors = AppColors.of(settings.theme);
 
+    // Mouse pointer choices (they only matter on computers).
+    final hoverCursor = PointerStyle.cursorFor(settings.cursorHover);
+    PointerStyle.hover = hoverCursor;
+    final glow = colors.gold.withValues(alpha: PointerStyle.glowAlpha(settings.hoverGlow));
+    final buttonCursor = WidgetStateProperty.all<MouseCursor>(hoverCursor);
+
     return MaterialApp(
+      builder: (context, child) => MouseRegion(
+        cursor: PointerStyle.cursorFor(settings.cursorIdle),
+        child: child ?? const SizedBox.shrink(),
+      ),
       title: 'ThoughtHolder',
       navigatorKey: GlobalErrorHandler.navigatorKey,
       scaffoldMessengerKey: GlobalErrorHandler.messengerKey,
@@ -125,6 +136,12 @@ class ThoughtHolderApp extends StatelessWidget {
         scaffoldBackgroundColor: colors.bg,
         cardColor: colors.card,
         dividerColor: colors.line,
+        hoverColor: glow,
+        textButtonTheme: TextButtonThemeData(style: ButtonStyle(mouseCursor: buttonCursor)),
+        elevatedButtonTheme: ElevatedButtonThemeData(style: ButtonStyle(mouseCursor: buttonCursor)),
+        filledButtonTheme: FilledButtonThemeData(style: ButtonStyle(mouseCursor: buttonCursor)),
+        outlinedButtonTheme: OutlinedButtonThemeData(style: ButtonStyle(mouseCursor: buttonCursor)),
+        iconButtonTheme: IconButtonThemeData(style: ButtonStyle(mouseCursor: buttonCursor)),
         colorScheme: ColorScheme(
           brightness: colors.brightness,
           primary: colors.gold,

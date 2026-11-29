@@ -55,6 +55,10 @@ class TodayScreen extends StatelessWidget {
     final all = provider.mainThoughts;
     final open = all.where((t) => !_isDone(t)).toList();
     final active = open.where((t) => !settings.isSnoozed(t['id'])).toList();
+    // The task you chose to start with goes first.
+    final pinned = settings.startHereTaskId;
+    final pinIndex = pinned == null ? -1 : active.indexWhere((t) => t['id'] == pinned);
+    if (pinIndex > 0) active.insert(0, active.removeAt(pinIndex));
     final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
     final done = all.where(_isDone).toList();
     final unsorted = provider.unsortedThoughts.length;
@@ -120,7 +124,9 @@ class TodayScreen extends StatelessWidget {
                 else
                   for (var i = 0; i < active.length; i++)
                     _taskTile(context, provider, colors, active[i],
-                        highlight: i == 0, backAgain: settings.isBackAgain(active[i]['id'])),
+                        highlight: i == 0,
+                        backAgain: settings.isBackAgain(active[i]['id']),
+                        onStartHere: i == 0 ? null : () => unawaited(settings.setStartHereTask(active[i]['id'] as String))),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -244,7 +250,7 @@ class TodayScreen extends StatelessWidget {
   }
 
   Widget _taskTile(BuildContext context, ThoughtProvider provider, AppColors colors, Map<String, dynamic> t,
-      {bool highlight = false, bool done = false, bool backAgain = false}) {
+      {bool highlight = false, bool done = false, bool backAgain = false, VoidCallback? onStartHere}) {
     final title = TitleGenerator.getIdeaName(t);
     final steps = parseSubSteps(t['sub_steps']);
     final stepsDone = currentStepIndex(t['next_sub_step_index'], steps.length);
@@ -290,7 +296,15 @@ class TodayScreen extends StatelessWidget {
           if (backAgain)
             Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Back again', color: colors.ok))
           else if (highlight)
-            Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold)),
+            Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold))
+          else if (onStartHere != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: TextButton(
+                onPressed: onStartHere,
+                child: Text('Start here', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
+              ),
+            ),
         ]),
       ),
     );

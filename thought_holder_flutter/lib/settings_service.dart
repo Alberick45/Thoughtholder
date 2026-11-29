@@ -906,6 +906,66 @@ class SettingsService extends ChangeNotifier {
     await persistSnoozes(m);
   }
 
+  // --- "Start here" choice on Today: which Main task goes first ---
+  String? _startHereTask;
+  bool _startHereLoaded = false;
+  String? get startHereTaskId {
+    if (!_startHereLoaded) {
+      final raw = _box.get('start_here_task_id');
+      _startHereTask = raw is String && raw.isNotEmpty ? raw : null;
+      _startHereLoaded = true;
+    }
+    return _startHereTask;
+  }
+
+  Future<void> setStartHereTask(String? id) async {
+    _startHereTask = id;
+    _startHereLoaded = true;
+    notifyListeners();
+    await persistStartHere(id);
+  }
+
+  @visibleForTesting
+  Future<void> persistStartHere(String? id) => _box.put('start_here_task_id', id ?? '');
+
+  // --- Mouse pointer (computers) ---
+  String? _cursorIdle, _cursorHover, _hoverGlow;
+  String get cursorIdle {
+    final v = _cursorIdle ?? _box.get('cursor_idle', defaultValue: 'arrow');
+    return v is String ? v : 'arrow';
+  }
+
+  String get cursorHover {
+    final v = _cursorHover ?? _box.get('cursor_hover', defaultValue: 'hand');
+    return v is String ? v : 'hand';
+  }
+
+  String get hoverGlow {
+    final v = _hoverGlow ?? _box.get('hover_glow', defaultValue: 'soft');
+    return v is String ? v : 'soft';
+  }
+
+  Future<void> setCursorIdle(String v) async {
+    _cursorIdle = v;
+    notifyListeners();
+    await persistPointer('cursor_idle', v);
+  }
+
+  Future<void> setCursorHover(String v) async {
+    _cursorHover = v;
+    notifyListeners();
+    await persistPointer('cursor_hover', v);
+  }
+
+  Future<void> setHoverGlow(String v) async {
+    _hoverGlow = v;
+    notifyListeners();
+    await persistPointer('hover_glow', v);
+  }
+
+  @visibleForTesting
+  Future<void> persistPointer(String key, String v) => _box.put(key, v);
+
   int sortGameSortedToday() {
     final today = _todayDateString();
     return sortGameSortedTodayDate == today ? sortGameSortedTodayCount : 0;

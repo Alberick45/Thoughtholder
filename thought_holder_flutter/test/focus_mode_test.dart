@@ -19,6 +19,8 @@ import 'package:thought_holder_flutter/utils/sub_steps.dart';
 class _TestSettings extends SettingsService {
   @override
   Future<void> persistSnoozes(Map<String, int> m) async {}
+  @override
+  Future<void> persistStartHere(String? id) async {}
 }
 
 class _FakeProvider extends ThoughtProvider {
@@ -274,9 +276,37 @@ void main() {
 
       expect(find.text('1 of 3 done'), findsOneWidget);
       expect(find.text('Start focus (2 tasks)'), findsOneWidget);
-      expect(find.text('Start here'), findsOneWidget);
+      expect(find.text('Start here'), findsNWidgets(2)); // the tag on the first task, a button on the other
       expect(find.text('Step 2 of 2'), findsOneWidget); // step counter on the task that has steps
       expect(find.text('Pay rent'), findsOneWidget); // listed under Done today
+    });
+
+    testWidgets('Today lets you choose which task to start with', (tester) async {
+      final provider = _FakeProvider([_task('a', 'Write report'), _task('b', 'Call the bank'), _task('c', 'Pay rent')]);
+      tester.view.physicalSize = const Size(420, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsService>.value(value: settings),
+          ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
+          ChangeNotifierProvider<NavigationNotifier>(create: (_) => NavigationNotifier()),
+          ChangeNotifierProvider<GamificationService>.value(value: GamificationService.instance),
+        ],
+        child: const MaterialApp(home: Scaffold(body: TodayScreen())),
+      ));
+      await tester.pump();
+      double y(String s) => tester.getTopLeft(find.text(s)).dy;
+      expect(y('Write report') < y('Call the bank'), isTrue);
+
+      await settings.setStartHereTask('c');
+      await tester.pump();
+      expect(y('Pay rent') < y('Write report'), isTrue);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Start here').first);
+      await tester.pump();
+      expect(settings.startHereTaskId, isNot('c'));
+      await settings.setStartHereTask(null);
     });
 
     testWidgets('Today with no Main tasks invites the user to choose some', (tester) async {

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../utils/pointer_style.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_theme.dart';
@@ -47,9 +49,39 @@ class _ComputerGroupContentState extends State<ComputerGroupContent> {
     final colors = AppColors.of(settings.theme);
     final isExpanded = SettingsState.isExpanded(_groupId);
 
+    Widget choices(String title, String help, List<String> options, String current, ValueChanged<String> pick) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 15)),
+        const SizedBox(height: 2),
+        Text(help, style: appFont(color: colors.mute, fontSize: 13)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final o in options)
+            ChoiceChip(
+              label: Text(PointerStyle.labels[o] ?? o),
+              selected: current == o,
+              onSelected: (_) => pick(o),
+            ),
+        ]),
+      ]);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // 0. Mouse pointer
+        choices('Pointer', 'What the mouse looks like most of the time', PointerStyle.idleChoices,
+            settings.cursorIdle, (v) => unawaited(settings.setCursorIdle(v))),
+        const SizedBox(height: 16),
+        choices('Pointer over buttons and cards', 'What it turns into when you can click', PointerStyle.hoverChoices,
+            settings.cursorHover, (v) => unawaited(settings.setCursorHover(v))),
+        const SizedBox(height: 16),
+        choices('Highlight under the pointer', 'How much buttons light up when you point at them',
+            PointerStyle.glowChoices, settings.hoverGlow, (v) => unawaited(settings.setHoverGlow(v))),
+        const SizedBox(height: 12),
+        Divider(color: colors.line, height: 1),
+        const SizedBox(height: 12),
+
         // 1. Close to system tray
         SettingsSwitchRow(
           title: 'Close to system tray',

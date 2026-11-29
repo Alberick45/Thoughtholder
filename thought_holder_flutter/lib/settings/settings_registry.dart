@@ -8,8 +8,7 @@ import '../sound_service.dart';
 import '../desktop_manager.dart';
 import '../voice_transcription_service.dart';
 import '../google_drive_service.dart';
-import '../ble_sync_screen.dart';
-import '../paired_devices_screen.dart';
+import '../wifi_sync_screen.dart';
 import '../history_screen.dart';
 import '../duplicate_finder_screen.dart';
 import '../notifications_settings_screen.dart';
@@ -848,18 +847,18 @@ class SettingsRegistry {
       // GROUP 6: Devices and backup
       // ==========================================
       SettingEntry(
-        id: 'ble_sync_row',
-        title: 'Sync with nearby device',
-        description: 'Merge ideas and buckets offline over Bluetooth',
+        id: 'wifi_sync_row',
+        title: 'Sync my devices (Wi-Fi)',
+        description: 'Laptop and phone, both ways, with a short code',
         group: 'Devices and backup',
-        keywords: ['sync', 'bluetooth', 'ble', 'offline', 'nearby', 'merge', 'device'],
+        keywords: ['sync', 'wifi', 'wi-fi', 'phone', 'laptop', 'merge', 'device', 'qr', 'code'],
         builder: (context, settings, colors) {
           return InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const BleSyncScreen()),
+                MaterialPageRoute(builder: (_) => const WifiSyncScreen()),
               );
             },
             child: Container(
@@ -872,70 +871,19 @@ class SettingsRegistry {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.bluetooth_connected, color: colors.gold, size: 22),
+                  Icon(Icons.wifi, color: colors.gold, size: 22),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Sync with nearby device',
+                          'Sync my devices (Wi-Fi)',
                           style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 15),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Merge ideas and buckets offline over Bluetooth',
-                          style: appFont(color: colors.mute, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, color: colors.mute, size: 20),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-      SettingEntry(
-        id: 'paired_devices_row',
-        title: 'Paired devices',
-        description: 'Manage trusted devices and 6-digit confirmation codes',
-        group: 'Devices and backup',
-        keywords: ['paired', 'devices', 'trusted', 'verify', 'connect', 'phone', 'laptop'],
-        builder: (context, settings, colors) {
-          final pairedCount = settings.getPairedDevices().length;
-          return InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PairedDevicesScreen()),
-              );
-            },
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 56),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: colors.bg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.line),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.devices_outlined, color: colors.gold, size: 22),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Paired devices',
-                          style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 15),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$pairedCount trusted device${pairedCount == 1 ? '' : 's'}',
+                          'Laptop and phone, both ways, with a short code',
                           style: appFont(color: colors.mute, fontSize: 13),
                         ),
                       ],

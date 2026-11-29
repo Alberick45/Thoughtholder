@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_theme.dart';
+import '../utils/pointer_style.dart';
 
 /// Shared building blocks so the profile, trivia and sort game look alike.
 
@@ -40,7 +41,11 @@ class GameCard extends StatelessWidget {
     if (onTap == null) return body;
     return Material(
       color: Colors.transparent,
-      child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: body),
+      child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          mouseCursor: PointerStyle.hover,
+          onTap: onTap,
+          child: body),
     );
   }
 }
