@@ -21,6 +21,9 @@ import 'utils/title_generator.dart';
 import 'widgets/keyboard_safe_sheet.dart';
 import 'widgets/sticky_note_board.dart';
 import 'widgets/suggest_buckets_sheet.dart';
+import 'services/bucket_suggester.dart';
+import 'games/game_widgets.dart' show GameCard;
+import 'games/sort_game_screen.dart';
 import 'widgets/swipe_tabs.dart';
 import 'background_recording_service.dart';
 import 'utils/app_toast.dart';
@@ -491,54 +494,6 @@ class _StreamScreenState extends State<StreamScreen> {
               children: [
                 const SizedBox(height: 8),
 
-                // Top Navigation Bar when inside Sort View (Requirement 7)
-                if (!nav.isTrashOpen) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: Row(
-                      children: [
-                        // Back to Board button (Requirement 7)
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1E222B),
-                            foregroundColor: colors.gold,
-                            elevation: 0,
-                            side: BorderSide(color: colors.gold.withValues(alpha: 0.7), width: 1.5),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          icon: const Icon(Icons.push_pin, size: 15),
-                          label: Text(
-                            '← Back to Board (${provider.pinnedCount}/8)',
-                            style: appFont(fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                          onPressed: () => nav.setBoardExpanded(true),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: colors.card,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: colors.line),
-                          ),
-                          child: Text(
-                            'SORT VIEW',
-                            style: appFont(
-                              color: colors.gold,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.5,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
                 // First-time sound choice card (Section 2)
                 if (!settings.soundPromptAnswered) ...[
                   _buildSoundChoiceCard(settings, colors),
@@ -595,7 +550,7 @@ class _StreamScreenState extends State<StreamScreen> {
     } else {
       switch (nav.streamSubTab) {
         case 'unsorted':
-          text = 'New ideas land here. File each one in a bucket.';
+          text = '';
           break;
         case 'sorted':
           text = nav.selectedBucket == null
@@ -606,9 +561,10 @@ class _StreamScreenState extends State<StreamScreen> {
           text = 'Completed ideas.';
           break;
         default:
-          text = 'New ideas land here. File each one in a bucket.';
+          text = '';
       }
     }
+    if (text.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -674,7 +630,7 @@ class _StreamScreenState extends State<StreamScreen> {
           const SizedBox(width: 8),
           // Unsorted with count
           _buildPill(
-            label: 'Unsorted ($unsortedCount)',
+            label: 'Unsorted (${unsortedCount > 99 ? '99+' : unsortedCount})',
             semanticsLabel: 'Unsorted ($unsortedCount), tab 2 of 2${isUnsortedSelected ? ', selected' : ''}',
             isSelected: isUnsortedSelected,
             colors: colors,
@@ -841,51 +797,49 @@ class _StreamScreenState extends State<StreamScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Help line & "Suggest buckets" button (Requirement 4)
+          // One clear focus. Everything secondary lives in the menu.
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Idea 1 of $totalCount in Unsorted',
-                style: appFont(
-                  color: colors.gold,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  'Next up',
+                  style: appFont(color: colors.gold, fontSize: 15, fontWeight: FontWeight.w800),
                 ),
               ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E222B),
-                  foregroundColor: const Color(0xFFFFD54F),
-                  side: const BorderSide(color: Color(0xFFFFD54F)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                icon: const Icon(Icons.auto_awesome, size: 14),
-                label: Text(
-                  'Suggest buckets',
-                  style: appFont(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-                onPressed: () => SuggestBucketsSheet.show(context),
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                icon: Icon(Icons.more_horiz, color: colors.mute),
+                color: colors.card,
+                onSelected: (v) {
+                  if (v == 'suggest') {
+                    SuggestBucketsSheet.show(context);
+                  } else if (v == 'doable') {
+                    _showMakeItDoableSheet(context, provider, thought, colors);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'doable',
+                    child: Text('Make it doable', style: appFont(color: colors.text, fontSize: 14)),
+                  ),
+                  PopupMenuItem(
+                    value: 'suggest',
+                    child: Text('Suggest buckets for many', style: appFont(color: colors.text, fontSize: 14)),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFFFD54F),
-                side: const BorderSide(color: Color(0xFFFFD54F)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          if (totalCount > 1)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                '${totalCount - 1} more waiting. No rush, just this one.',
+                style: appFont(color: colors.mute, fontSize: 13),
               ),
-              icon: const Icon(Icons.checklist, size: 14),
-              label: Text('Make it doable', style: appFont(fontWeight: FontWeight.bold, fontSize: 12)),
-              onPressed: () => _showMakeItDoableSheet(context, provider, thought, colors),
             ),
-          ),
-          const SizedBox(height: 12),
+          if (totalCount > 20) _bigPileCard(colors),
+          const SizedBox(height: 4),
 
           // The Fixed-Size Idea Card (220px desktop, 200px phone)
           SizedBox(
@@ -999,6 +953,35 @@ class _StreamScreenState extends State<StreamScreen> {
                   ),
           ),
           const SizedBox(height: 16),
+
+          // One-tap path: when one bucket is clearly right, offer it directly.
+          Builder(builder: (ctx) {
+            final sug = _suggestFor(provider, thought);
+            if (sug.isEmpty || sug.first.score < 3) return const SizedBox.shrink();
+            final top = sug.first;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _quickFile(provider, thought, top.name),
+                  icon: const Icon(Icons.bolt, size: 20),
+                  label: Text(
+                    'File in ${top.name}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  style: FilledButton.styleFrom(
+                    foregroundColor: colors.gold,
+                    backgroundColor: colors.goldBg,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+            );
+          }),
 
           // Primary Action: [Choose a bucket] (Fixed height 48px)
           SizedBox(
@@ -4367,6 +4350,86 @@ class _StreamScreenState extends State<StreamScreen> {
     );
   }
 
+  // --- Best-match suggestions (shared by the quick-file button and the bucket popup) ---
+  String? _sugId;
+  int _sugCount = -1;
+  String _sugRecent = '';
+  List<BucketSuggestion> _sugCache = const [];
+
+  List<BucketSuggestion> _suggestFor(ThoughtProvider provider, Map<String, dynamic> thought, {String? excludeBucket}) {
+    final settings = context.read<SettingsService>();
+    final id = thought['id'].toString();
+    final recent = settings.recentBuckets;
+    final key = recent.join('|');
+    if (excludeBucket == null && _sugId == id && _sugCount == provider.thoughts.length && _sugRecent == key) {
+      return _sugCache;
+    }
+    final names = provider.buckets
+        .map((b) => (b['name'] as String).trim())
+        .where((n) => n.isNotEmpty && (excludeBucket == null || n.toLowerCase() != excludeBucket.toLowerCase()))
+        .toList();
+    final guess = BucketClassifier.suggestBucket(thought, names);
+    final out = BucketSuggester.suggest(
+      text: '${thought['title'] ?? ''} ${thought['content'] ?? ''}',
+      buckets: names,
+      samples: BucketSuggester.samplesFrom(provider.thoughts),
+      recent: recent,
+      classifierGuess: guess.toLowerCase() == 'general' ? null : guess,
+    );
+    if (excludeBucket == null) {
+      _sugId = id;
+      _sugCount = provider.thoughts.length;
+      _sugRecent = key;
+      _sugCache = out;
+    }
+    return out;
+  }
+
+  Future<void> _quickFile(ThoughtProvider provider, Map<String, dynamic> idea, String bucket) async {
+    final settings = context.read<SettingsService>();
+    final name = TitleGenerator.getIdeaName(idea);
+    final old = idea['bucket'] as String?;
+    await provider.fileThought(idea['id'], bucket);
+    if (!mounted) return;
+    SoundService.instance.play(
+      provider.unsortedThoughts.isEmpty ? SoundEvent.celebrate : SoundEvent.drop,
+      settings: settings,
+    );
+    _showUndoSnackBar('Filed "$name" in $bucket', () {
+      if (old != null && old.isNotEmpty) {
+        provider.fileThought(idea['id'], old);
+      } else {
+        provider.unfileThought(idea['id']);
+      }
+    });
+    setState(() {});
+  }
+
+  /// A big backlog is paralysing. Shrink the goal to something finishable.
+  Widget _bigPileCard(AppColors colors) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GameCard(
+        colors: colors,
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Row(children: [
+          Icon(Icons.flag_outlined, color: colors.gold, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Big pile? Sort just 5 and call it a win.',
+              style: appFont(color: colors.text, fontSize: 13, fontWeight: FontWeight.w600, height: 1.3),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen())),
+            child: Text('Sort 5', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w800)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   // --- Shared Bucket Popup (Section B: Reused for every move) ---
   void _showChooseBucketPopup({
     required BuildContext context,
@@ -4399,6 +4462,9 @@ class _StreamScreenState extends State<StreamScreen> {
               return true;
             }).toList();
 
+            final suggestions = _suggestFor(provider, idea, excludeBucket: currentBucket);
+            final suggestedNames = suggestions.map((s) => s.name.toLowerCase()).toSet();
+
             // UPDATE 6 - Section C: Show most used 3 buckets first, then the rest alphabetically
             final sortedByUsage = List<Map<String, dynamic>>.from(availableBuckets);
             sortedByUsage.sort((a, b) {
@@ -4418,7 +4484,7 @@ class _StreamScreenState extends State<StreamScreen> {
             final orderedBuckets = [...top3, ...rest];
 
             final filteredBuckets = orderedBuckets.where((b) {
-              if (query.isEmpty) return true;
+              if (query.isEmpty) return !suggestedNames.contains((b['name'] as String).toLowerCase());
               final name = (b['name'] as String).toLowerCase();
               return name.contains(query.toLowerCase());
             }).toList();
@@ -4657,7 +4723,53 @@ class _StreamScreenState extends State<StreamScreen> {
               ),
               child: ListView(
                 children: [
-                  if (filteredBuckets.isEmpty && !showCreateRow)
+                  if (query.isEmpty && suggestions.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+                      child: Text('BEST MATCHES',
+                          style: appFont(color: colors.mute, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                    ),
+                    for (final s in suggestions)
+                      Container(
+                        height: 60,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: colors.goldBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: colors.gold.withValues(alpha: 0.6)),
+                        ),
+                        child: InkWell(
+                          onTap: isAdding ? null : () => onSelectBucket(s.name),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Row(children: [
+                              Icon(s.isNew ? Icons.add_circle_outline : Icons.auto_awesome, color: colors.gold, size: 20),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(s.isNew ? 'Create "${s.name}"' : s.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w800, height: 1.15)),
+                                    Text(s.reason, style: appFont(color: colors.mute, fontSize: 12, height: 1.2)),
+                                  ],
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
+                      child: Text('ALL BUCKETS',
+                          style: appFont(color: colors.mute, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                    ),
+                  ],
+                  if (filteredBuckets.isEmpty && !showCreateRow && suggestions.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Center(

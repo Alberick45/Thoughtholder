@@ -82,13 +82,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
     final id = thought['id'].toString();
     final count = provider.thoughts.length;
     if (_sugForId == id && _sugThoughtCount == count) return _sug;
-    final samples = <String, List<String>>{};
-    for (final t in provider.thoughts) {
-      final b = (t['bucket'] ?? '').toString().trim();
-      if (b.isEmpty || (t['trashed'] as num?)?.toInt() == 1) continue;
-      final list = samples.putIfAbsent(b, () => <String>[]);
-      if (list.length < 40) list.add('${t['title'] ?? ''} ${t['content'] ?? ''}');
-    }
+    final samples = BucketSuggester.samplesFrom(provider.thoughts);
     final guess = BucketClassifier.suggestBucket(thought, buckets);
     _sug = BucketSuggester.suggest(
       text: '${thought['title'] ?? ''} ${thought['content'] ?? ''}',

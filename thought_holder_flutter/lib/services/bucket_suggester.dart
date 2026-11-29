@@ -32,6 +32,18 @@ class BucketSuggester {
     return out;
   }
 
+  /// Builds the "what is already in each bucket" samples from raw thought rows.
+  static Map<String, List<String>> samplesFrom(Iterable<Map<String, dynamic>> thoughts, {int perBucket = 40}) {
+    final out = <String, List<String>>{};
+    for (final t in thoughts) {
+      final b = (t['bucket'] ?? '').toString().trim();
+      if (b.isEmpty || (t['trashed'] as num?)?.toInt() == 1) continue;
+      final list = out.putIfAbsent(b, () => <String>[]);
+      if (list.length < perBucket) list.add('${t['title'] ?? ''} ${t['content'] ?? ''}');
+    }
+    return out;
+  }
+
   /// [samples]: bucket name -> texts of thoughts already filed there.
   /// [recent]: most recently used bucket names, newest first.
   /// [classifierGuess]: the keyword classifier's idea, used as a gentle hint
