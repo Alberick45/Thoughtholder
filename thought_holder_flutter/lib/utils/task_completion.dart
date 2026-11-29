@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../services/achievement_service.dart';
 import '../services/gamification_service.dart';
 import '../services/reward_feedback_service.dart';
 import '../settings_service.dart';
@@ -30,6 +32,7 @@ Future<int> completeMainTask(
     }
     await RewardFeedbackService.maybeShowDailyGoal(rootCtx, game: GamificationService.instance, settings: settings);
   }
+  unawaited(AchievementService.instance.refresh()); // bookkeeping must never block the next task
   if (showUndo) {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(

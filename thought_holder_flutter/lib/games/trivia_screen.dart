@@ -2,6 +2,7 @@
 import 'package:url_launcher/url_launcher.dart';
 import '../app_theme.dart';
 import '../services/achievement_service.dart';
+import '../services/daily_quests.dart';
 import 'game_widgets.dart';
 import 'package:provider/provider.dart';
 import '../database_helper.dart';
@@ -112,6 +113,7 @@ class _TriviaScreenState extends State<TriviaScreen> {
         content: Text('Score $correctInLevel/${questions.length}\n+${levelResult.coins} coins, +${levelResult.xp} XP\n${tierUp ? "New tier unlocked!" : "Next level ready."}'),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Next level'))],
       ));
+      await AchievementService.instance.bump(DailyQuests.triviaKey());
       await AchievementService.instance.refresh();
       await _load();
       return;

@@ -3,6 +3,7 @@ import '../database_helper.dart';
 import 'package:flutter/material.dart';
 import '../utils/global_error_handler.dart';
 import 'achievement_config.dart';
+import 'daily_quests.dart';
 import 'gamification_service.dart';
 import 'trivia_progress_service.dart';
 // economy_config unused here
@@ -58,6 +59,9 @@ class AchievementService {
   }
 
   // --- Counters (stored in the trivia_rank key/value table) ---
+  /// Bumped whenever a counter changes so screens (Today) can refresh.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
+
   Future<int> counter(String key) async {
     final db = await DatabaseHelper.instance.database;
     final rows = await db.query('trivia_rank', where: 'key=?', whereArgs: [key], limit: 1);
@@ -69,6 +73,7 @@ class AchievementService {
     final db = await DatabaseHelper.instance.database;
     final current = await counter(key);
     await db.insert('trivia_rank', {'key': key, 'value': '${current + by}'}, conflictAlgorithm: ConflictAlgorithm.replace);
+    changes.value++;
   }
 
   /// Recomputes progress for every achievement, unlocks any that reached target
@@ -110,8 +115,10 @@ class AchievementService {
         ));
       }
       if (unlocked.isNotEmpty) {
-        await GamificationService.instance.init();
+        await GamificationService.instance.reloadCoinBalance();
       }
+      await DailyQuests.instance.checkAndAward();
+      changes.value++;
       return unlocked;
     } catch (_) {
       return const [];

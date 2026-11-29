@@ -1,6 +1,8 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
+import '../services/achievement_service.dart';
+import '../services/daily_quests.dart';
 import 'game_widgets.dart';
 import '../thought_provider.dart';
 import '../services/economy_config.dart';
@@ -38,6 +40,10 @@ class _SortGameScreenState extends State<SortGameScreen> {
     final settings = context.read<SettingsService>();
     if (_sortedIds.isNotEmpty) {
       await settings.recordSortGameSorted(_sortedIds.length);
+      final n = _sortedIds.toSet().length;
+      await AchievementService.instance.bump('sorted_total', n);
+      await AchievementService.instance.bump(DailyQuests.sortedKey(), n);
+      await AchievementService.instance.refresh();
     }
     final dailySorted = settings.sortGameSortedToday();
     final requiredDaily = EconomyConfig.sortBatchSize;

@@ -5,6 +5,9 @@ import 'app_theme.dart';
 import 'games/game_widgets.dart';
 import 'focus_screen.dart';
 import 'games/sort_game_screen.dart';
+import 'games/trivia_screen.dart';
+import 'services/achievement_service.dart';
+import 'services/daily_quests.dart';
 import 'navigation_service.dart';
 import 'services/economy_config.dart';
 import 'services/gamification_service.dart';
@@ -88,6 +91,7 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              const _QuestsCard(),
               if (all.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
@@ -307,6 +311,90 @@ class TodayScreen extends StatelessWidget {
         const SizedBox(height: 3),
         Text(subtitle, style: appFont(color: colors.mute, fontSize: 12, height: 1.25)),
       ]),
+    );
+  }
+}
+
+/// Three small daily quests that tie the games to real progress.
+class _QuestsCard extends StatelessWidget {
+  const _QuestsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context.watch<SettingsService>().theme);
+    // Re-read whenever an achievement/quest counter changes.
+    return ValueListenableBuilder<int>(
+      valueListenable: AchievementService.changes,
+      builder: (context, _, __) => FutureBuilder<List<Quest>>(
+        future: DailyQuests.instance.today(),
+        builder: (context, snap) {
+          final quests = snap.data;
+          if (quests == null) return const SizedBox.shrink();
+          final done = quests.where((q) => q.done).length;
+          return Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: GameCard(
+              colors: colors,
+              accent: DailyQuests.allDone(quests) ? colors.ok : null,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text("Today's quests",
+                        style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                  Text('$done/${quests.length}',
+                      style: appFont(color: colors.mute, fontSize: 13, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 10),
+                  FutureBuilder<bool>(
+                    future: DailyQuests.instance.bonusClaimed(),
+                    builder: (context, c) => Tag(
+                      c.data == true ? 'Bonus claimed' : '+${EconomyConfig.dailyQuestsBonusCoins} coins',
+                      color: c.data == true ? colors.ok : colors.gold,
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                for (final q in quests) _row(context, colors, q),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, AppColors colors, Quest q) {
+    VoidCallback? go;
+    if (!q.done) {
+      if (q.id == 'sort') {
+        go = () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen()));
+      } else if (q.id == 'trivia') {
+        go = () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TriviaScreen()));
+      }
+    }
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: go,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(children: [
+          Icon(q.done ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: q.done ? colors.ok : colors.line, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(q.title,
+                style: appFont(
+                  color: q.done ? colors.mute : colors.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ).copyWith(decoration: q.done ? TextDecoration.lineThrough : null)),
+          ),
+          if (q.target > 1)
+            Text('${q.progress}/${q.target}', style: appFont(color: colors.mute, fontSize: 12, fontWeight: FontWeight.w700)),
+          if (go != null) Icon(Icons.chevron_right, color: colors.mute, size: 20),
+        ]),
+      ),
     );
   }
 }

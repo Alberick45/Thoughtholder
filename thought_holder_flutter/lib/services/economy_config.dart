@@ -31,5 +31,6 @@
   static const int triviaDailyCoinCap = 40;
   static const int triviaDailyXpCap = 50; // main XP cap; trivia rank uncapped
   static const int triviaLevelsPerTier = 10;
+  static const int dailyQuestsBonusCoins = 10;
   static const int triviaQuestionsPerRankLevel = 5;
 }

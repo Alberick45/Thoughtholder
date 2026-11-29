@@ -1,5 +1,4 @@
 ﻿import 'dart:math';
-import '../services/achievement_service.dart';
 import '../database_helper.dart';
 import '../services/economy_config.dart';
 import '../models/sort_game_result.dart';
@@ -62,8 +61,6 @@ class SortGameService {
     if (sortedIds.length < requiredCount) {
       return SortGameResult(awardedCoins: 0, newBalance: await DatabaseHelper.instance.fetchCoinBalance(), capReached: false, sortedCount: sortedIds.length);
     }
-    await AchievementService.instance.bump('sorted_total', sortedIds.toSet().length);
-    await AchievementService.instance.refresh();
     final today = _today();
     final already = await awardedToday();
     final remaining = max(0, EconomyConfig.dailySortCoinCap - already);

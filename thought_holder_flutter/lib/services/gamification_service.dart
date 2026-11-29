@@ -231,6 +231,12 @@ class GamificationService extends ChangeNotifier {
     return "${monday.year}-${monday.month}-${monday.day}";
   }
 
+  /// Re-reads the balance from the ledger (after an award made outside this class).
+  Future<void> reloadCoinBalance() async {
+    _coinBalance = await DatabaseHelper.instance.fetchCoinBalance();
+    notifyListeners();
+  }
+
   Future<void> init() async {
     if (_initialized) return;
     try {
