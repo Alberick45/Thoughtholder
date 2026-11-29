@@ -251,9 +251,9 @@ void main() {
         totalSizeBytes += softLen + crispLen;
       }
 
-      // Total size must be under 1 MB (1,048,576 bytes)
-      expect(totalSizeBytes, lessThan(1048576));
-      expect(totalSizeBytes, lessThan(600000), reason: 'Assets are highly optimized around ~470 KB');
+      // Total size budget: 2 MB (richer, longer sounds plus the game sounds)
+      expect(totalSizeBytes, lessThan(2097152));
+      expect(totalSizeBytes, lessThan(1600000), reason: 'Keep sounds compact (currently about 1.4 MB)');
     });
   });
 }

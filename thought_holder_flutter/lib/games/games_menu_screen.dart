@@ -5,66 +5,340 @@ import '../services/economy_config.dart';
 import '../services/gamification_service.dart';
 import '../services/trivia_progress_service.dart';
 import '../settings_service.dart';
-// (no thought_provider import needed)
+import 'block_stack_game.dart';
+import 'game_widgets.dart';
+import 'lane_racer_game.dart';
+import 'memory_match_screen.dart';
+import 'pattern_echo_screen.dart';
 import 'profile_screen.dart';
 import 'sort_game_screen.dart';
 import 'trivia_screen.dart';
 
+/// The Games tab. Order matters: the big card at the top is the first thing the
+/// eye lands on, then the mind games, and Sort (the one that earns coins) last.
 class GamesMenuScreen extends StatefulWidget {
   const GamesMenuScreen({super.key});
   @override
   State<GamesMenuScreen> createState() => _GamesMenuScreenState();
 }
 
-class _GamesMenuScreenState extends State<GamesMenuScreen> {
+class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProviderStateMixin {
   int _rank = 1;
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+
   @override
-  void initState() { super.initState(); _load(); }
-  Future<void> _load() async { final r = await TriviaProgressService.instance.getRankLevel(); if (mounted) setState(()=>_rank=r); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final r = await TriviaProgressService.instance.getRankLevel();
+    if (mounted) setState(() => _rank = r);
+  }
+
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _load();
+  }
 
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsService>();
     final game = context.watch<GamificationService>();
     final colors = AppColors.of(settings.theme);
+    final reduce = settings.reduceAnimations;
+    if (reduce) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
     final todaySorted = settings.sortGameSortedToday();
     final lives = settings.triviaLivesRemaining;
-    final reduce = settings.reduceAnimations;
+
+    Widget tile(IconData icon, String title, String subtitle, Color tint, Widget screen, {String? status}) =>
+        _GameTile(
+          colors: colors,
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          status: status,
+          tint: tint,
+          reduce: reduce,
+          onTap: () => _open(screen),
+        );
+
+    String bestOf(String id) => settings.gameBest(id) > 0 ? 'Best ${settings.gameBest(id)}' : 'Not played yet';
+
     return Scaffold(
       appBar: AppBar(title: const Text('Games')),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: colors.line)), child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Coins ${game.coinBalance}  •  Lv ${game.level}  •  Streak ${game.streak}', style: appFont(color: colors.text, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text('Trivia Rank L$_rank • ${TriviaProgressService.instance.tierTitleForLevel(_rank)}', style: appFont(color: colors.mute, fontSize: 12)),
-          ])),
-          OutlinedButton(onPressed: () async { await Navigator.push(context, MaterialPageRoute(builder: (_)=>const ProfileScreen())); _load(); }, child: const Text('Profile')),
-        ])),
-        const SizedBox(height: 12),
-        _gameCard(context, colors, reduce, icon: Icons.swap_vert_circle_outlined, title: 'Sort Game', subtitle: 'Sort unsorted thoughts into buckets and earn coins.', status: '$todaySorted/${EconomyConfig.sortBatchSize} sorted today, +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}', onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_)=>const SortGameScreen())); _load(); }),
-        const SizedBox(height: 12),
-        _gameCard(context, colors, reduce, icon: Icons.quiz_outlined, title: 'Trivia', subtitle: 'Answer questions, rank up, and earn rewards.', status: 'Hearts $lives/${EconomyConfig.livesPerDay} • Rank L$_rank', onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_)=>const TriviaScreen())); _load(); }),
-        const SizedBox(height: 12),
-        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: colors.goldBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: colors.gold.withValues(alpha: .3))), child: Text('Daily: Sort ${todaySorted}/${EconomyConfig.sortBatchSize} • Trivia lives $lives/${EconomyConfig.livesPerDay} • Coins ${game.coinBalance}', style: appFont(color: colors.text, fontSize: 12))),
-      ])),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+              // 1. The attention-grabber: big, glowing, first thing you see.
+              _HeroCard(
+                colors: colors,
+                pulse: _pulse,
+                reduce: reduce,
+                title: 'Trivia',
+                subtitle: 'Answer questions, rank up and earn rewards.',
+                status: 'Hearts $lives/${EconomyConfig.livesPerDay}  •  Rank L$_rank  •  ${TriviaProgressService.instance.tierTitleForLevel(_rank)}',
+                onTap: () => _open(const TriviaScreen()),
+              ),
+              const SizedBox(height: 12),
+              _statsRow(colors, game),
+
+              // 2. Mind games
+              SectionTitle('Mind games', colors: colors, trailing: '4 to play'),
+              LayoutBuilder(builder: (context, box) {
+                final wide = box.maxWidth >= 560;
+                final items = [
+                  tile(Icons.grid_view_rounded, 'Memory Match', 'Find the pairs', const Color(0xFF26A69A),
+                      const MemoryMatchScreen(),
+                      status: bestOf('memory_6')),
+                  tile(Icons.graphic_eq, 'Pattern Echo', 'Repeat the lights', const Color(0xFF42A5F5),
+                      const PatternEchoScreen(),
+                      status: bestOf('pattern_echo')),
+                  tile(Icons.view_module_rounded, 'Block Stack', 'Fit falling blocks', const Color(0xFFAB47BC),
+                      const BlockStackGame(),
+                      status: bestOf('block_stack')),
+                  tile(Icons.directions_car_filled_rounded, 'Lane Racer', 'Dodge the traffic', const Color(0xFFEF5350),
+                      const LaneRacerGame(),
+                      status: bestOf('lane_racer')),
+                ];
+                if (!wide) {
+                  return Column(children: [for (final w in items) Padding(padding: const EdgeInsets.only(bottom: 10), child: w)]);
+                }
+                return Column(children: [
+                  for (var i = 0; i < items.length; i += 2)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: IntrinsicHeight(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Expanded(child: items[i]),
+                          const SizedBox(width: 10),
+                          Expanded(child: i + 1 < items.length ? items[i + 1] : const SizedBox()),
+                        ]),
+                      ),
+                    ),
+                ]);
+              }),
+
+              // 3. Earn coins (kept for last)
+              SectionTitle('Earn coins', colors: colors),
+              tile(
+                Icons.swap_vert_circle_outlined,
+                'Sort Game',
+                'Sort unsorted thoughts into buckets and earn coins.',
+                colors.gold,
+                const SortGameScreen(),
+                status: '$todaySorted/${EconomyConfig.sortBatchSize} sorted today  •  +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}',
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _gameCard(BuildContext context, AppColors colors, bool reduce, {required IconData icon, required String title, required String subtitle, required String status, required VoidCallback onTap}) {
-    final card = Card(child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(12), child: Padding(padding: const EdgeInsets.all(16), child: Row(children:[
-      Icon(icon, size: 36, color: colors.gold),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
-        Text(title, style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 4),
-        Text(subtitle, style: appFont(color: colors.mute, fontSize: 13)),
-        const SizedBox(height: 6),
-        Text(status, style: appFont(color: colors.gold, fontSize: 12, fontWeight: FontWeight.w600)),
-      ])),
-      Icon(Icons.chevron_right, color: colors.mute),
-    ]))));
-    if (reduce) return card;
-    return TweenAnimationBuilder<double>(tween: Tween(begin: .98, end: 1), duration: const Duration(milliseconds: 220), builder: (_, v, child) => Transform.scale(scale: v, child: child), child: card);
+  Widget _statsRow(AppColors colors, GamificationService game) {
+    return GameCard(
+      colors: colors,
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      child: Row(children: [
+        Expanded(
+          child: Text('Coins ${game.coinBalance}  •  Lv ${game.level}  •  Streak ${game.streak}',
+              style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 14)),
+        ),
+        TextButton(onPressed: () => _open(const ProfileScreen()), child: const Text('Profile')),
+      ]),
+    );
+  }
+}
+
+/// The big card at the top. It breathes (a soft glow) so the eye goes here first.
+class _HeroCard extends StatefulWidget {
+  final AppColors colors;
+  final Animation<double> pulse;
+  final bool reduce;
+  final String title;
+  final String subtitle;
+  final String status;
+  final VoidCallback onTap;
+  const _HeroCard({
+    required this.colors,
+    required this.pulse,
+    required this.reduce,
+    required this.title,
+    required this.subtitle,
+    required this.status,
+    required this.onTap,
+  });
+
+  @override
+  State<_HeroCard> createState() => _HeroCardState();
+}
+
+class _HeroCardState extends State<_HeroCard> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    return AnimatedBuilder(
+      animation: widget.pulse,
+      builder: (context, _) {
+        final glow = widget.reduce ? .25 : .18 + .22 * widget.pulse.value;
+        return MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: AnimatedScale(
+            scale: _hover && !widget.reduce ? 1.015 : 1,
+            duration: const Duration(milliseconds: 140),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: widget.onTap,
+                child: Ink(
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [c.gold.withValues(alpha: .38), c.card],
+                    ),
+                    border: Border.all(color: c.gold, width: _hover ? 3 : 2),
+                    boxShadow: [BoxShadow(color: c.gold.withValues(alpha: glow), blurRadius: 30, spreadRadius: 1)],
+                  ),
+                  child: Row(children: [
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(color: c.gold, shape: BoxShape.circle),
+                      child: const Icon(Icons.quiz_rounded, size: 40, color: Colors.black),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Tag('Play now', color: c.gold),
+                        const SizedBox(height: 6),
+                        Text(widget.title, style: appFont(color: c.text, fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
+                        const SizedBox(height: 4),
+                        Text(widget.subtitle, style: appFont(color: c.mute, fontSize: 14, height: 1.3)),
+                        const SizedBox(height: 8),
+                        Text(widget.status, style: appFont(color: c.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                    Icon(Icons.play_circle_fill_rounded, color: c.gold, size: 40),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A game card that lights up under the mouse and when reached with the keyboard.
+/// Hover = gold outline; focused/pressed = stronger glow, so the current one stands out.
+class _GameTile extends StatefulWidget {
+  final AppColors colors;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? status;
+  final Color tint;
+  final bool reduce;
+  final VoidCallback onTap;
+  const _GameTile({
+    required this.colors,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.tint,
+    required this.reduce,
+    required this.onTap,
+    this.status,
+  });
+
+  @override
+  State<_GameTile> createState() => _GameTileState();
+}
+
+class _GameTileState extends State<_GameTile> {
+  bool _hover = false;
+  bool _focus = false;
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    final lit = _hover || _focus;
+    final border = _focus ? c.gold : (_hover ? widget.tint : c.line);
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (v) => setState(() => _hover = v),
+      onShowFocusHighlight: (v) => setState(() => _focus = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+          widget.onTap();
+          return null;
+        }),
+      },
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: widget.reduce ? 1 : (_down ? .98 : (lit ? 1.02 : 1)),
+          duration: const Duration(milliseconds: 130),
+          child: AnimatedContainer(
+            duration: Duration(milliseconds: widget.reduce ? 0 : 150),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: lit ? Color.alphaBlend(widget.tint.withValues(alpha: .10), c.card) : c.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: border, width: lit ? 2.5 : 1),
+              boxShadow: lit ? [BoxShadow(color: widget.tint.withValues(alpha: .35), blurRadius: 18)] : null,
+            ),
+            child: Row(children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(color: widget.tint.withValues(alpha: .18), borderRadius: BorderRadius.circular(14)),
+                child: Icon(widget.icon, color: widget.tint, size: 30),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.title, style: appFont(color: c.text, fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(widget.subtitle, style: appFont(color: c.mute, fontSize: 13)),
+                  if (widget.status != null) ...[
+                    const SizedBox(height: 4),
+                    Text(widget.status!, style: appFont(color: widget.tint, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ],
+                ]),
+              ),
+              Icon(Icons.chevron_right, color: lit ? widget.tint : c.mute),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -94,9 +94,7 @@ class _IdeasGroupContentState extends State<IdeasGroupContent> {
           style: appFont(color: colors.mute, fontSize: 13),
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
             _buildOption(
               label: 'Most ideas first',
@@ -104,12 +102,14 @@ class _IdeasGroupContentState extends State<IdeasGroupContent> {
               onTap: () => settings.setBucketOrder('ideas'),
               colors: colors,
             ),
+            const SizedBox(width: 8),
             _buildOption(
               label: 'Creation order',
               isSelected: settings.bucketOrder == 'creation',
               onTap: () => settings.setBucketOrder('creation'),
               colors: colors,
             ),
+            const SizedBox(width: 8),
             _buildOption(
               label: 'Alphabetical',
               isSelected: settings.bucketOrder == 'alphabetical',

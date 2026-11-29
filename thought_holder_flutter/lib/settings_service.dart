@@ -912,6 +912,24 @@ class SettingsService extends ChangeNotifier {
     await persistSnoozes(m);
   }
 
+  // --- Best scores for the mind games (in memory first, disk in the background) ---
+  final Map<String, int> _gameBest = {};
+  int gameBest(String gameId) {
+    return _gameBest[gameId] ??= (_box.get('game_best_$gameId', defaultValue: 0) as num).toInt();
+  }
+
+  /// Saves a score if it beats the best. Returns true when it is a new best.
+  Future<bool> recordGameScore(String gameId, int score) async {
+    if (score <= gameBest(gameId)) return false;
+    _gameBest[gameId] = score;
+    notifyListeners();
+    await persistGameBest(gameId, score);
+    return true;
+  }
+
+  @visibleForTesting
+  Future<void> persistGameBest(String gameId, int score) => _box.put('game_best_$gameId', score);
+
   // --- "Start here" choice on Today: which Main task goes first ---
   String? _startHereTask;
   bool _startHereLoaded = false;

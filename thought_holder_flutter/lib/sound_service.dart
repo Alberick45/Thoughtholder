@@ -48,6 +48,18 @@ enum SoundEvent {
   // Recording
   recordStart,
   recordSaved,
+
+  // Games
+  gameFlip,
+  gameMatch,
+  gameCorrect,
+  gameWrong,
+  gameLineClear,
+  gameMove,
+  gameCrash,
+  gameOver,
+  gameLevelUp,
+  gameCoin,
 }
 
 /// Central low-latency sound service managing feedback tones, throttling,
@@ -177,6 +189,16 @@ class SoundService extends ChangeNotifier {
       case SoundEvent.switchOn:
       case SoundEvent.switchOff:
       case SoundEvent.menuOpen:
+      case SoundEvent.gameFlip:
+      case SoundEvent.gameMatch:
+      case SoundEvent.gameCorrect:
+      case SoundEvent.gameWrong:
+      case SoundEvent.gameLineClear:
+      case SoundEvent.gameMove:
+      case SoundEvent.gameCrash:
+      case SoundEvent.gameOver:
+      case SoundEvent.gameLevelUp:
+      case SoundEvent.gameCoin:
         return SoundGroup.taps;
       case SoundEvent.swipe:
       case SoundEvent.thresholdClick:
@@ -248,6 +270,26 @@ class SoundService extends ChangeNotifier {
         return 'record_start.wav';
       case SoundEvent.recordSaved:
         return 'record_saved.wav';
+      case SoundEvent.gameFlip:
+        return 'game_flip.wav';
+      case SoundEvent.gameMatch:
+        return 'game_match.wav';
+      case SoundEvent.gameCorrect:
+        return 'game_correct.wav';
+      case SoundEvent.gameWrong:
+        return 'game_wrong.wav';
+      case SoundEvent.gameLineClear:
+        return 'game_line_clear.wav';
+      case SoundEvent.gameMove:
+        return 'game_move.wav';
+      case SoundEvent.gameCrash:
+        return 'game_crash.wav';
+      case SoundEvent.gameOver:
+        return 'game_over.wav';
+      case SoundEvent.gameLevelUp:
+        return 'game_level_up.wav';
+      case SoundEvent.gameCoin:
+        return 'game_coin.wav';
     }
   }
 
