@@ -5,6 +5,7 @@ import '../thought_provider.dart';
 import '../settings_service.dart';
 import '../google_drive_service.dart';
 import '../ble_sync_screen.dart';
+import '../wifi_sync_screen.dart';
 import '../paired_devices_screen.dart';
 import '../services/thought_bundle_service.dart';
 import 'group_page_scaffold.dart';
@@ -251,6 +252,51 @@ class _DevicesGroupContentState extends State<DevicesGroupContent> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // 0. Wi-Fi sync between your own devices (laptop <-> phone)
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const WifiSyncScreen()),
+            );
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colors.bg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.gold),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.wifi, color: colors.gold, size: 22),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sync my devices (Wi-Fi)',
+                        style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Laptop and phone, both ways, with a short code',
+                        style: appFont(color: colors.mute, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: colors.mute, size: 22),
+              ],
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
         // 1. Sync with nearby device
         InkWell(
           borderRadius: BorderRadius.circular(12),
