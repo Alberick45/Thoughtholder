@@ -424,6 +424,13 @@ class AppUpdateService extends ChangeNotifier {
     return true;
   }
 
+  /// True when the installed app is NEWER than the published release
+  /// (e.g. a test build). "Up to date" would be misleading in that case.
+  Future<bool> isAheadOfRelease(VersionManifest manifest) async {
+    final installed = await getInstalledVersion();
+    return compareSemVer(installed.versionName, manifest.version) > 0;
+  }
+
   /// Checks if installed build is below the minimum required build.
   Future<bool> isUpdateRequired(VersionManifest manifest) async {
     final installed = await getInstalledVersion();

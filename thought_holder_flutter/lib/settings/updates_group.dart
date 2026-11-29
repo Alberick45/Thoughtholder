@@ -84,6 +84,9 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
       if (isAvail) {
         final isReq = await AppUpdateService.instance.isUpdateRequired(manifest);
         _showUpdateFlow(manifest, isReq);
+      } else if (await AppUpdateService.instance.isAheadOfRelease(manifest)) {
+        if (!context.mounted) return;
+        await _showAheadOfReleaseDialog(context, manifest, settings);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -101,6 +104,37 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
       }
     } finally {
       if (mounted) setState(() => _isChecking = false);
+    }
+  }
+
+  /// Installed version is newer than the latest release (usually a test build).
+  Future<void> _showAheadOfReleaseDialog(
+    BuildContext context,
+    VersionManifest manifest,
+    SettingsService settings,
+  ) async {
+    final installed = await AppUpdateService.instance.getInstalledVersion();
+    if (!context.mounted) return;
+    final recordingService = Provider.of<BackgroundRecordingService>(context, listen: false);
+    final switchNow = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('You are ahead of the latest release'),
+        content: Text(
+          'Installed: ${installed.versionName} (build ${installed.buildNumber})\n'
+          'Latest release: ${manifest.version}\n\n'
+          'This is usually a test build, so there is nothing newer to download. '
+          'You can stay on it, or switch to the latest release. '
+          'Your thoughts are backed up first and stay safe either way.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep this version')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Switch to ${manifest.version}')),
+        ],
+      ),
+    );
+    if (switchNow == true && context.mounted) {
+      _showUpdatingModal(manifest, settings, recordingService);
     }
   }
 
