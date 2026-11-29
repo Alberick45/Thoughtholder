@@ -38,10 +38,10 @@ class GesturesGroupContent extends StatelessWidget {
         ),
         Divider(color: colors.line, height: 24),
 
-        // 2. Swipe between Capture and Stream
+        // 2. Swipe between main tabs
         SettingsSwitchRow(
-          title: 'Swipe between Capture and Stream',
-          subtitle: 'Swipe left or right to move between Capture and Stream.',
+          title: 'Swipe between main tabs',
+          subtitle: 'Swipe left or right to move between Today, Capture, Library and Games. Off by default so a stray swipe never moves you.',
           value: settings.swipeCaptureStream,
           onChanged: (val) => settings.setSwipeCaptureStream(val),
           colors: colors,

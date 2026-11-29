@@ -194,7 +194,7 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get swipeCaptureStream => _box.get('swipe_capture_stream', defaultValue: true);
+  bool get swipeCaptureStream => _box.get('swipe_capture_stream', defaultValue: false);
 
   Future<void> setSwipeCaptureStream(bool value) async {
     await _box.put('swipe_capture_stream', value);

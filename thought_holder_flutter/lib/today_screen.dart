@@ -1,0 +1,300 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'app_theme.dart';
+import 'games/game_widgets.dart';
+import 'games/sort_game_screen.dart';
+import 'navigation_service.dart';
+import 'services/economy_config.dart';
+import 'services/gamification_service.dart';
+import 'services/reward_feedback_service.dart';
+import 'settings_service.dart';
+import 'thought_provider.dart';
+import 'utils/global_error_handler.dart';
+import 'utils/title_generator.dart';
+
+/// Home. Answers one question: "what do I do next?"
+/// Shows today's Main tasks as a short checklist with measurable progress,
+/// plus the two easiest ways to move forward: capture a thought or sort a few.
+class TodayScreen extends StatelessWidget {
+  const TodayScreen({super.key});
+
+  bool _isDone(Map<String, dynamic> t) =>
+      (t['done'] as num?)?.toInt() == 1 || t['status'] == 'completed';
+
+  Future<void> _complete(BuildContext context, ThoughtProvider provider, Map<String, dynamic> t) async {
+    final settings = context.read<SettingsService>();
+    final messenger = ScaffoldMessenger.of(context);
+    final rootCtx = GlobalErrorHandler.navigatorKey.currentContext ?? context;
+    final name = TitleGenerator.getIdeaName(t);
+    final id = t['id'];
+    final xp = await provider.markDone(id, true);
+    final reward = GamificationService.instance.consumePendingRewardEvent();
+    if (rootCtx.mounted) {
+      RewardFeedbackService.showTaskReward(rootCtx, xp: xp, settings: settings);
+      if (reward != null) {
+        await RewardFeedbackService.maybeShowLevelUp(rootCtx, event: reward, settings: settings);
+      }
+      await RewardFeedbackService.maybeShowDailyGoal(rootCtx, game: GamificationService.instance, settings: settings);
+    }
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text('Done: $name'),
+      action: SnackBarAction(label: 'Undo', onPressed: () => provider.markDone(id, false)),
+    ));
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 5) return 'Still up?';
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  String _date() {
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final n = DateTime.now();
+    return '${days[n.weekday - 1]}, ${n.day} ${months[n.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ThoughtProvider>();
+    final settings = context.watch<SettingsService>();
+    final game = context.watch<GamificationService>();
+    final nav = context.read<NavigationNotifier>();
+    final colors = AppColors.of(settings.theme);
+
+    final all = provider.mainThoughts;
+    final open = all.where((t) => !_isDone(t)).toList();
+    final done = all.where(_isDone).toList();
+    final unsorted = provider.unsortedThoughts.length;
+
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_greeting(), style: appFont(color: colors.text, fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
+                  const SizedBox(height: 2),
+                  Text(_date(), style: appFont(color: colors.mute, fontSize: 14)),
+                ]),
+              ),
+              _progressCard(colors, game, all.length, done.length, open),
+              if (all.isEmpty)
+                _emptyMain(context, colors, nav)
+              else ...[
+                SectionTitle('Next up', colors: colors, trailing: open.isEmpty ? null : '${open.length} left'),
+                if (open.isEmpty)
+                  GameCard(
+                    colors: colors,
+                    accent: colors.ok,
+                    child: Row(children: [
+                      Icon(Icons.celebration, color: colors.ok, size: 30),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text('Main is clear. Capture a new thought or sort a few to keep the momentum.',
+                            style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w600)),
+                      ),
+                    ]),
+                  )
+                else
+                  for (var i = 0; i < open.length; i++)
+                    _taskTile(context, provider, colors, open[i], highlight: i == 0),
+                if (done.isNotEmpty) ...[
+                  SectionTitle('Done today', colors: colors, trailing: '${done.length}'),
+                  for (final t in done) _taskTile(context, provider, colors, t, done: true),
+                ],
+              ],
+              SectionTitle('Quick moves', colors: colors),
+              Row(children: [
+                Expanded(
+                  child: _move(
+                    colors,
+                    icon: Icons.mic,
+                    title: 'Capture',
+                    subtitle: 'Get it out of your head',
+                    onTap: nav.goToCapture,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _move(
+                    colors,
+                    icon: Icons.swap_vert_circle_outlined,
+                    title: 'Sort $unsorted',
+                    subtitle: unsorted == 0
+                        ? 'Nothing waiting'
+                        : 'Earn +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen())),
+                  ),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _progressCard(AppColors colors, GamificationService game, int total, int doneCount, List<Map<String, dynamic>> open) {
+    final frac = total == 0 ? 0.0 : doneCount / total;
+    final String headline;
+    final String sub;
+    if (total == 0) {
+      headline = 'Nothing planned yet';
+      sub = 'Pick a few Main tasks and today gets simple.';
+    } else if (doneCount == total) {
+      headline = 'All done';
+      sub = 'Everything on Main is finished. Well done.';
+    } else {
+      final left = total - doneCount;
+      headline = '$doneCount of $total done';
+      sub = left == 1 ? 'One to go.' : '$left to go. One at a time.';
+    }
+    return GameCard(
+      colors: colors,
+      accent: colors.gold,
+      padding: const EdgeInsets.all(18),
+      child: Column(children: [
+        Row(children: [
+          SizedBox(
+            width: 76,
+            height: 76,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: frac,
+                  strokeWidth: 7,
+                  backgroundColor: colors.line,
+                  valueColor: AlwaysStoppedAnimation(frac >= 1 ? colors.ok : colors.gold),
+                ),
+              ),
+              Text('${(frac * 100).round()}%',
+                  style: appFont(color: colors.text, fontSize: 17, fontWeight: FontWeight.w800, height: 1)),
+            ]),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(headline, style: appFont(color: colors.text, fontSize: 21, fontWeight: FontWeight.w800, height: 1.15)),
+              const SizedBox(height: 4),
+              Text(sub, style: appFont(color: colors.mute, fontSize: 13, height: 1.3)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(
+            child: StatPill(
+              colors: colors,
+              icon: Icons.local_fire_department,
+              value: '${game.streak}',
+              label: 'Day streak',
+              tint: const Color(0xFFFF7043),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: StatPill(colors: colors, icon: Icons.monetization_on, value: '${game.coinBalance}', label: 'Coins')),
+          const SizedBox(width: 10),
+          Expanded(
+            child: StatPill(
+              colors: colors,
+              icon: Icons.bolt,
+              value: 'Lv ${game.level}',
+              label: '${math.max(0, game.nextLevelTargetXp - game.currentLevelXp)} XP to go',
+              tint: const Color(0xFF4FC3F7),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _taskTile(BuildContext context, ThoughtProvider provider, AppColors colors, Map<String, dynamic> t,
+      {bool highlight = false, bool done = false}) {
+    final title = TitleGenerator.getIdeaName(t);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GameCard(
+        colors: colors,
+        accent: highlight ? colors.gold : null,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Row(children: [
+          IconButton(
+            tooltip: done ? 'Mark not done' : 'Mark done',
+            iconSize: 30,
+            onPressed: done ? () => provider.markDone(t['id'], false) : () => _complete(context, provider, t),
+            icon: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, color: done ? colors.ok : colors.gold),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  color: done ? colors.mute : colors.text,
+                  fontSize: highlight ? 17 : 15,
+                  fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+                  height: 1.3,
+                ).copyWith(decoration: done ? TextDecoration.lineThrough : null),
+              ),
+            ),
+          ),
+          if (highlight) Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _emptyMain(BuildContext context, AppColors colors, NavigationNotifier nav) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: GameCard(
+        colors: colors,
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.push_pin_outlined, color: colors.gold, size: 28),
+          const SizedBox(height: 10),
+          Text('Choose today\'s Main tasks', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(
+            'Keep it small: two or three things you can finish today. Pin them to Main from the Library.',
+            style: appFont(color: colors.mute, fontSize: 14, height: 1.35),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: () => nav.setMainTab(NavigationNotifier.tabLibrary),
+            icon: const Icon(Icons.dashboard_outlined, size: 18),
+            label: const Text('Open Library'),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _move(AppColors colors,
+      {required IconData icon, required String title, required String subtitle, required VoidCallback onTap}) {
+    return GameCard(
+      colors: colors,
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: colors.gold, size: 26),
+        const SizedBox(height: 10),
+        Text(title, style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w800, height: 1.1)),
+        const SizedBox(height: 3),
+        Text(subtitle, style: appFont(color: colors.mute, fontSize: 12, height: 1.25)),
+      ]),
+    );
+  }
+}

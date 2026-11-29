@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
 class NavigationNotifier extends ChangeNotifier {
-  int _mainTabIndex = 0; // Open app in Capture
+  /// Bottom tabs, in order. Today is home: it answers "what do I do next?".
+  static const int tabToday = 0;
+  static const int tabCapture = 1;
+  static const int tabLibrary = 2; // board, sort, buckets, trash
+  static const int tabGames = 3;
+
+  int _mainTabIndex = tabToday; // Open app on Today
   String _streamSubTab = 'sorted'; // When switching to Stream, Sorted is active
   bool _isTrashOpen = false;
   String? _selectedBucket;
@@ -28,14 +34,14 @@ class NavigationNotifier extends ChangeNotifier {
   void setMainTab(int index) {
     if (_mainTabIndex != index) {
       _mainTabIndex = index;
-      if (index == 1) {
+      if (index == tabLibrary) {
         _isBoardExpanded = true;
         _streamSubTab = 'sorted';
         _selectedBucket = null;
         _isTrashOpen = false;
       }
       notifyListeners();
-    } else if (index == 1) {
+    } else if (index == tabLibrary) {
       if (_isTrashOpen) {
         _isTrashOpen = false;
         _isBoardExpanded = true;
@@ -51,7 +57,7 @@ class NavigationNotifier extends ChangeNotifier {
   }
 
   void goToStream({String subTab = 'unsorted'}) {
-    _mainTabIndex = 1;
+    _mainTabIndex = tabLibrary;
     _streamSubTab = subTab;
     _isTrashOpen = false;
     _selectedBucket = null;
@@ -59,8 +65,13 @@ class NavigationNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  void goToToday() {
+    _mainTabIndex = tabToday;
+    notifyListeners();
+  }
+
   void goToCapture() {
-    _mainTabIndex = 0;
+    _mainTabIndex = tabCapture;
     notifyListeners();
   }
 

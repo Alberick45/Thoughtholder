@@ -10,6 +10,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'thought_provider.dart';
 import 'stream_screen.dart';
 import 'capture_screen.dart';
+import 'today_screen.dart';
+import 'library_screen.dart';
 import 'games/games_menu_screen.dart';
 import 'settings_modal.dart';
 import 'google_drive_service.dart';
@@ -474,6 +476,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  static const List<String> _tabTitles = ['TODAY', 'CAPTURE', 'LIBRARY', 'GAMES'];
+
+  BottomNavigationBarItem _tabItem(String label, int index, IconData icon, IconData activeIcon, int liveIndex) {
+    return BottomNavigationBarItem(
+      label: label,
+      icon: Semantics(
+        label: '$label, tab ${index + 1} of 4${liveIndex == index ? ', selected' : ''}',
+        child: Icon(icon, size: 26),
+      ),
+      activeIcon: Semantics(
+        label: '$label, tab ${index + 1} of 4, selected',
+        child: Icon(activeIcon, size: 26),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nav = context.watch<NavigationNotifier>();
@@ -481,22 +499,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final bgRecording = context.watch<BackgroundRecordingService>();
     final colors = AppColors.of(settings.theme);
     final currentIndex = nav.mainTabIndex;
-    final bool isBucketOpen = (currentIndex == 1 && nav.streamSubTab == 'sorted' && nav.selectedBucket != null);
-    final bool isBoardFullscreen = (currentIndex == 1 && nav.isBoardExpanded && !nav.isTrashOpen && nav.selectedBucket == null);
-    final bool isGameTab = currentIndex >= 2;
+    final bool inLibrary = currentIndex == NavigationNotifier.tabLibrary;
+    final bool isBucketOpen = (inLibrary && nav.streamSubTab == 'sorted' && nav.selectedBucket != null);
+    final bool isBoardFullscreen = (inLibrary && nav.isBoardExpanded && !nav.isTrashOpen && nav.selectedBucket == null);
 
-    final liveIndex = _liveMainPage.round().clamp(0, 1);
+    final liveIndex = _liveMainPage.round().clamp(0, 3);
 
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.pageDown, control: true): () {
-          if (nav.mainTabIndex < 1) {
-            nav.setMainTab(1);
+          if (nav.mainTabIndex < NavigationNotifier.tabGames) {
+            nav.setMainTab(nav.mainTabIndex + 1);
           }
         },
         const SingleActivator(LogicalKeyboardKey.pageUp, control: true): () {
-          if (nav.mainTabIndex > 0) {
-            nav.setMainTab(0);
+          if (nav.mainTabIndex > NavigationNotifier.tabToday) {
+            nav.setMainTab(nav.mainTabIndex - 1);
           }
         },
       },
@@ -516,6 +534,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             nav.setBoardExpanded(false);
             return;
           }
+          if (nav.mainTabIndex != NavigationNotifier.tabToday) {
+            nav.goToToday();
+            return;
+          }
           if (!kIsWeb && Platform.isAndroid) {
             SystemNavigator.pop();
           }
@@ -527,7 +549,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               : AppBar(
                   automaticallyImplyLeading: false,
                   title: Text(
-                    'BRAIN DUMP',
+                    _tabTitles[currentIndex.clamp(0, 3)],
                     style: TextStyle(
                       color: colors.gold,
                       fontWeight: FontWeight.bold,
@@ -555,7 +577,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
           body: SwipeTabs(
             currentIndex: currentIndex,
-            tabLabels: const ['Speak', 'Board', 'Games'],
+            tabLabels: const ['Today', 'Capture', 'Library', 'Games'],
             enabled: settings.swipeCaptureStream &&
                 !isBucketOpen &&
                 !nav.isTrashOpen &&
@@ -573,8 +595,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               nav.setMainTab(index);
             },
             children: const [
+              TodayScreen(),
               CaptureScreen(),
-              StreamScreen(),
+              LibraryScreen(),
               GamesMenuScreen(),
             ],
           ),
@@ -587,22 +610,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   child: BottomNavigationBar(
               currentIndex: liveIndex,
               onTap: (index) {
-                if (index == 1 && nav.mainTabIndex == 1) {
-                  nav.toggleBoardExpanded();
-                } else {
-                  setState(() => _liveMainPage = index.toDouble());
-                  context.read<NavigationNotifier>().setMainTab(index);
-                }
+                setState(() => _liveMainPage = index.toDouble());
+                context.read<NavigationNotifier>().setMainTab(index);
               },
+              type: BottomNavigationBarType.fixed,
               backgroundColor: colors.card,
               selectedItemColor: colors.gold,
               unselectedItemColor: colors.mute,
-              selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               items: [
-                BottomNavigationBarItem(icon: Semantics(label: 'Speak, tab 1 of 3${liveIndex == 0 ? ', selected' : ''}', child: const Icon(Icons.mic_outlined, size: 26)), activeIcon: Semantics(label: 'Speak, tab 1 of 3, selected', child: const Icon(Icons.mic, size: 26)), label: 'Speak'),
-                BottomNavigationBarItem(icon: Semantics(label: 'Board, tab 2 of 3${liveIndex == 1 ? ', selected' : ''}', child: const Icon(Icons.push_pin_outlined, size: 26)), activeIcon: Semantics(label: 'Board, tab 2 of 3, selected', child: const Icon(Icons.push_pin, size: 26)), label: 'Board'),
-                BottomNavigationBarItem(icon: Semantics(label: 'Games, tab 3 of 3${liveIndex == 2 ? ', selected' : ''}', child: const Icon(Icons.sports_esports_outlined, size: 26)), activeIcon: Semantics(label: 'Games, tab 3 of 3, selected', child: const Icon(Icons.sports_esports, size: 26)), label: 'Games'),
+                _tabItem('Today', 0, Icons.today_outlined, Icons.today, liveIndex),
+                _tabItem('Capture', 1, Icons.mic_outlined, Icons.mic, liveIndex),
+                _tabItem('Library', 2, Icons.dashboard_outlined, Icons.dashboard, liveIndex),
+                _tabItem('Games', 3, Icons.sports_esports_outlined, Icons.sports_esports, liveIndex),
               ],
             ),
           ),

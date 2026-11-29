@@ -1031,14 +1031,14 @@ class SettingsRegistry {
       ),
       SettingEntry(
         id: 'swipe_capture_stream',
-        title: 'Swipe between Capture and Stream',
-        description: 'Swipe left or right to move between Capture and Stream.',
+        title: 'Swipe between main tabs',
+        description: 'Swipe left or right to move between Today, Capture, Library and Games. Off by default so a stray swipe never moves you.',
         group: 'Gestures',
         keywords: ['swipe', 'gesture', 'gestures', 'capture', 'stream', 'tab', 'tabs', 'main'],
         builder: (context, settings, colors) {
           return SettingsSwitchRow(
-            title: 'Swipe between Capture and Stream',
-            subtitle: 'Swipe left or right to move between Capture and Stream.',
+            title: 'Swipe between main tabs',
+            subtitle: 'Swipe left or right to move between Today, Capture, Library and Games. Off by default so a stray swipe never moves you.',
             value: settings.swipeCaptureStream,
             onChanged: (val) => settings.setSwipeCaptureStream(val),
             colors: colors,
