@@ -29,6 +29,7 @@ import 'desktop_manager.dart';
 import 'background_recording_service.dart';
 import 'notification_service.dart';
 import 'sound_service.dart';
+import 'onboarding_screen.dart';
 import 'starter_buckets_screen.dart';
 import 'utils/global_error_handler.dart';
 import 'services/self_check_service.dart';
@@ -176,6 +177,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             settings: settings,
           );
       settings.recordAppActiveTime();
+
+      // One-time welcome tour (skippable; replayable from Settings)
+      if (!settings.hasSeenWelcomeTour && mounted) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+        );
+        if (!mounted) return;
+      }
 
       // UPDATE 6 - Section B & D: Starter buckets for new users & migration
       if (!settings.hasChosenStarterBuckets) {
@@ -369,7 +379,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _handleWidgetUri(Uri? uri) {
-    // UPDATE 5 - Section A: Every entry point opens Capture in idle state, never records.
+    // initiallyLaunchedFromHomeWidget completes with null on a normal launch, so
+    // only jump to Capture when the app was really opened from the widget.
+    // Every widget entry point opens Capture idle; it never starts recording.
+    if (uri == null) return;
     context.read<NavigationNotifier>().goToCapture();
   }
 

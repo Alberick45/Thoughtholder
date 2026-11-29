@@ -292,7 +292,7 @@ void main() {
       ));
       await tester.pump();
       expect(find.text('Nothing planned yet'), findsOneWidget);
-      expect(find.text('Open Library'), findsOneWidget);
+      expect(find.text('Pick from my ideas'), findsOneWidget);
       expect(find.textContaining('Start focus'), findsNothing);
     });
 

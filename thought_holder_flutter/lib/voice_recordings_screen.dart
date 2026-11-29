@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'app_theme.dart';
 import 'background_recording_service.dart';
+import 'connect_groq_modal.dart';
 import 'database_helper.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
@@ -362,6 +363,11 @@ class _VoiceRecordingsScreenState extends State<VoiceRecordingsScreen> {
                                   ),
                                 ),
                                 onPressed: () async {
+                                  if (!settings.hasGroqKey) {
+                                    // Retrying can never work without a key: explain and offer setup.
+                                    final ok = await showGroqKeyNeeded(context);
+                                    if (!ok || !mounted) return;
+                                  }
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text('Starting transcription retry…'),
@@ -400,6 +406,10 @@ class _VoiceRecordingsScreenState extends State<VoiceRecordingsScreen> {
                                     textStyle: appFont(fontSize: 11),
                                   ),
                                   onPressed: () async {
+                                    if (!settings.hasGroqKey) {
+                                      final ok = await showGroqKeyNeeded(context);
+                                      if (!ok || !mounted) return;
+                                    }
                                     await bgService.retryFailedSegments(
                                       id,
                                       thoughtProvider: thoughtProvider,

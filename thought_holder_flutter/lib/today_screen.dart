@@ -18,6 +18,7 @@ import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
 import 'utils/title_generator.dart';
+import 'widgets/main_picker_sheet.dart';
 
 /// Home. Answers one question: "what do I do next?"
 /// Shows today's Main tasks as a short checklist with measurable progress,
@@ -120,6 +121,14 @@ class TodayScreen extends StatelessWidget {
                   for (var i = 0; i < active.length; i++)
                     _taskTile(context, provider, colors, active[i],
                         highlight: i == 0, backAgain: settings.isBackAgain(active[i]['id'])),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => showMainPicker(context),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add from my ideas'),
+                  ),
+                ),
                 if (later.isNotEmpty) ...[
                   SectionTitle('Later', colors: colors, trailing: '${later.length}'),
                   for (final t in later) _laterTile(context, settings, colors, t),
@@ -333,9 +342,14 @@ class TodayScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           FilledButton.icon(
+            onPressed: () => showMainPicker(context),
+            icon: const Icon(Icons.checklist, size: 18),
+            label: const Text('Pick from my ideas'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
             onPressed: () => nav.setMainTab(NavigationNotifier.tabLibrary),
-            icon: const Icon(Icons.dashboard_outlined, size: 18),
-            label: const Text('Open Library'),
+            child: const Text('Or browse the Library'),
           ),
         ]),
       ),

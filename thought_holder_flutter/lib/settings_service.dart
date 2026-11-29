@@ -600,6 +600,17 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Welcome tour (shown once; can be replayed from Settings)
+  bool? _welcomeTourSeen; // in-memory first, so the UI never waits on disk
+  bool get hasSeenWelcomeTour =>
+      _welcomeTourSeen ?? _box.get('has_seen_welcome_tour', defaultValue: false) as bool;
+
+  Future<void> setHasSeenWelcomeTour(bool value) async {
+    _welcomeTourSeen = value;
+    notifyListeners();
+    await _box.put('has_seen_welcome_tour', value);
+  }
+
   // --- UPDATE 6: Bucket Split Dismissal (Section C) ---
   bool isBucketSplitDismissed(String bucketName) {
     final list = _box.get('dismissed_split_buckets', defaultValue: <dynamic>[]) as List;

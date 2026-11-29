@@ -518,16 +518,20 @@ class BackgroundRecordingService extends ChangeNotifier {
 
     await DatabaseHelper.instance.updateVoiceRecording(recId, {
       'status': 'failed',
-      'error_message': canTranscribe
-          ? 'Transcription failed. You can retry anytime.'
-          : 'Offline or Groq unreachable. Text will be added when online.',
+      'error_message': !hasKey
+          ? missingKeyMessage
+          : canTranscribe
+              ? 'Transcription failed. You can retry anytime.'
+              : 'Offline or Groq unreachable. Text will be added when online.',
       'associated_thought_id': thought['id'],
     });
 
     SoundService.instance.play(SoundEvent.save, settings: settings);
 
     onFeedback(
-      'Saved. Text will be added when Groq is available.',
+      !hasKey
+          ? 'Voice saved. To turn it into text, add a free Groq key in Settings > Voice and AI.'
+          : 'Saved. Text will be added when Groq is available.',
       onTryAgain: () async {
         await retryRecording(
           recId,
@@ -543,6 +547,10 @@ class BackgroundRecordingService extends ChangeNotifier {
     }
   }
 
+  /// Shown whenever transcription is blocked only because no Groq key is saved.
+  static const String missingKeyMessage =
+      'Voice notes need a free Groq key to become text. Add one in Settings > Voice and AI.';
+
   /// Retries transcription for an entire voice recording with one click
   Future<bool> retryRecording(
     String recordingId, {
@@ -556,6 +564,11 @@ class BackgroundRecordingService extends ChangeNotifier {
     final filePath = rec['file_path'] as String;
     if (!await File(filePath).exists()) {
       onFeedback?.call('Audio file not found on disk');
+      return false;
+    }
+
+    if (!settings.hasGroqKey) {
+      onFeedback?.call(missingKeyMessage);
       return false;
     }
 

@@ -447,3 +447,36 @@ class _ConnectGroqModalState extends State<ConnectGroqModal> {
     }
   }
 }
+
+/// Voice notes are turned into text by Groq, which needs a free key. Say so plainly
+/// (instead of a vague "will be added when Groq is available") and offer the setup.
+/// Returns true if a key is saved by the time this closes.
+Future<bool> showGroqKeyNeeded(BuildContext context) async {
+  final settings = context.read<SettingsService>();
+  final colors = AppColors.of(settings.theme);
+  final setUp = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: colors.card,
+      title: Text('Voice notes need a free Groq key',
+          style: appFont(color: colors.text, fontWeight: FontWeight.w800, fontSize: 18)),
+      content: Text(
+        'Groq is the service that turns your voice into text. It is free and takes about two minutes to set up.\n\n'
+        'Your recording is safe. Once a key is added, it is turned into text automatically.',
+        style: appFont(color: colors.mute, fontSize: 14, height: 1.4),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Set it up')),
+      ],
+    ),
+  );
+  if (setUp != true || !context.mounted) return settings.hasGroqKey;
+  await showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const ConnectGroqModal(),
+  );
+  return settings.hasGroqKey;
+}

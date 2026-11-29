@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../onboarding_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
@@ -347,6 +348,8 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
             const NotificationsGroupScreen()),
         row(Icons.volume_up_outlined, 'Sounds', soundsSummary, const SoundsGroupScreen()),
         row(Icons.swipe_outlined, 'Gestures', gesturesSummary, const GesturesGroupScreen()),
+        row(Icons.explore_outlined, 'Take the tour', 'A one-minute walkthrough of the app',
+            const OnboardingScreen()),
 
         _sectionLabel('Your ideas', colors),
         row(Icons.folder_outlined, 'Ideas and buckets', ideasSummary, const IdeasGroupScreen()),

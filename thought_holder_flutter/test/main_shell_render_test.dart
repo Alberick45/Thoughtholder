@@ -60,6 +60,7 @@ void main() {
     Hive.init(tempDir.path);
     settings = SettingsService();
     await settings.init();
+    await settings.setHasSeenWelcomeTour(true); // the tour has its own test
   });
 
   tearDownAll(() async {

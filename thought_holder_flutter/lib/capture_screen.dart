@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'app_theme.dart';
 import 'background_recording_service.dart';
+import 'connect_groq_modal.dart';
 import 'database_helper.dart';
 import 'navigation_service.dart';
 import 'settings_service.dart';
@@ -278,6 +279,14 @@ class _CaptureScreenState extends State<CaptureScreen>
         );
       },
     );
+
+    // No key means the audio is saved but can never become text. Say so and offer setup.
+    if (mounted && !settings.hasGroqKey) {
+      final connected = await showGroqKeyNeeded(context);
+      if (connected && mounted) {
+        await bgRecorder.autoRetryPendingAndFailed(settings, provider);
+      }
+    }
   }
 
   void _submitText() async {
