@@ -31,6 +31,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
   final ScrollController _scrollController = ScrollController();
   final GoogleDriveService _driveService = GoogleDriveService();
   bool _driveSignedIn = false;
+  bool _advancedOpen = false;
   Timer? _debounceTimer;
   String _searchQuery = '';
 
@@ -88,7 +89,9 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
     final soundsSummary = settings.soundsEnabled
         ? 'On · volume ${(settings.soundVolume * 100).round()}%'
         : 'Off';
-    const notificationsSummary = 'Start here nudges and reminders';
+    final nudgesOn = settings.startHereFrequency != 'off';
+    final remindersOn = settings.captureReminderFrequency != 'off';
+    final notificationsSummary = 'Nudges ${nudgesOn ? 'on' : 'off'} · reminders ${remindersOn ? 'on' : 'off'}';
     final pairedCount = settings.getPairedDevices().length;
     final driveStatus = _driveSignedIn ? 'connected' : 'not connected';
     final devicesSummary = '$pairedCount paired devices · Google Drive $driveStatus';
@@ -251,12 +254,12 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
 
     const groupsOrder = [
       'Look and feel',
+      'Notifications',
+      'Sounds',
+      'Gestures',
       'Ideas and buckets',
       'Voice and AI',
-      'Sounds',
-      'Notifications',
       'Devices and backup',
-      'Gestures',
       'This computer',
     ];
 
@@ -319,161 +322,79 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
     String gesturesSummary,
     String computerSummary,
   ) {
+    void open(Widget screen) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    }
+
+    Widget row(IconData icon, String title, String summary, Widget screen) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _buildMenuRow(
+            icon: icon,
+            title: title,
+            summary: summary,
+            colors: colors,
+            onTap: () => open(screen),
+          ),
+        );
+
+    // Grouped so the list reads as four small choices, not ten equal ones.
     return ListView(
       controller: _scrollController,
       children: [
-        // 1. Look and feel
-        _buildMenuRow(
-          icon: Icons.palette_outlined,
-          title: 'Look and feel',
-          summary: lookSummary,
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LookGroupScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
+        _sectionLabel('Everyday', colors, first: true),
+        row(Icons.palette_outlined, 'Look and feel', lookSummary, const LookGroupScreen()),
+        row(Icons.notifications_none_outlined, 'Notifications', notificationsSummary,
+            const NotificationsGroupScreen()),
+        row(Icons.volume_up_outlined, 'Sounds', soundsSummary, const SoundsGroupScreen()),
+        row(Icons.swipe_outlined, 'Gestures', gesturesSummary, const GesturesGroupScreen()),
 
-        // 2. Ideas and buckets
-        _buildMenuRow(
-          icon: Icons.folder_outlined,
-          title: 'Ideas and buckets',
-          summary: ideasSummary,
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const IdeasGroupScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
+        _sectionLabel('Your ideas', colors),
+        row(Icons.folder_outlined, 'Ideas and buckets', ideasSummary, const IdeasGroupScreen()),
+        row(Icons.mic_none_outlined, 'Voice and AI', voiceSummary, const VoiceGroupScreen()),
 
-        // 3. Voice and AI
-        _buildMenuRow(
-          icon: Icons.mic_none_outlined,
-          title: 'Voice and AI',
-          summary: voiceSummary,
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const VoiceGroupScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
+        _sectionLabel('Data and devices', colors),
+        row(Icons.system_update_outlined, 'Updates and safety',
+            'Check for updates, beta channel, and backups', const UpdatesGroupScreen()),
+        row(Icons.devices_outlined, 'Devices and backup', devicesSummary, const DevicesGroupScreen()),
 
-        // 4. Sounds
-        _buildMenuRow(
-          icon: Icons.volume_up_outlined,
-          title: 'Sounds',
-          summary: soundsSummary,
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SoundsGroupScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-
-        // 5. Notifications
-        _buildMenuRow(
-          icon: Icons.notifications_none_outlined,
-          title: 'Notifications',
-          summary: notificationsSummary,
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const NotificationsGroupScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-
-        // 6. Devices and backup
-        _buildMenuRow(
-          icon: Icons.devices_outlined,
-          title: 'Devices and backup',
-          summary: devicesSummary,
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const DevicesGroupScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-
-        // 7. Gestures
-        _buildMenuRow(
-          icon: Icons.swipe_outlined,
-          title: 'Gestures',
-          summary: gesturesSummary,
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const GesturesGroupScreen()),
-            );
-          },
-        ),
-
-        // 8. This computer (Windows and desktop builds ONLY)
-        if (isDesktop) ...[
-          const SizedBox(height: 10),
-          _buildMenuRow(
-            icon: Icons.desktop_windows_outlined,
-            title: 'This computer',
-            summary: computerSummary,
-            colors: colors,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ComputerGroupScreen()),
-              );
-            },
+        // Technical items tucked away until asked for.
+        const SizedBox(height: 6),
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _advancedOpen = !_advancedOpen),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  'ADVANCED',
+                  style: appFont(color: colors.mute, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                ),
+              ),
+              Text(_advancedOpen ? 'Hide' : 'Show',
+                  style: appFont(color: colors.mute, fontSize: 13, fontWeight: FontWeight.w600)),
+              Icon(_advancedOpen ? Icons.expand_less : Icons.expand_more, color: colors.mute, size: 22),
+            ]),
           ),
+        ),
+        if (_advancedOpen) ...[
+          if (isDesktop)
+            row(Icons.desktop_windows_outlined, 'This computer', computerSummary, const ComputerGroupScreen()),
+          row(Icons.health_and_safety_outlined, 'Diagnostics', 'Database health, backups, and self-checks',
+              const DiagnosticsScreen()),
         ],
-
-        // 9. Diagnostics
-        const SizedBox(height: 10),
-        _buildMenuRow(
-          icon: Icons.health_and_safety_outlined,
-          title: 'Diagnostics',
-          summary: 'Database health, backups, and self-checks',
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const DiagnosticsScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-
-        // 10. Updates & data safety
-        _buildMenuRow(
-          icon: Icons.system_update_outlined,
-          title: 'Updates and safety',
-          summary: 'Check for updates, beta channel, and backups',
-          colors: colors,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const UpdatesGroupScreen()),
-            );
-          },
-        ),
         const SizedBox(height: 16),
       ],
+    );
+  }
+
+  Widget _sectionLabel(String text, AppColors colors, {bool first = false}) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(4, first ? 0 : 10, 4, 10),
+      child: Text(
+        text.toUpperCase(),
+        style: appFont(color: colors.gold, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+      ),
     );
   }
 
