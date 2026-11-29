@@ -1,0 +1,438 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'app_theme.dart';
+import 'games/game_widgets.dart';
+import 'services/intent_detection_service.dart';
+import 'settings_service.dart';
+import 'thought_provider.dart';
+import 'utils/sub_steps.dart';
+import 'utils/task_completion.dart';
+import 'utils/title_generator.dart';
+
+/// One task at a time, one small step at a time.
+/// Done finishes it, Not now moves it to the back (no penalty), Break it down
+/// turns a big task into small steps.
+class FocusScreen extends StatefulWidget {
+  /// Ids of the tasks to work through, in order.
+  final List<String> taskIds;
+  const FocusScreen({super.key, required this.taskIds});
+
+  @override
+  State<FocusScreen> createState() => _FocusScreenState();
+}
+
+class _FocusScreenState extends State<FocusScreen> {
+  late List<String> _queue;
+  late final int _initialCount;
+  int _tasksDone = 0;
+  int _stepsDone = 0;
+  bool _busy = false;
+  final DateTime _started = DateTime.now();
+
+  Timer? _tick;
+  Duration? _timerTotal;
+  Duration _remaining = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _queue = List<String>.of(widget.taskIds);
+    _initialCount = _queue.length;
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Map<String, dynamic>? _task(ThoughtProvider p, String id) {
+    for (final t in p.thoughts) {
+      if (t['id'] == id) return t;
+    }
+    return null;
+  }
+
+  void _startTimer(int? minutes) {
+    _tick?.cancel();
+    if (minutes == null) {
+      setState(() {
+        _timerTotal = null;
+        _remaining = Duration.zero;
+      });
+      return;
+    }
+    setState(() {
+      _timerTotal = Duration(minutes: minutes);
+      _remaining = _timerTotal!;
+    });
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      if (_remaining.inSeconds <= 1) {
+        t.cancel();
+        setState(() => _remaining = Duration.zero);
+        HapticFeedback.mediumImpact();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Time is up. Keep going if you are on a roll, or take a short break.')),
+        );
+      } else {
+        setState(() => _remaining -= const Duration(seconds: 1));
+      }
+    });
+  }
+
+  Future<void> _finishStepOrTask(ThoughtProvider provider, Map<String, dynamic> task) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final id = task['id'] as String;
+      final steps = parseSubSteps(task['sub_steps']);
+      final idx = currentStepIndex(task['next_sub_step_index'], steps.length);
+      final isLastStep = steps.isEmpty || idx >= steps.length - 1;
+      if (steps.isNotEmpty) {
+        _stepsDone++;
+        await provider.updateActionPlan(id, nextSubStepIndex: idx + 1);
+      }
+      HapticFeedback.lightImpact();
+      if (isLastStep) {
+        if (!mounted) return;
+        await completeMainTask(context, provider, task, showUndo: false);
+        if (!mounted) return;
+        setState(() {
+          _tasksDone++;
+          _queue.remove(id);
+        });
+      } else if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _notNow() {
+    if (_queue.length < 2) return;
+    setState(() => _queue = deferToEnd(_queue, 0));
+  }
+
+  Future<void> _breakDown(ThoughtProvider provider, Map<String, dynamic> task, AppColors colors) async {
+    final id = task['id'] as String;
+    final title = TitleGenerator.getIdeaName(task);
+    var existing = parseSubSteps(task['sub_steps']);
+    if (existing.isEmpty) {
+      final d = IntentDetectionService.detect((task['content'] as String?) ?? title);
+      existing = IntentDetectionService.defaultSubSteps(d.intentType, (d.action ?? title));
+    }
+    final ctrls = existing.map((s) => TextEditingController(text: s)).toList();
+    if (ctrls.isEmpty) ctrls.add(TextEditingController());
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: colors.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 18),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Break it down', style: appFont(color: colors.text, fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('Make each step so small it feels almost too easy. Two minutes or less.',
+                  style: appFont(color: colors.mute, fontSize: 13, height: 1.35)),
+              const SizedBox(height: 14),
+              for (var i = 0; i < ctrls.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: colors.goldBg, shape: BoxShape.circle),
+                      child: Text('${i + 1}', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w800, height: 1)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: ctrls[i],
+                        style: appFont(color: colors.text, fontSize: 15),
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          hintText: 'A tiny step',
+                          hintStyle: appFont(color: colors.mute),
+                          isDense: true,
+                          filled: true,
+                          fillColor: colors.bg,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove step',
+                      onPressed: ctrls.length <= 1 ? null : () => setSheet(() => ctrls.removeAt(i)),
+                      icon: Icon(Icons.close, size: 18, color: colors.mute),
+                    ),
+                  ]),
+                ),
+              if (ctrls.length < 8)
+                TextButton.icon(
+                  onPressed: () => setSheet(() => ctrls.add(TextEditingController())),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add a step'),
+                ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('Save steps')),
+                ),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+
+    final steps = ctrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+    for (final c in ctrls) {
+      c.dispose();
+    }
+    if (saved == true && steps.isNotEmpty) {
+      await provider.updateActionPlan(id, subStepsJson: encodeSubSteps(steps), nextSubStepIndex: 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ThoughtProvider>();
+    final colors = AppColors.of(context.watch<SettingsService>().theme);
+
+    // Drop tasks that vanished (deleted, filed elsewhere) so we never show a ghost.
+    final live = _queue.where((id) => _task(provider, id) != null).toList();
+    final task = live.isEmpty ? null : _task(provider, live.first);
+
+    return Scaffold(
+      backgroundColor: colors.bg,
+      appBar: AppBar(
+        backgroundColor: colors.bg,
+        elevation: 0,
+        title: const Text('Focus'),
+        leading: IconButton(
+          tooltip: 'Finish for now',
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: task == null ? _summary(colors) : _focusBody(provider, colors, task, live.length),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _focusBody(ThoughtProvider provider, AppColors colors, Map<String, dynamic> task, int left) {
+    final title = TitleGenerator.getIdeaName(task);
+    final content = ((task['content'] as String?) ?? '').trim();
+    final steps = parseSubSteps(task['sub_steps']);
+    final idx = currentStepIndex(task['next_sub_step_index'], steps.length);
+    final hasSteps = steps.isNotEmpty;
+    final onLast = !hasSteps || idx >= steps.length - 1;
+    final cta = !hasSteps ? 'Done' : (onLast ? 'Finish task' : 'Step done');
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+      children: [
+        GameCard(
+          colors: colors,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Text('${_tasksDone + 1} of $_initialCount',
+                    style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+              Text('$left left', style: appFont(color: colors.mute, fontSize: 12)),
+            ]),
+            const SizedBox(height: 10),
+            SegmentedProgress(total: _initialCount, done: _tasksDone, colors: colors),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        _timerRow(colors),
+        const SizedBox(height: 12),
+        GameCard(
+          colors: colors,
+          accent: colors.gold,
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('RIGHT NOW', style: appFont(color: colors.gold, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+            const SizedBox(height: 8),
+            Text(hasSteps && idx < steps.length ? steps[idx] : title,
+                style: appFont(color: colors.text, fontSize: 24, fontWeight: FontWeight.w800, height: 1.25)),
+            if (hasSteps) ...[
+              const SizedBox(height: 8),
+              Text('Part of: $title', style: appFont(color: colors.mute, fontSize: 13, height: 1.3)),
+            ] else if (content.isNotEmpty && content != title) ...[
+              const SizedBox(height: 10),
+              Text(content, maxLines: 4, overflow: TextOverflow.ellipsis, style: appFont(color: colors.mute, fontSize: 14, height: 1.35)),
+            ],
+          ]),
+        ),
+        if (hasSteps) ...[
+          const SizedBox(height: 12),
+          GameCard(
+            colors: colors,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Column(children: [
+              for (var i = 0; i < steps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    Icon(
+                      i < idx ? Icons.check_circle : (i == idx ? Icons.play_circle_fill : Icons.circle_outlined),
+                      size: 22,
+                      color: i < idx ? colors.ok : (i == idx ? colors.gold : colors.line),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        steps[i],
+                        style: appFont(
+                          color: i == idx ? colors.text : colors.mute,
+                          fontSize: 14,
+                          fontWeight: i == idx ? FontWeight.w700 : FontWeight.w500,
+                        ).copyWith(decoration: i < idx ? TextDecoration.lineThrough : null),
+                      ),
+                    ),
+                  ]),
+                ),
+            ]),
+          ),
+        ],
+        const SizedBox(height: 18),
+        SizedBox(
+          height: 58,
+          child: FilledButton.icon(
+            onPressed: _busy ? null : () => _finishStepOrTask(provider, task),
+            icon: const Icon(Icons.check_rounded, size: 24),
+            label: Text(cta, style: appFont(fontSize: 18, fontWeight: FontWeight.w800, height: 1.1)),
+            style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _breakDown(provider, task, colors),
+              icon: const Icon(Icons.call_split, size: 18),
+              label: Text(hasSteps ? 'Edit steps' : 'Break it down'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: left < 2 ? null : _notNow,
+              icon: const Icon(Icons.skip_next, size: 18),
+              label: const Text('Not now'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+        ]),
+        if (!hasSteps)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text('Feels too big? Break it into small steps and do just the first one.',
+                textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 12, height: 1.35)),
+          ),
+      ],
+    );
+  }
+
+  Widget _timerRow(AppColors colors) {
+    final running = _timerTotal != null;
+    Widget chip(String label, int? minutes) {
+      final selected = minutes == null ? !running : (running && _timerTotal!.inMinutes == minutes);
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => _startTimer(minutes),
+        labelStyle: appFont(color: selected ? colors.gold : colors.mute, fontSize: 12, fontWeight: FontWeight.w700, height: 1.1),
+        selectedColor: colors.goldBg,
+        backgroundColor: colors.card,
+        side: BorderSide(color: selected ? colors.gold.withValues(alpha: .6) : colors.line),
+        showCheckmark: false,
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (running)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            Icon(Icons.timer_outlined, size: 20, color: _remaining == Duration.zero ? colors.bad : colors.gold),
+            const SizedBox(width: 8),
+            Text(
+              _remaining == Duration.zero ? 'Time is up' : formatClock(_remaining),
+              style: appFont(
+                color: _remaining == Duration.zero ? colors.bad : colors.text,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ]),
+        ),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        chip('No timer', null),
+        chip('5 min', 5),
+        chip('10 min', 10),
+        chip('15 min', 15),
+        chip('25 min', 25),
+      ]),
+    ]);
+  }
+
+  Widget _summary(AppColors colors) {
+    final mins = DateTime.now().difference(_started).inMinutes;
+    final did = _tasksDone > 0;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(did ? Icons.celebration : Icons.inbox_outlined, size: 68, color: did ? colors.gold : colors.mute),
+          const SizedBox(height: 16),
+          Text(did ? 'Focus session done' : 'Nothing to focus on',
+              style: appFont(color: colors.text, fontSize: 24, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(
+            did
+                ? 'You finished $_tasksDone task${_tasksDone == 1 ? '' : 's'}'
+                    '${_stepsDone > 0 ? ' and $_stepsDone step${_stepsDone == 1 ? '' : 's'}' : ''}'
+                    '${mins > 0 ? ' in $mins min' : ''}. That counts.'
+                : 'Add a Main task from the Library, then come back.',
+            textAlign: TextAlign.center,
+            style: appFont(color: colors.mute, fontSize: 15, height: 1.4),
+          ),
+          const SizedBox(height: 22),
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back to Today')),
+        ]),
+      ),
+    );
+  }
+}

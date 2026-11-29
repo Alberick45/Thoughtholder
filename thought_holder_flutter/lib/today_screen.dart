@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_theme.dart';
 import 'games/game_widgets.dart';
+import 'focus_screen.dart';
 import 'games/sort_game_screen.dart';
 import 'navigation_service.dart';
 import 'services/economy_config.dart';
 import 'services/gamification_service.dart';
-import 'services/reward_feedback_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
-import 'utils/global_error_handler.dart';
+import 'utils/sub_steps.dart';
+import 'utils/task_completion.dart';
 import 'utils/title_generator.dart';
 
 /// Home. Answers one question: "what do I do next?"
@@ -21,28 +22,6 @@ class TodayScreen extends StatelessWidget {
 
   bool _isDone(Map<String, dynamic> t) =>
       (t['done'] as num?)?.toInt() == 1 || t['status'] == 'completed';
-
-  Future<void> _complete(BuildContext context, ThoughtProvider provider, Map<String, dynamic> t) async {
-    final settings = context.read<SettingsService>();
-    final messenger = ScaffoldMessenger.of(context);
-    final rootCtx = GlobalErrorHandler.navigatorKey.currentContext ?? context;
-    final name = TitleGenerator.getIdeaName(t);
-    final id = t['id'];
-    final xp = await provider.markDone(id, true);
-    final reward = GamificationService.instance.consumePendingRewardEvent();
-    if (rootCtx.mounted) {
-      RewardFeedbackService.showTaskReward(rootCtx, xp: xp, settings: settings);
-      if (reward != null) {
-        await RewardFeedbackService.maybeShowLevelUp(rootCtx, event: reward, settings: settings);
-      }
-      await RewardFeedbackService.maybeShowDailyGoal(rootCtx, game: GamificationService.instance, settings: settings);
-    }
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(
-      content: Text('Done: $name'),
-      action: SnackBarAction(label: 'Undo', onPressed: () => provider.markDone(id, false)),
-    ));
-  }
 
   String _greeting() {
     final h = DateTime.now().hour;
@@ -88,6 +67,27 @@ class TodayScreen extends StatelessWidget {
                 ]),
               ),
               _progressCard(colors, game, all.length, done.length, open),
+              if (open.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: SizedBox(
+                    height: 56,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => FocusScreen(taskIds: [for (final t in open) t['id'] as String]),
+                        ),
+                      ),
+                      icon: const Icon(Icons.center_focus_strong, size: 22),
+                      label: Text(
+                        open.length == 1 ? 'Start focus' : 'Start focus (${open.length} tasks)',
+                        style: appFont(fontSize: 17, fontWeight: FontWeight.w800, height: 1.1),
+                      ),
+                      style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                    ),
+                  ),
+                ),
               if (all.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
@@ -221,6 +221,8 @@ class TodayScreen extends StatelessWidget {
   Widget _taskTile(BuildContext context, ThoughtProvider provider, AppColors colors, Map<String, dynamic> t,
       {bool highlight = false, bool done = false}) {
     final title = TitleGenerator.getIdeaName(t);
+    final steps = parseSubSteps(t['sub_steps']);
+    final stepsDone = currentStepIndex(t['next_sub_step_index'], steps.length);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GameCard(
@@ -231,13 +233,14 @@ class TodayScreen extends StatelessWidget {
           IconButton(
             tooltip: done ? 'Mark not done' : 'Mark done',
             iconSize: 30,
-            onPressed: done ? () => provider.markDone(t['id'], false) : () => _complete(context, provider, t),
+            onPressed: done ? () => provider.markDone(t['id'], false) : () => completeMainTask(context, provider, t),
             icon: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, color: done ? colors.ok : colors.gold),
           ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
                 title,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
@@ -248,6 +251,15 @@ class TodayScreen extends StatelessWidget {
                   height: 1.3,
                 ).copyWith(decoration: done ? TextDecoration.lineThrough : null),
               ),
+                if (steps.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      stepsDone >= steps.length ? 'All ${steps.length} steps done' : 'Step ${stepsDone + 1} of ${steps.length}',
+                      style: appFont(color: colors.mute, fontSize: 12, height: 1.2),
+                    ),
+                  ),
+              ]),
             ),
           ),
           if (highlight) Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold)),
