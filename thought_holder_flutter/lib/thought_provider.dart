@@ -335,8 +335,12 @@ class ThoughtProvider with ChangeNotifier {
 
   /// Single highest-scoring live idea across all buckets
   Map<String, dynamic>? get bestNextThought {
-    final sorted = sortedThoughts;
-    return sorted.isNotEmpty ? sorted.first : null;
+    // Never nudge about something the user already said "not now" to.
+    for (final t in sortedThoughts) {
+      if (_settings?.isSnoozed(t['id']) ?? false) continue;
+      return t;
+    }
+    return null;
   }
 
   /// Highest-scoring unpinned idea across all buckets

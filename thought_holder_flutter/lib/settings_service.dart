@@ -830,6 +830,57 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- Snoozed tasks ("come back to this later") ---
+  // In-memory copy is the source of truth for the UI; the box is written in the background.
+  Map<String, int>? _snoozeCache;
+  Map<String, int> get snoozedTasks {
+    return _snoozeCache ??= () {
+      final raw = _box.get('snoozed_tasks');
+      if (raw is! Map) return <String, int>{};
+      return <String, int>{for (final e in raw.entries) e.key.toString(): (e.value as num).toInt()};
+    }();
+  }
+
+  /// True while a snooze is still running.
+  bool isSnoozed(Object? id, {DateTime? now}) {
+    final until = snoozedTasks[id?.toString()];
+    if (until == null) return false;
+    return until > (now ?? DateTime.now()).millisecondsSinceEpoch;
+  }
+
+  /// True when a snooze ran out: the task is "back again".
+  bool isBackAgain(Object? id, {DateTime? now}) {
+    final until = snoozedTasks[id?.toString()];
+    if (until == null) return false;
+    return until <= (now ?? DateTime.now()).millisecondsSinceEpoch;
+  }
+
+  DateTime? snoozedUntil(Object? id) {
+    final until = snoozedTasks[id?.toString()];
+    return until == null ? null : DateTime.fromMillisecondsSinceEpoch(until);
+  }
+
+  Future<void> snoozeTask(String id, DateTime until) async {
+    final m = Map<String, int>.of(snoozedTasks);
+    m[id] = until.millisecondsSinceEpoch;
+    _snoozeCache = m; // visible immediately
+    notifyListeners();
+    await persistSnoozes(m);
+  }
+
+  /// Writes the snooze map to disk. Overridden in widget tests, where a real
+  /// disk write started inside the fake clock can never complete.
+  @visibleForTesting
+  Future<void> persistSnoozes(Map<String, int> m) => _box.put('snoozed_tasks', m);
+
+  Future<void> unsnoozeTask(Object? id) async {
+    final m = Map<String, int>.of(snoozedTasks);
+    if (m.remove(id?.toString()) == null) return;
+    _snoozeCache = m;
+    notifyListeners();
+    await persistSnoozes(m);
+  }
+
   int sortGameSortedToday() {
     final today = _todayDateString();
     return sortGameSortedTodayDate == today ? sortGameSortedTodayCount : 0;

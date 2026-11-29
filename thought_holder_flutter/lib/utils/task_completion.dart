@@ -23,6 +23,7 @@ Future<int> completeMainTask(
   final rootCtx = GlobalErrorHandler.navigatorKey.currentContext ?? context;
   final name = TitleGenerator.getIdeaName(task);
   final id = task['id'];
+  unawaited(settings.unsnoozeTask(id));
   final xp = await provider.markDone(id, true);
   final reward = GamificationService.instance.consumePendingRewardEvent();
   if (rootCtx.mounted) {

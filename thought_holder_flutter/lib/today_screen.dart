@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,7 @@ import 'services/economy_config.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
+import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
 import 'utils/title_generator.dart';
@@ -51,6 +53,8 @@ class TodayScreen extends StatelessWidget {
 
     final all = provider.mainThoughts;
     final open = all.where((t) => !_isDone(t)).toList();
+    final active = open.where((t) => !settings.isSnoozed(t['id'])).toList();
+    final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
     final done = all.where(_isDone).toList();
     final unsorted = provider.unsortedThoughts.length;
 
@@ -70,7 +74,7 @@ class TodayScreen extends StatelessWidget {
                 ]),
               ),
               _progressCard(colors, game, all.length, done.length, open),
-              if (open.isNotEmpty)
+              if (active.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: SizedBox(
@@ -79,12 +83,12 @@ class TodayScreen extends StatelessWidget {
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => FocusScreen(taskIds: [for (final t in open) t['id'] as String]),
+                          builder: (_) => FocusScreen(taskIds: [for (final t in active) t['id'] as String]),
                         ),
                       ),
                       icon: const Icon(Icons.center_focus_strong, size: 22),
                       label: Text(
-                        open.length == 1 ? 'Start focus' : 'Start focus (${open.length} tasks)',
+                        active.length == 1 ? 'Start focus' : 'Start focus (${active.length} tasks)',
                         style: appFont(fontSize: 17, fontWeight: FontWeight.w800, height: 1.1),
                       ),
                       style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
@@ -95,8 +99,8 @@ class TodayScreen extends StatelessWidget {
               if (all.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
-                SectionTitle('Next up', colors: colors, trailing: open.isEmpty ? null : '${open.length} left'),
-                if (open.isEmpty)
+                SectionTitle('Next up', colors: colors, trailing: active.isEmpty ? null : '${active.length} left'),
+                if (active.isEmpty)
                   GameCard(
                     colors: colors,
                     accent: colors.ok,
@@ -104,14 +108,22 @@ class TodayScreen extends StatelessWidget {
                       Icon(Icons.celebration, color: colors.ok, size: 30),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text('Main is clear. Capture a new thought or sort a few to keep the momentum.',
+                        child: Text(
+                            open.isEmpty
+                                ? 'Main is clear. Capture a new thought or sort a few to keep the momentum.'
+                                : 'The rest is set for later. Nothing needed right now. Capture something or sort a few.',
                             style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                       ),
                     ]),
                   )
                 else
-                  for (var i = 0; i < open.length; i++)
-                    _taskTile(context, provider, colors, open[i], highlight: i == 0),
+                  for (var i = 0; i < active.length; i++)
+                    _taskTile(context, provider, colors, active[i],
+                        highlight: i == 0, backAgain: settings.isBackAgain(active[i]['id'])),
+                if (later.isNotEmpty) ...[
+                  SectionTitle('Later', colors: colors, trailing: '${later.length}'),
+                  for (final t in later) _laterTile(context, settings, colors, t),
+                ],
                 if (done.isNotEmpty) ...[
                   SectionTitle('Done today', colors: colors, trailing: '${done.length}'),
                   for (final t in done) _taskTile(context, provider, colors, t, done: true),
@@ -223,7 +235,7 @@ class TodayScreen extends StatelessWidget {
   }
 
   Widget _taskTile(BuildContext context, ThoughtProvider provider, AppColors colors, Map<String, dynamic> t,
-      {bool highlight = false, bool done = false}) {
+      {bool highlight = false, bool done = false, bool backAgain = false}) {
     final title = TitleGenerator.getIdeaName(t);
     final steps = parseSubSteps(t['sub_steps']);
     final stepsDone = currentStepIndex(t['next_sub_step_index'], steps.length);
@@ -266,7 +278,39 @@ class TodayScreen extends StatelessWidget {
               ]),
             ),
           ),
-          if (highlight) Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold)),
+          if (backAgain)
+            Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Back again', color: colors.ok))
+          else if (highlight)
+            Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _laterTile(BuildContext context, SettingsService settings, AppColors colors, Map<String, dynamic> t) {
+    final until = settings.snoozedUntil(t['id']);
+    final when = until == null ? '' : 'Back at ${snoozeLabel(until, DateTime.now())}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GameCard(
+        colors: colors,
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        child: Row(children: [
+          Icon(Icons.schedule, size: 20, color: colors.mute),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(TitleGenerator.getIdeaName(t),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.25)),
+              Text(when, style: appFont(color: colors.mute, fontSize: 12, height: 1.3)),
+            ]),
+          ),
+          TextButton(
+            onPressed: () => unawaited(settings.unsnoozeTask(t['id'])),
+            child: Text('Bring back', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
         ]),
       ),
     );

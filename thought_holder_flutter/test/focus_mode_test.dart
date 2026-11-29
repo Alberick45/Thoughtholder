@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,14 @@ import 'package:thought_holder_flutter/services/gamification_service.dart';
 import 'package:thought_holder_flutter/today_screen.dart';
 import 'package:thought_holder_flutter/settings_service.dart';
 import 'package:thought_holder_flutter/thought_provider.dart';
+import 'package:thought_holder_flutter/utils/snooze.dart';
 import 'package:thought_holder_flutter/utils/sub_steps.dart';
+
+/// Skips the disk write for snoozes (see SettingsService.persistSnoozes).
+class _TestSettings extends SettingsService {
+  @override
+  Future<void> persistSnoozes(Map<String, int> m) async {}
+}
 
 class _FakeProvider extends ThoughtProvider {
   final List<Map<String, dynamic>> items;
@@ -94,6 +102,23 @@ void main() {
       expect(deferToEnd(['a'], 0), ['a']);
       expect(deferToEnd(['a', 'b'], 5), ['a', 'b']);
     });
+    test('snooze times: an hour, this evening, tomorrow morning', () {
+      final morning = DateTime(2026, 3, 10, 9, 30);
+      expect(snoozeUntil(SnoozeChoice.inOneHour, morning), DateTime(2026, 3, 10, 10, 30));
+      expect(snoozeUntil(SnoozeChoice.thisEvening, morning), DateTime(2026, 3, 10, 18));
+      expect(snoozeUntil(SnoozeChoice.tomorrowMorning, morning), DateTime(2026, 3, 11, 9));
+    });
+    test('evening snooze rolls to tomorrow morning once evening has started', () {
+      final late = DateTime(2026, 3, 10, 20, 15);
+      expect(eveningAvailable(late), isFalse);
+      expect(snoozeUntil(SnoozeChoice.thisEvening, late), DateTime(2026, 3, 11, 9));
+    });
+    test('snooze labels say today or tomorrow in plain words', () {
+      final now = DateTime(2026, 3, 10, 9, 30);
+      expect(snoozeLabel(DateTime(2026, 3, 10, 18), now), '6 PM');
+      expect(snoozeLabel(DateTime(2026, 3, 10, 12, 5), now), '12:05 PM');
+      expect(snoozeLabel(DateTime(2026, 3, 11, 9), now), 'tomorrow 9 AM');
+    });
     test('formatClock', () {
       expect(formatClock(const Duration(minutes: 5)), '05:00');
       expect(formatClock(const Duration(seconds: 65)), '01:05');
@@ -115,7 +140,7 @@ void main() {
       databaseFactory = databaseFactoryFfi;
       tempDir = await Directory.systemTemp.createTemp('th_focus_test_');
       Hive.init(tempDir.path);
-      settings = SettingsService();
+      settings = _TestSettings();
       await settings.init();
     });
 
@@ -124,6 +149,12 @@ void main() {
       try {
         await tempDir.delete(recursive: true);
       } catch (_) {}
+    });
+
+    setUp(() async {
+      for (final id in ['a', 'b', 'c']) {
+        await settings.unsnoozeTask(id);
+      }
     });
 
     Future<void> pump(WidgetTester tester, _FakeProvider provider, List<String> ids) async {
@@ -163,22 +194,47 @@ void main() {
       expect(find.text('2 of 2'), findsOneWidget);
     });
 
-    testWidgets('"Not now" sends the task to the back without finishing it', (tester) async {
+    testWidgets('"Not now" > "Later this session" sends the task to the back without finishing it', (tester) async {
       final provider = _FakeProvider([_task('a', 'First thing'), _task('b', 'Second thing')]);
       await pump(tester, provider, ['a', 'b']);
       expect(find.text('First thing'), findsWidgets);
 
       await tester.tap(find.text('Not now'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('Not now is okay'), findsOneWidget);
+      await tester.tap(find.text('Later this session'));
+      await tester.pumpAndSettle();
       expect(find.text('Second thing'), findsWidgets);
       expect(provider.doneIds, isEmpty);
+      expect(settings.isSnoozed('a'), isFalse);
     });
 
-    testWidgets('a lone task cannot be deferred', (tester) async {
+    testWidgets('snoozing a task removes it from focus and remembers it', (tester) async {
+      final provider = _FakeProvider([_task('a', 'First thing'), _task('b', 'Second thing')]);
+      await pump(tester, provider, ['a', 'b']);
+
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tomorrow morning'));
+      await tester.pumpAndSettle();
+
+      expect(settings.isSnoozed('a'), isTrue);
+      expect(find.text('Second thing'), findsWidgets);
+      expect(provider.doneIds, isEmpty); // snoozing is never "done"
+    });
+
+    testWidgets('a lone task can be snoozed and the summary stays kind', (tester) async {
       final provider = _FakeProvider([_task('a', 'Only thing')]);
       await pump(tester, provider, ['a']);
-      final btn = tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Not now'));
-      expect(btn.onPressed, isNull);
+
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Later this session'), findsNothing); // nothing to reorder with
+      await tester.tap(find.text('Tomorrow morning'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('All set for now'), findsOneWidget);
+      expect(settings.isSnoozed('a'), isTrue);
     });
 
     testWidgets('completing the last task shows the session summary', (tester) async {
@@ -238,6 +294,30 @@ void main() {
       expect(find.text('Nothing planned yet'), findsOneWidget);
       expect(find.text('Open Library'), findsOneWidget);
       expect(find.textContaining('Start focus'), findsNothing);
+    });
+
+    testWidgets('Today moves snoozed tasks to Later and back again after the time passes', (tester) async {
+      final provider = _FakeProvider([_task('a', 'Write report'), _task('b', 'Call the bank'), _task('c', 'Pay rent')]);
+      await settings.snoozeTask('b', DateTime.now().add(const Duration(hours: 2)));
+      await settings.snoozeTask('c', DateTime.now().subtract(const Duration(minutes: 5))); // already due
+      tester.view.physicalSize = const Size(420, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsService>.value(value: settings),
+          ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
+          ChangeNotifierProvider<NavigationNotifier>(create: (_) => NavigationNotifier()),
+          ChangeNotifierProvider<GamificationService>.value(value: GamificationService.instance),
+        ],
+        child: const MaterialApp(home: Scaffold(body: TodayScreen())),
+      ));
+      await tester.pump();
+
+      expect(find.text('Start focus (2 tasks)'), findsOneWidget); // a + c; b is snoozed
+      expect(find.text('Later'.toUpperCase()), findsOneWidget);
+      expect(find.text('Bring back'), findsOneWidget);
+      expect(find.text('Back again'), findsOneWidget); // c's snooze ran out
     });
   });
 }

@@ -7,6 +7,7 @@ import 'games/game_widgets.dart';
 import 'services/intent_detection_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
+import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
 import 'utils/title_generator.dart';
@@ -28,6 +29,7 @@ class _FocusScreenState extends State<FocusScreen> {
   late final int _initialCount;
   int _tasksDone = 0;
   int _stepsDone = 0;
+  int _snoozed = 0;
   bool _busy = false;
   final DateTime _started = DateTime.now();
 
@@ -112,9 +114,60 @@ class _FocusScreenState extends State<FocusScreen> {
     }
   }
 
-  void _notNow() {
-    if (_queue.length < 2) return;
-    setState(() => _queue = deferToEnd(_queue, 0));
+  Future<void> _notNow(Map<String, dynamic> task, AppColors colors) async {
+    final settings = context.read<SettingsService>();
+    final now = DateTime.now();
+    final canReorder = _queue.length >= 2;
+
+    Widget option(BuildContext ctx, IconData icon, String title, String subtitle, Object value) {
+      return ListTile(
+        leading: Icon(icon, color: colors.gold),
+        title: Text(title, style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+        subtitle: Text(subtitle, style: appFont(color: colors.mute, fontSize: 12)),
+        onTap: () => Navigator.pop(ctx, value),
+      );
+    }
+
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: colors.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Text('Not now is okay', style: appFont(color: colors.text, fontSize: 19, fontWeight: FontWeight.w800)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('When should it come back? It stays safe on your list.',
+                  style: appFont(color: colors.mute, fontSize: 13)),
+            ),
+            if (canReorder) option(ctx, Icons.low_priority, 'Later this session', 'Move it to the back of this focus', 'later'),
+            option(ctx, Icons.schedule, 'In 1 hour', snoozeLabel(snoozeUntil(SnoozeChoice.inOneHour, now), now), SnoozeChoice.inOneHour),
+            if (eveningAvailable(now))
+              option(ctx, Icons.wb_twilight, 'This evening', snoozeLabel(snoozeUntil(SnoozeChoice.thisEvening, now), now), SnoozeChoice.thisEvening),
+            option(ctx, Icons.wb_sunny_outlined, 'Tomorrow morning', snoozeLabel(snoozeUntil(SnoozeChoice.tomorrowMorning, now), now),
+                SnoozeChoice.tomorrowMorning),
+          ]),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'later') {
+      setState(() => _queue = deferToEnd(_queue, 0));
+      return;
+    }
+    final c = choice as SnoozeChoice;
+    final id = task['id'] as String;
+    unawaited(settings.snoozeTask(id, snoozeUntil(c, now))); // in-memory update is instant
+    if (!mounted) return;
+    setState(() {
+      _queue.remove(id);
+      _snoozed++;
+    });
   }
 
   Future<void> _breakDown(ThoughtProvider provider, Map<String, dynamic> task, AppColors colors) async {
@@ -213,7 +266,8 @@ class _FocusScreenState extends State<FocusScreen> {
     final colors = AppColors.of(context.watch<SettingsService>().theme);
 
     // Drop tasks that vanished (deleted, filed elsewhere) so we never show a ghost.
-    final live = _queue.where((id) => _task(provider, id) != null).toList();
+    final settings = context.watch<SettingsService>();
+    final live = _queue.where((id) => _task(provider, id) != null && !settings.isSnoozed(id)).toList();
     final task = live.isEmpty ? null : _task(provider, live.first);
 
     return Scaffold(
@@ -344,7 +398,7 @@ class _FocusScreenState extends State<FocusScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: left < 2 ? null : _notNow,
+              onPressed: () => _notNow(task, colors),
               icon: const Icon(Icons.skip_next, size: 18),
               label: const Text('Not now'),
               style: OutlinedButton.styleFrom(
@@ -417,7 +471,7 @@ class _FocusScreenState extends State<FocusScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(did ? Icons.celebration : Icons.inbox_outlined, size: 68, color: did ? colors.gold : colors.mute),
           const SizedBox(height: 16),
-          Text(did ? 'Focus session done' : 'Nothing to focus on',
+          Text(did ? 'Focus session done' : (_snoozed > 0 ? 'All set for now' : 'Nothing to focus on'),
               style: appFont(color: colors.text, fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(
@@ -425,7 +479,9 @@ class _FocusScreenState extends State<FocusScreen> {
                 ? 'You finished $_tasksDone task${_tasksDone == 1 ? '' : 's'}'
                     '${_stepsDone > 0 ? ' and $_stepsDone step${_stepsDone == 1 ? '' : 's'}' : ''}'
                     '${mins > 0 ? ' in $mins min' : ''}. That counts.'
-                : 'Add a Main task from the Library, then come back.',
+                : (_snoozed > 0
+                    ? '$_snoozed task${_snoozed == 1 ? '' : 's'} will come back when you said. Nothing is lost.'
+                    : 'Add a Main task from the Library, then come back.'),
             textAlign: TextAlign.center,
             style: appFont(color: colors.mute, fontSize: 15, height: 1.4),
           ),
