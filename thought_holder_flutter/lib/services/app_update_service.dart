@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
@@ -204,7 +204,7 @@ class AppUpdateService extends ChangeNotifier {
   }
 
   /// Fetches the latest release manifest from GitHub Releases.
-  /// Returns null only for automatic cooldown-suppressed checks (manual=false, checked <24h ago).
+  /// Returns null only for automatic cooldown-suppressed checks (manual=false, checked <3h ago).
   /// Throws [UpdateCheckException] for real failures (timeout, DNS, bad JSON, network),
   /// except beta 404 which falls back to stable with a non-error note.
   Future<VersionManifest?> checkForUpdates({
@@ -212,12 +212,12 @@ class AppUpdateService extends ChangeNotifier {
     bool manual = false,
   }) async {
     _lastCheckNote = null;
-    // If not manual, enforce max once per 24h
+    // If not manual, check at most every 3 hours (new releases show up the same day)
     if (!manual) {
       final lastCheck = settings.lastUpdateCheckTime;
       if (lastCheck != null) {
         final diff = DateTime.now().difference(lastCheck);
-        if (diff.inHours < 24) {
+        if (diff.inHours < 3) {
           await _logUpdateCheck('auto check skipped: cooldown (${diff.inHours}h ago)');
           return null; // cooldown: automatic only
         }

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'utils/app_toast.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
@@ -122,9 +124,15 @@ class ThoughtHolderApp extends StatelessWidget {
     final buttonCursor = WidgetStateProperty.all<MouseCursor>(hoverCursor);
 
     return MaterialApp(
-      builder: (context, child) => MouseRegion(
-        cursor: PointerStyle.cursorFor(settings.cursorIdle),
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => Theme(
+        // Every SnackBar in the app gets the compact bottom-left toast look.
+        data: Theme.of(context).copyWith(
+          snackBarTheme: AppToast.theme(MediaQuery.of(context).size.width, colors.gold),
+        ),
+        child: MouseRegion(
+          cursor: PointerStyle.cursorFor(settings.cursorIdle),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       title: 'ThoughtHolder',
       navigatorKey: GlobalErrorHandler.navigatorKey,
@@ -303,73 +311,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         }
       });
 
-      // In-app update check: once per 24 hours on launch
-      Future.delayed(const Duration(seconds: 2), () async {
-        if (!mounted) return;
-        final recService = context.read<BackgroundRecordingService>();
-        if (AppUpdateService.instance.isVoiceCaptureActive(recService)) return;
-
-        try {
-          final manifest = await AppUpdateService.instance.checkForUpdates(
-            settings: settings,
-            manual: false,
-          );
-          if (manifest != null && mounted) {
-            final isAvail = await AppUpdateService.instance.isUpdateAvailable(
-              manifest: manifest,
-              settings: settings,
-            );
-            if (isAvail && mounted) {
-              final isReq = await AppUpdateService.instance.isUpdateRequired(manifest);
-              final installed = await AppUpdateService.instance.getInstalledVersion();
-              if (mounted) {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  isDismissible: !isReq,
-                  enableDrag: !isReq,
-                  backgroundColor: Colors.transparent,
-                  builder: (sheetCtx) => UpdateAvailableSheet(
-                    manifest: manifest,
-                    installedVersion: installed.versionName,
-                    isRequired: isReq,
-                    onStartUpdate: () {
-                      Navigator.of(sheetCtx).pop();
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        isDismissible: false,
-                        enableDrag: false,
-                        backgroundColor: Colors.transparent,
-                        builder: (modalCtx) => UpdatingModal(
-                          manifest: manifest,
-                          onRetry: () {
-                            AppUpdateService.instance.startUpdate(
-                              manifest: manifest,
-                              settings: settings,
-                              recordingService: recService,
-                            );
-                          },
-                          onCancel: () {
-                            AppUpdateService.instance.cancelUpdate();
-                            Navigator.of(modalCtx).pop();
-                          },
-                        ),
-                      );
-
-                      AppUpdateService.instance.startUpdate(
-                        manifest: manifest,
-                        settings: settings,
-                        recordingService: recService,
-                      );
-                    },
-                  ),
-                );
-              }
-            }
-          }
-        } catch (_) {}
-      });
+      // Look for updates on launch, whenever the app comes back to the front,
+      // and every few hours while it stays open. A new version shows its prompt
+      // by itself; nobody has to go and check.
+      Future.delayed(const Duration(seconds: 2), _checkAndPromptForUpdate);
+      _updateTimer?.cancel();
+      _updateTimer = Timer.periodic(const Duration(hours: 3), (_) => _checkAndPromptForUpdate());
     });
 
     if (!kIsWeb && Platform.isAndroid) {
@@ -380,6 +327,82 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  Timer? _updateTimer;
+  bool _updateSheetOpen = false;
+  String? _lastPromptedBuild;
+
+  /// Checks for a new version (the service rate-limits itself) and, if there is
+  /// one, shows the update prompt. Safe to call often.
+  Future<void> _checkAndPromptForUpdate() async {
+    if (!mounted || _updateSheetOpen) return;
+    final settings = context.read<SettingsService>();
+    final recService = context.read<BackgroundRecordingService>();
+    if (AppUpdateService.instance.isVoiceCaptureActive(recService)) return;
+
+    try {
+      final manifest = await AppUpdateService.instance.checkForUpdates(
+        settings: settings,
+        manual: false,
+      );
+      if (manifest != null && mounted) {
+        final isAvail = await AppUpdateService.instance.isUpdateAvailable(
+          manifest: manifest,
+          settings: settings,
+        );
+        if (isAvail && mounted && !_updateSheetOpen && _lastPromptedBuild != '${manifest.version}/${manifest.build}') {
+        _lastPromptedBuild = '${manifest.version}/${manifest.build}';
+          final isReq = await AppUpdateService.instance.isUpdateRequired(manifest);
+          final installed = await AppUpdateService.instance.getInstalledVersion();
+          if (mounted) {
+            _updateSheetOpen = true;
+            showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              isDismissible: !isReq,
+              enableDrag: !isReq,
+              backgroundColor: Colors.transparent,
+              builder: (sheetCtx) => UpdateAvailableSheet(
+                manifest: manifest,
+                installedVersion: installed.versionName,
+                isRequired: isReq,
+                onStartUpdate: () {
+                  Navigator.of(sheetCtx).pop();
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    isDismissible: false,
+                    enableDrag: false,
+                    backgroundColor: Colors.transparent,
+                    builder: (modalCtx) => UpdatingModal(
+                      manifest: manifest,
+                      onRetry: () {
+                        AppUpdateService.instance.startUpdate(
+                          manifest: manifest,
+                          settings: settings,
+                          recordingService: recService,
+                        );
+                      },
+                      onCancel: () {
+                        AppUpdateService.instance.cancelUpdate();
+                        Navigator.of(modalCtx).pop();
+                      },
+                    ),
+                  );
+
+                  AppUpdateService.instance.startUpdate(
+                    manifest: manifest,
+                    settings: settings,
+                    recordingService: recService,
+                  );
+                },
+              ),
+            ).whenComplete(() => _updateSheetOpen = false);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   double _liveMainPage = 0.0;
 
   @override
@@ -387,6 +410,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       context.read<SettingsService>().recordAppActiveTime();
       context.read<NotificationService>().replanSoon();
+      _checkAndPromptForUpdate();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       context.read<NotificationService>().onAppBackgrounded();
     }
@@ -394,6 +418,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

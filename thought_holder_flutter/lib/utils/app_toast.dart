@@ -9,6 +9,27 @@ import '../app_theme.dart';
 /// - Dedicated [X] close button for instant dismissal
 /// - Optional [UNDO] or action button
 class AppToast {
+  /// The look every message in the app shares, including plain SnackBars made
+  /// anywhere in the code: compact, bottom-left, dark, with an X to close it.
+  static SnackBarThemeData theme(double screenWidth, Color gold) {
+    final targetWidth = math.min(screenWidth * 0.88, 380.0);
+    final rightMargin = math.max(16.0, screenWidth - targetWidth - 16.0);
+    return SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      elevation: 8,
+      backgroundColor: const Color(0xFF1E222B),
+      contentTextStyle: appFont(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+      actionTextColor: gold,
+      showCloseIcon: true,
+      closeIconColor: const Color(0xFF9CA3AF),
+      insetPadding: EdgeInsets.only(bottom: 80, left: 16, right: rightMargin),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFF333B48), width: 1.2),
+      ),
+    );
+  }
+
   static void show(
     BuildContext context, {
     required String message,
@@ -28,6 +49,7 @@ class AppToast {
         elevation: 8,
         backgroundColor: const Color(0xFF1E222B),
         behavior: SnackBarBehavior.floating,
+        showCloseIcon: false, // the toast draws its own X below
         duration: duration,
         margin: EdgeInsets.only(bottom: 80, left: 16, right: rightMargin),
         shape: RoundedRectangleBorder(
