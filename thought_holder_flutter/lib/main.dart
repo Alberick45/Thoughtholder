@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -386,6 +386,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       context.read<SettingsService>().recordAppActiveTime();
+      context.read<NotificationService>().replanSoon();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      context.read<NotificationService>().onAppBackgrounded();
     }
   }
 
@@ -400,7 +403,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     // only jump to Capture when the app was really opened from the widget.
     // Every widget entry point opens Capture idle; it never starts recording.
     if (uri == null) return;
-    context.read<NavigationNotifier>().goToCapture();
+    // The widget has three doors: Capture, the next step, and games.
+    context.read<NotificationService>().handleRoute(uri.toString());
   }
 
   Future<void> _maybeOfferRawDefaultRecovery(

@@ -199,6 +199,37 @@ class _NotificationsSettingsScreenState
                         settings.setStartHereTimes(times),
                   ),
                   const Divider(height: 24),
+                  // Brain-break invitations
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Sometimes suggest a quick game',
+                              style: appFont(
+                                  color: colors.text,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'About one nudge in four is a 2-minute brain break instead.',
+                              style: appFont(color: colors.mute, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: settings.nudgeGames,
+                        activeThumbColor: colors.gold,
+                        onChanged: (val) => settings.setNudgeGames(val),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
                   // Lock-screen privacy toggle
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -4,10 +4,15 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
+/**
+ * Three doors: capture a thought, see the next step, play a quick game.
+ * The headline never carries your words unless you allowed that for the lock screen.
+ */
 class ThoughtWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(
         context: Context,
@@ -17,14 +22,25 @@ class ThoughtWidgetProvider : HomeWidgetProvider() {
     ) {
         appWidgetIds.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.thought_widget).apply {
-                // UPDATE 5: One small widget with a single big "Capture" button and the app name.
-                // Tapping opens Capture idle. No recording, no text from user ideas on the widget.
-                val pending = HomeWidgetLaunchIntent.getActivity(
-                    context, MainActivity::class.java,
-                    Uri.parse("thoughtholder://capture")
+                fun open(route: String) =
+                    HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse(route))
+
+                setOnClickPendingIntent(R.id.widget_root, open("thoughtholder://starthere"))
+                setOnClickPendingIntent(R.id.widget_headline, open("thoughtholder://starthere"))
+                setOnClickPendingIntent(R.id.widget_capture_btn, open("thoughtholder://capture"))
+                setOnClickPendingIntent(R.id.widget_game_btn, open("thoughtholder://games"))
+
+                setTextViewText(
+                    R.id.widget_headline,
+                    widgetData.getString("headline", null) ?: "Capture a thought?"
                 )
-                setOnClickPendingIntent(R.id.widget_root, pending)
-                setOnClickPendingIntent(R.id.widget_capture_btn, pending)
+                val game = widgetData.getString("game_line", "") ?: ""
+                if (game.isEmpty()) {
+                    setViewVisibility(R.id.widget_game_btn, View.GONE)
+                } else {
+                    setViewVisibility(R.id.widget_game_btn, View.VISIBLE)
+                    setTextViewText(R.id.widget_game_text, game)
+                }
             }
             appWidgetManager.updateAppWidget(id, views)
         }

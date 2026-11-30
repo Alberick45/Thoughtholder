@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../utils/pointer_style.dart';
 import 'game_widgets.dart';
+import 'progress_widgets.dart';
 
 /// Large, forgiving on-screen button used by the arcade games.
 class ArcadeButton extends StatelessWidget {
@@ -111,6 +112,7 @@ class ArcadeOverlayCard extends StatelessWidget {
   final VoidCallback onPrimary;
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
+  final String? shareText; // when set, shows a Share result button
   const ArcadeOverlayCard({
     super.key,
     required this.colors,
@@ -121,6 +123,7 @@ class ArcadeOverlayCard extends StatelessWidget {
     this.highlight = false,
     this.secondaryLabel,
     this.onSecondary,
+    this.shareText,
   });
 
   @override
@@ -162,6 +165,12 @@ class ArcadeOverlayCard extends StatelessWidget {
                   onPressed: onPrimary,
                 ),
               ),
+              if (shareText != null)
+                TextButton.icon(
+                  onPressed: () => shareWords(context, shareText!),
+                  icon: Icon(Icons.ios_share_rounded, size: 18, color: colors.gold),
+                  label: Text('Share result', style: appFont(color: colors.gold, fontSize: 14)),
+                ),
               if (secondaryLabel != null) ...[
                 const SizedBox(height: 8),
                 TextButton(

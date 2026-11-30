@@ -6,6 +6,8 @@ import '../settings_service.dart';
 import 'game_widgets.dart';
 import 'memory_match_logic.dart';
 import 'mind_sfx.dart';
+import 'progress_widgets.dart';
+import '../utils/sub_steps.dart' show formatClock;
 
 const _faces = <IconData>[
   Icons.favorite,
@@ -47,6 +49,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
   Timer? _hideTimer;
   bool _newBest = false;
   bool _announced = false;
+  final Stopwatch _watch = Stopwatch()..start();
 
   String get _id => 'memory_${_levels[_level]}';
 
@@ -63,6 +66,9 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
       _game = MemoryMatch(_levels[_level]!);
       _newBest = false;
       _announced = false;
+      _watch
+        ..reset()
+        ..start();
     });
   }
 
@@ -91,6 +97,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
   Future<void> _finish() async {
     if (_announced) return;
     _announced = true;
+    _watch.stop();
     final settings = context.read<SettingsService>();
     final best = await settings.recordGameScore(_id, _game.score);
     if (!mounted) return;
@@ -126,6 +133,8 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
                       ),
                     ),
                   const Spacer(),
+                  GameClock(watch: _watch, colors: colors),
+                  const SizedBox(width: 12),
                   Text('Moves ${_game.moves}', style: appFont(color: colors.text, fontWeight: FontWeight.w800)),
                 ]),
                 const SizedBox(height: 4),
@@ -214,14 +223,15 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
               Icon(s <= _game.stars ? Icons.star : Icons.star_border, color: colors.gold, size: 38),
           ]),
           const SizedBox(height: 12),
-          Text('All pairs found in ${_game.moves} moves',
+          Text('All pairs found in ${_game.moves} moves, ${formatClock(_watch.elapsed)}',
               textAlign: TextAlign.center,
               style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w800)),
           if (_newBest) ...[
             const SizedBox(height: 6),
             Tag('New best!', color: colors.ok),
           ],
-          const SizedBox(height: 18),
+          GameResultFooter(colors: colors, gameId: _id, score: _game.score),
+          const SizedBox(height: 14),
           FilledButton(onPressed: () => _restart(), child: const Text('Play again')),
         ]),
       ),

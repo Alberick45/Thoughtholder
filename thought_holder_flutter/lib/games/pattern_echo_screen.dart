@@ -7,6 +7,7 @@ import '../settings_service.dart';
 import 'game_widgets.dart';
 import 'mind_sfx.dart';
 import 'pattern_echo_logic.dart';
+import 'progress_widgets.dart';
 
 const _padColors = <Color>[Color(0xFF42A5F5), Color(0xFFEF5350), Color(0xFF66BB6A), Color(0xFFFFCA28)];
 // Different shapes as well as colours, so it works for colour-blind players.
@@ -162,6 +163,8 @@ class _PatternEchoScreenState extends State<PatternEchoScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (_phase == _Phase.over && _newBest) Tag('New best!', color: colors.ok),
+                  if (_phase == _Phase.over)
+                    GameResultFooter(colors: colors, gameId: 'pattern_echo', score: _game.score),
                   if (_phase == _Phase.ready || _phase == _Phase.over) ...[
                     const SizedBox(height: 8),
                     SizedBox(

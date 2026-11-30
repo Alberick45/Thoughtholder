@@ -1,4 +1,4 @@
-﻿class EconomyConfig {
+class EconomyConfig {
   static const int dailyGoalCoinReward = 25;
   static const int levelUpCoinReward = 20;
   static const int mainGoalBonusXp = 10;
@@ -37,4 +37,5 @@
   static const int triviaLevelsPerTier = 10;
   static const int dailyQuestsBonusCoins = 10;
   static const int triviaQuestionsPerRankLevel = 5;
+  static const int gameDailyXpCap = 150; // XP the brain games can add per day
 }

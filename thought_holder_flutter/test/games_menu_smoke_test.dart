@@ -49,7 +49,7 @@ void main() {
   });
 
   Future<List<String>> show(WidgetTester tester, Widget home, {double w = 420}) async {
-    tester.view.physicalSize = Size(w, 2400);
+    tester.view.physicalSize = Size(w, 5000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final errors = <String>[];
@@ -87,6 +87,25 @@ void main() {
     await tester.pump();
     restore();
     expect(errors.where((e) => !e.contains("overflowed")), isEmpty);
+  });
+
+  testWidgets('Games menu lists every skill area, with Sort still last', (tester) async {
+    final errors = await show(tester, const GamesMenuScreen());
+    for (final t in [
+      'WORDS', 'Word Sprint', 'Spell Check', 'Unscramble',
+      'NUMBERS', 'Quick Math', 'Number Series',
+      'FOCUS AND SPEED', 'Fast Fingers', 'Odd Letter',
+      'THINK LIKE A CODER', 'Algorithm Quest',
+      'UNDERSTAND OTHERS', 'Walk in Their Shoes',
+    ]) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    double y(String s) => tester.getTopLeft(find.text(s).first).dy;
+    expect(y('Walk in Their Shoes') < y('Sort Game'), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    restore();
+    expect(errors.where((e) => !e.contains('overflowed')), isEmpty);
   });
 
   testWidgets('Games menu works on a wide window too', (tester) async {

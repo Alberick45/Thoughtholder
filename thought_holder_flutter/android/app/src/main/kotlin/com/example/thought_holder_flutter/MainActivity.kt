@@ -118,6 +118,34 @@ class MainActivity : FlutterActivity() {
                     NotificationHelper.showStartHereNudge(this, title, body, targetRoute, showWordsOnLockScreen)
                     result.success(true)
                 }
+                "showNudge" -> {
+                    NudgeNotifier.show(
+                        this,
+                        call.argument<String>("kind") ?: "",
+                        call.argument<String>("title") ?: "ThoughtHolder",
+                        call.argument<String>("body") ?: "",
+                        call.argument<String>("route") ?: "thoughtholder://starthere",
+                        call.argument<String>("publicText") ?: "Your next step is ready",
+                        call.argument<Boolean>("showWords") ?: false
+                    )
+                    result.success(true)
+                }
+                "scheduleNudges" -> {
+                    try {
+                        val items = call.argument<List<Map<String, Any?>>>("items") ?: emptyList()
+                        val json = org.json.JSONArray()
+                        for (m in items) {
+                            val o = org.json.JSONObject()
+                            for ((k, v) in m) o.put(k, v)
+                            json.put(o)
+                        }
+                        val last = (call.argument<Number>("lastActive") ?: 0).toLong()
+                        NudgeScheduler.save(this, json.toString(), call.argument<Boolean>("showWords") ?: false, last)
+                        result.success(items.size)
+                    } catch (e: Exception) {
+                        result.error("SCHEDULE_ERROR", e.localizedMessage, null)
+                    }
+                }
                 "showCaptureReminder" -> {
                     NotificationHelper.showCaptureReminder(this)
                     result.success(true)
@@ -209,6 +237,16 @@ class MainActivity : FlutterActivity() {
 
         // Handle initial intent if app was opened via notification or widget link
         handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        NudgeScheduler.markActive(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        NudgeScheduler.markActive(this)
     }
 
     override fun onNewIntent(intent: Intent) {

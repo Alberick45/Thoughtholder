@@ -40,3 +40,25 @@ String formatClock(Duration d) {
   final r = (s % 60).toString().padLeft(2, '0');
   return '$m:$r';
 }
+
+/// Moves the step at [oldIndex] to [newIndex] using the same index rules as
+/// Flutter's ReorderableListView (newIndex is counted before the item leaves).
+/// Returns a new list.
+List<T> reorderList<T>(List<T> items, int oldIndex, int newIndex) {
+  if (oldIndex < 0 || oldIndex >= items.length) return List<T>.of(items);
+  final out = List<T>.of(items);
+  var to = newIndex;
+  if (to > oldIndex) to -= 1;
+  to = to.clamp(0, out.length - 1);
+  final item = out.removeAt(oldIndex);
+  out.insert(to, item);
+  return out;
+}
+
+/// Joins steps already finished with the (possibly reordered) steps still to
+/// do, and says which step is next. Finished steps stay where they are so
+/// reordering never undoes progress.
+({List<String> steps, int nextIndex}) joinSteps(List<String> done, List<String> remaining) {
+  final clean = remaining.map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  return (steps: [...done, ...clean], nextIndex: done.length);
+}

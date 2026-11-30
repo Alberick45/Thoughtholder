@@ -65,6 +65,11 @@ class NavigationNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  void goToGames() {
+    _mainTabIndex = tabGames;
+    notifyListeners();
+  }
+
   void goToToday() {
     _mainTabIndex = tabToday;
     notifyListeners();

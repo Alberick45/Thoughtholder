@@ -174,11 +174,15 @@ class _FocusScreenState extends State<FocusScreen> {
     final id = task['id'] as String;
     final title = TitleGenerator.getIdeaName(task);
     var existing = parseSubSteps(task['sub_steps']);
+    // Steps already finished stay put; only the ones still to do can move.
+    var doneCount = existing.isEmpty ? 0 : currentStepIndex(task['next_sub_step_index'], existing.length);
+    if (doneCount >= existing.length) doneCount = 0; // everything was done: start the list fresh
     if (existing.isEmpty) {
       final d = IntentDetectionService.detect((task['content'] as String?) ?? title);
       existing = IntentDetectionService.defaultSubSteps(d.intentType, (d.action ?? title));
     }
-    final ctrls = existing.map((s) => TextEditingController(text: s)).toList();
+    final doneSteps = existing.take(doneCount).toList();
+    final ctrls = existing.skip(doneCount).map((s) => TextEditingController(text: s)).toList();
     if (ctrls.isEmpty) ctrls.add(TextEditingController());
 
     final saved = await showModalBottomSheet<bool>(
@@ -196,16 +200,60 @@ class _FocusScreenState extends State<FocusScreen> {
               Text('Make each step so small it feels almost too easy. Two minutes or less.',
                   style: appFont(color: colors.mute, fontSize: 13, height: 1.35)),
               const SizedBox(height: 14),
-              for (var i = 0; i < ctrls.length; i++)
+              for (var d = 0; d < doneSteps.length; d++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Row(children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: colors.goldBg, shape: BoxShape.circle),
-                      child: Text('${i + 1}', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w800, height: 1)),
+                    Icon(Icons.check_circle, size: 28, color: colors.ok),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(doneSteps[d],
+                          style: appFont(color: colors.mute, fontSize: 15)
+                              .copyWith(decoration: TextDecoration.lineThrough)),
+                    ),
+                  ]),
+                ),
+              if (ctrls.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('Hold and drag the handle to change the order.',
+                      style: appFont(color: colors.mute, fontSize: 12)),
+                ),
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorder: (from, to) => setSheet(() {
+                  final next = reorderList(ctrls, from, to);
+                  ctrls
+                    ..clear()
+                    ..addAll(next);
+                }),
+                children: [
+              for (var i = 0; i < ctrls.length; i++)
+                Padding(
+                  key: ObjectKey(ctrls[i]),
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    ReorderableDragStartListener(
+                      index: i,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
+                        child: Tooltip(
+                          message: 'Drag to reorder',
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: colors.goldBg, shape: BoxShape.circle),
+                            child: Stack(alignment: Alignment.center, children: [
+                              Icon(Icons.drag_indicator, size: 22, color: colors.gold.withValues(alpha: .35)),
+                              Text('${doneSteps.length + i + 1}',
+                                  style: appFont(color: colors.gold, fontSize: 12, fontWeight: FontWeight.w800, height: 1)),
+                            ]),
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -231,7 +279,9 @@ class _FocusScreenState extends State<FocusScreen> {
                     ),
                   ]),
                 ),
-              if (ctrls.length < 8)
+                ],
+              ),
+              if (doneSteps.length + ctrls.length < 8)
                 TextButton.icon(
                   onPressed: () => setSheet(() => ctrls.add(TextEditingController())),
                   icon: const Icon(Icons.add, size: 18),
@@ -251,12 +301,13 @@ class _FocusScreenState extends State<FocusScreen> {
       }),
     );
 
-    final steps = ctrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+    final joined = joinSteps(doneSteps, ctrls.map((c) => c.text).toList());
     for (final c in ctrls) {
       c.dispose();
     }
-    if (saved == true && steps.isNotEmpty) {
-      await provider.updateActionPlan(id, subStepsJson: encodeSubSteps(steps), nextSubStepIndex: 0);
+    if (saved == true && joined.steps.length > doneSteps.length) {
+      await provider.updateActionPlan(id,
+          subStepsJson: encodeSubSteps(joined.steps), nextSubStepIndex: joined.nextIndex);
     }
   }
 

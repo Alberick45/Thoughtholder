@@ -6,6 +6,10 @@ import 'package:flutter/widgets.dart';
 import 'package:local_notifier/local_notifier.dart';
 import 'desktop_manager.dart';
 import 'navigation_service.dart';
+import 'services/nudge_messages.dart';
+import 'services/nudge_planner.dart';
+import 'services/widget_sync.dart';
+import 'utils/sub_steps.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
 
@@ -17,6 +21,10 @@ class NotificationService extends ChangeNotifier {
   NavigationNotifier? _navigation;
   ThoughtProvider? _provider;
   SettingsService? _settings;
+  Timer? _replanTimer;
+  Timer? _snoozeTimer;
+  NudgeMessage? _lastShown;
+  int _slot = 0;
 
   NotificationService() {
     if (!kIsWeb && Platform.isAndroid) {
@@ -47,13 +55,94 @@ class NotificationService extends ChangeNotifier {
     required ThoughtProvider provider,
     required SettingsService settings,
   }) {
+    _provider?.removeListener(replanSoon);
+    _settings?.removeListener(replanSoon);
     _navigation = navigation;
     _provider = provider;
     _settings = settings;
+    provider.addListener(replanSoon);
+    settings.addListener(replanSoon);
 
     // Sync quick capture notification state
     syncQuickCaptureNotification();
+    replanSoon();
   }
+
+  bool get _isAndroid => !kIsWeb && Platform.isAndroid;
+
+  /// What the nudge should talk about right now.
+  NudgeContext buildContext({int seed = 0}) {
+    final settings = _settings;
+    final provider = _provider;
+    if (settings == null || provider == null) return NudgeContext(seed: seed);
+    Map<String, dynamic>? task;
+    final pinned = settings.startHereTaskId;
+    if (pinned != null) {
+      for (final t in provider.sortedThoughts) {
+        if (t['id'] == pinned && !settings.isSnoozed(pinned)) task = t;
+      }
+    }
+    task ??= provider.bestNextThought;
+    String? stepText;
+    var stepNo = 0, stepCount = 0;
+    if (task != null) {
+      final steps = parseSubSteps(task['sub_steps']);
+      final idx = currentStepIndex(task['next_sub_step_index'], steps.length);
+      if (steps.isNotEmpty && idx < steps.length) {
+        stepText = steps[idx];
+        stepNo = idx + 1;
+        stepCount = steps.length;
+      }
+    }
+    return NudgeContext(
+      mainTitle: task == null ? null : (task['content'] as String?),
+      mainReason: task == null ? null : RankingEngine.getReason(task),
+      stepText: stepText,
+      stepNumber: stepNo,
+      stepCount: stepCount,
+      unsorted: provider.unsortedThoughts.length,
+      hearts: settings.hearts,
+      allowGames: settings.nudgeGames,
+      seed: seed,
+    );
+  }
+
+  /// Re-plans the upcoming nudges shortly after something changed.
+  void replanSoon() {
+    _replanTimer?.cancel();
+    _replanTimer = Timer(const Duration(seconds: 3), replanNow);
+  }
+
+  /// On Android the phone itself delivers reminders, so they arrive even when
+  /// the app is closed. Here we hand it the next two days of finished messages.
+  Future<void> replanNow() async {
+    final settings = _settings;
+    if (settings == null || !_isAndroid) return;
+    final base = buildContext();
+    unawaited(WidgetSync.update(base, showWords: settings.showWordsOnLockScreen));
+    final plan = planNudges(
+      now: DateTime.now(),
+      startFrequency: settings.startHereFrequency,
+      startTimes: settings.startHereTimes,
+      captureFrequency: settings.captureReminderFrequency,
+      captureTimes: settings.captureReminderTimes,
+      quietStart: settings.quietHoursStart,
+      quietEnd: settings.quietHoursEnd,
+      base: base,
+    );
+    try {
+      await _channel.invokeMethod('scheduleNudges', {
+        'items': plan.map((n) => n.toJson()).toList(),
+        'showWords': settings.showWordsOnLockScreen,
+        'lastActive': settings.lastAppActiveTime,
+      });
+    } catch (e) {
+      debugPrint("[NotificationService] scheduleNudges failed: " + e.toString());
+    }
+  }
+
+  /// Call when the app goes to the background so the plan matches what you last saw.
+  void onAppBackgrounded() => unawaited(replanNow());
 
   Future<void> _handleNativeCall(MethodCall call) async {
     if (call.method == 'onNotificationTapped') {
@@ -72,15 +161,20 @@ class NotificationService extends ChangeNotifier {
       if (tapTarget == 'capture') {
         _navigation?.goToCapture();
       } else {
-        _navigation?.goToStream(subTab: 'sorted');
+        _navigation?.goToToday(); // Today shows the one thing to start with
       }
     } else if (route.startsWith('thoughtholder://unsorted')) {
       _navigation?.goToStream(subTab: 'unsorted');
+    } else if (route.startsWith('thoughtholder://games')) {
+      _navigation?.goToGames();
     } else if (route.startsWith('thoughtholder://snooze_1h')) {
-      // Snooze by delaying next nudge check
-      _settings?.recordAppActiveTime();
+      final again = _lastShown;
+      _snoozeTimer?.cancel();
+      if (again != null) {
+        _snoozeTimer = Timer(const Duration(hours: 1), () => _show(again, force: true));
+      }
     } else if (route.startsWith('thoughtholder://not_now')) {
-      // Dismiss
+      // Dismissed; nothing to do.
     }
   }
 
@@ -140,176 +234,130 @@ class NotificationService extends ChangeNotifier {
     return diff < const Duration(hours: 2).inMilliseconds;
   }
 
-  // --- Start Here Nudge Logic (Decided at send time) ---
-  Future<void> triggerStartHereNudge({bool isTest = false}) async {
+  // --- Showing a nudge ---------------------------------------------------
+
+  /// Shows one finished message on this device right now.
+  Future<void> _show(NudgeMessage msg, {bool isTest = false, bool force = false}) async {
     final settings = _settings;
-    final provider = _provider;
-    if (settings == null || provider == null) return;
+    if (settings == null) return;
+    _lastShown = msg;
 
-    if (!isTest) {
-      if (settings.startHereFrequency == 'off') return;
-      if (isQuietHours(settings)) return;
-      if (wasAppOpenedInLastTwoHours(settings)) return;
-      if (settings.nudgesSentTodayCount >= 3) return;
-    }
-
-    final bestIdea = provider.bestNextThought;
-    String title = 'Start here';
-    String body = '';
-
-    if (bestIdea != null) {
-      final rawContent = (bestIdea['content'] as String? ?? '').trim();
-      final cappedContent = rawContent.length > 100
-          ? '${rawContent.substring(0, 97)}...'
-          : rawContent;
-      final reason = RankingEngine.getReason(bestIdea);
-      body = '$cappedContent\n$reason';
-    } else if (provider.unsortedThoughts.isNotEmpty) {
-      body = 'Got 5 minutes? Sort 3 ideas.';
-    } else if (isTest) {
-      // For a test sample when no ideas exist yet:
-      body = 'Emmanuel’s QR code\nQuick to finish · due soon';
-    } else {
-      // Nothing to show: send nothing (Section D)
-      return;
-    }
-
-    final targetRoute = settings.startHereTapTarget == 'capture'
-        ? 'thoughtholder://capture'
-        : 'thoughtholder://starthere';
-
-    // Android
-    if (!kIsWeb && Platform.isAndroid) {
+    if (_isAndroid) {
       try {
-        await _channel.invokeMethod('showStartHereNudge', {
-          'title': title,
-          'body': body,
-          'targetRoute': targetRoute,
-          'showWordsOnLockScreen': settings.showWordsOnLockScreen,
+        await _channel.invokeMethod('showNudge', {
+          'kind': msg.kind.name,
+          'title': msg.title,
+          'body': msg.body,
+          'route': msg.route,
+          'publicText': msg.publicText,
+          'showWords': settings.showWordsOnLockScreen,
         });
-        if (!isTest) {
-          await settings.incrementNudgesSentToday();
-        }
+        if (!isTest) await settings.incrementNudgesSentToday();
       } catch (_) {}
     }
 
-    // Windows / Desktop
-    final isDesktop =
-        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+    final isDesktop = !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
     if (isDesktop) {
       try {
         final notification = LocalNotification(
-          identifier: 'start_here_${DateTime.now().millisecondsSinceEpoch}',
-          title: title,
-          body: body,
+          identifier: 'nudge_${DateTime.now().millisecondsSinceEpoch}',
+          title: msg.title,
+          body: msg.body,
           actions: [
             LocalNotificationAction(text: 'Snooze 1 hour'),
             LocalNotificationAction(text: 'Not now'),
           ],
         );
         notification.onClick = () {
-          handleRoute(targetRoute);
+          handleRoute(_routeFor(msg, settings));
           DesktopManager.instance.showAndFocus();
         };
         notification.onClickAction = (actionIndex) {
-          if (actionIndex == 0) {
-            handleRoute('thoughtholder://snooze_1h');
-          }
+          handleRoute(actionIndex == 0 ? 'thoughtholder://snooze_1h' : 'thoughtholder://not_now');
         };
         await notification.show();
-        if (!isTest) {
-          await settings.incrementNudgesSentToday();
-        }
+        if (!isTest) await settings.incrementNudgesSentToday();
       } catch (e) {
-        debugPrint('[NotificationService] Desktop notification error: $e');
+        debugPrint('[NotificationService] Desktop notification error: ' + e.toString());
       }
     }
+  }
+
+  /// "Start here" nudges honour the setting that sends you to Capture instead.
+  String _routeFor(NudgeMessage msg, SettingsService settings) {
+    if ((msg.kind == NudgeKind.startHere || msg.kind == NudgeKind.step) &&
+        settings.startHereTapTarget == 'capture') {
+      return nudgeCaptureRoute;
+    }
+    return msg.route;
+  }
+
+  bool _allowedNow(SettingsService settings) =>
+      !isQuietHours(settings) &&
+      !wasAppOpenedInLastTwoHours(settings) &&
+      settings.nudgesSentTodayCount < 3;
+
+  // --- Start Here Nudge Logic (decided at send time, desktop and test) ----
+  Future<void> triggerStartHereNudge({bool isTest = false}) async {
+    final settings = _settings;
+    final provider = _provider;
+    if (settings == null || provider == null) return;
+    if (!isTest) {
+      if (settings.startHereFrequency == 'off') return;
+      if (!_allowedNow(settings)) return;
+    }
+    var ctx = buildContext(seed: nudgeSeed(DateTime.now(), _slot++));
+    final hasContent = (ctx.mainTitle ?? '').isNotEmpty || (ctx.stepText ?? '').isNotEmpty || ctx.unsorted > 0;
+    if (!hasContent) {
+      if (!isTest) return; // nothing to say: send nothing
+      ctx = NudgeContext(
+        mainTitle: 'Reply to the landlord',
+        mainReason: 'Quick to finish · due soon',
+        hearts: ctx.hearts,
+        allowGames: false,
+        seed: 0,
+      );
+    }
+    await _show(composeStartHere(ctx), isTest: isTest);
   }
 
   // --- Gentle Capture Reminder Logic ---
   Future<void> triggerCaptureReminder({bool isTest = false}) async {
     final settings = _settings;
     if (settings == null) return;
-
     if (!isTest) {
       if (settings.captureReminderFrequency == 'off') return;
-      if (isQuietHours(settings)) return;
-      if (wasAppOpenedInLastTwoHours(settings)) return;
-      if (settings.nudgesSentTodayCount >= 3) return;
+      if (!_allowedNow(settings)) return;
     }
-
-    // Android
-    if (!kIsWeb && Platform.isAndroid) {
-      try {
-        await _channel.invokeMethod('showCaptureReminder');
-        if (!isTest) {
-          await settings.incrementNudgesSentToday();
-        }
-      } catch (_) {}
-    }
-
-    // Windows / Desktop
-    final isDesktop =
-        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
-    if (isDesktop) {
-      try {
-        final notification = LocalNotification(
-          identifier:
-              'capture_reminder_${DateTime.now().millisecondsSinceEpoch}',
-          title: 'ThoughtHolder',
-          body: 'Got a thought? Tap to capture.',
-        );
-        notification.onClick = () {
-          handleRoute('thoughtholder://capture');
-          DesktopManager.instance.showAndFocus();
-        };
-        await notification.show();
-        if (!isTest) {
-          await settings.incrementNudgesSentToday();
-        }
-      } catch (e) {
-        debugPrint('[NotificationService] Desktop reminder error: $e');
-      }
-    }
+    await _show(composeCapture(buildContext(seed: nudgeSeed(DateTime.now(), _slot++))), isTest: isTest);
   }
 
-  // --- Scheduled Checker (Runs every minute) ---
+  /// A sample of the brain-break nudge, for the test button.
+  Future<void> triggerGameNudge() async {
+    final ctx = buildContext(seed: 3); // seed 3 always lands on the game message
+    await _show(composeGame(ctx), isTest: true);
+  }
+
+  // --- Scheduled Checker (desktop only; Android is scheduled natively) ---
   void _checkScheduledNudges() {
     final settings = _settings;
-    if (settings == null) return;
+    if (settings == null || _isAndroid) return;
 
     final now = DateTime.now();
     final timeStr =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
-    // Start here times
-    if (settings.startHereFrequency != 'off') {
-      final limit = settings.startHereFrequency == 'once'
-          ? 1
-          : settings.startHereFrequency == 'twice'
-              ? 2
-              : 3;
-      final times = settings.startHereTimes.take(limit).toList();
-      if (times.contains(timeStr)) {
-        triggerStartHereNudge();
-      }
-    }
+    int limit(String f) => f == 'once' ? 1 : f == 'twice' ? 2 : f == 'thrice' ? 3 : 0;
 
-    // Capture reminder times
-    if (settings.captureReminderFrequency != 'off') {
-      final limit = settings.captureReminderFrequency == 'once'
-          ? 1
-          : settings.captureReminderFrequency == 'twice'
-              ? 2
-              : 3;
-      final times = settings.captureReminderTimes.take(limit).toList();
-      if (times.contains(timeStr)) {
-        triggerCaptureReminder();
-      }
+    if (settings.startHereTimes.take(limit(settings.startHereFrequency)).contains(timeStr)) {
+      triggerStartHereNudge();
+    }
+    if (settings.captureReminderTimes.take(limit(settings.captureReminderFrequency)).contains(timeStr)) {
+      triggerCaptureReminder();
     }
   }
 
-  // --- Send Me a Test (UPDATE 5 - Section F) ---
+  // --- Send Me a Test ---
   Future<String> sendTestNotifications() async {
     final settings = _settings;
     if (settings == null) return 'Settings unavailable';
@@ -333,18 +381,26 @@ class NotificationService extends ChangeNotifier {
         await triggerCaptureReminder(isTest: true);
         sentList.add('Capture reminder');
       }
+      if (settings.nudgeGames) {
+        await triggerGameNudge();
+        sentList.add('Brain break');
+      }
       return 'Sent samples: ${sentList.join(', ')}';
     } else {
-      // None enabled yet: send full sample demonstration so user sees what it looks like
       await triggerStartHereNudge(isTest: true);
       await triggerCaptureReminder(isTest: true);
-      return 'Sent demo samples (Start here & Capture reminder). Turn on options above to schedule them!';
+      if (settings.nudgeGames) await triggerGameNudge();
+      return 'Sent demo samples. Turn on options above to schedule them!';
     }
   }
 
   @override
   void dispose() {
     _schedulerTimer?.cancel();
+    _replanTimer?.cancel();
+    _snoozeTimer?.cancel();
+    _provider?.removeListener(replanSoon);
+    _settings?.removeListener(replanSoon);
     super.dispose();
   }
 }

@@ -1,0 +1,273 @@
+// Word lists and scenarios for the brain-training games.
+
+/// Each entry is (word, short meaning). No two meanings overlap, so a wrong
+/// choice is never also a fair answer.
+const vocabBank = <(String, String)>[
+  ('abundant', 'more than enough'),
+  ('benevolent', 'kind and generous'),
+  ('candid', 'honest and direct'),
+  ('diligent', 'careful and hard-working'),
+  ('eloquent', 'speaking clearly and well'),
+  ('frugal', 'careful with money'),
+  ('gregarious', 'enjoying the company of others'),
+  ('hesitant', 'slow to act because unsure'),
+  ('inevitable', 'certain to happen'),
+  ('jubilant', 'full of joy'),
+  ('lenient', 'not strict'),
+  ('meticulous', 'very careful about details'),
+  ('nostalgic', 'longing for the past'),
+  ('obsolete', 'no longer used'),
+  ('pragmatic', 'practical rather than idealistic'),
+  ('quaint', 'charming in an old-fashioned way'),
+  ('resilient', 'quick to recover from trouble'),
+  ('scarce', 'hard to find, not plentiful'),
+  ('tranquil', 'calm and peaceful'),
+  ('ubiquitous', 'found everywhere'),
+  ('vivid', 'bright and clear'),
+  ('wary', 'cautious about danger'),
+  ('zealous', 'very enthusiastic'),
+  ('ambiguous', 'open to more than one meaning'),
+  ('cynical', 'doubting that people mean well'),
+  ('deter', 'to discourage someone from acting'),
+  ('empathy', 'sharing and understanding another\'s feelings'),
+  ('fragile', 'easily broken'),
+  ('gratitude', 'feeling thankful'),
+  ('hinder', 'to get in the way of'),
+  ('integrity', 'doing right when no one is watching'),
+  ('lucid', 'clear and easy to understand'),
+  ('novice', 'a beginner'),
+  ('optimistic', 'expecting good things'),
+  ('persevere', 'to keep going despite difficulty'),
+  ('reluctant', 'unwilling'),
+  ('skeptical', 'doubtful until shown proof'),
+  ('tedious', 'long and boring'),
+  ('unanimous', 'agreed on by everyone'),
+  ('verbose', 'using more words than needed'),
+  ('witty', 'clever and funny'),
+  ('adamant', 'refusing to change your mind'),
+  ('bewildered', 'very confused'),
+  ('concise', 'short but complete'),
+  ('dormant', 'inactive for now'),
+  ('elusive', 'hard to catch or find'),
+  ('gullible', 'easily fooled'),
+  ('humble', 'not proud'),
+  ('impartial', 'fair, not taking sides'),
+  ('adept', 'highly skilled'),
+  ('trivial', 'of little importance'),
+  ('zenith', 'the highest point'),
+];
+
+/// (correct spelling, common wrong spellings)
+const spellingBank = <(String, List<String>)>[
+  ('necessary', ['neccessary', 'necesary']),
+  ('definitely', ['definately', 'definitly']),
+  ('separate', ['seperate', 'separete']),
+  ('occurred', ['occured', 'ocurred']),
+  ('receive', ['recieve', 'receve']),
+  ('embarrass', ['embarass', 'embarras']),
+  ('accommodate', ['accomodate', 'acommodate']),
+  ('calendar', ['calender', 'calandar']),
+  ('environment', ['enviroment', 'environmant']),
+  ('government', ['goverment', 'govenment']),
+  ('beginning', ['begining', 'beggining']),
+  ('believe', ['beleive', 'belive']),
+  ('friend', ['freind', 'frend']),
+  ('library', ['libary', 'librery']),
+  ('different', ['diffrent', 'diferent']),
+  ('interesting', ['intresting', 'interesing']),
+  ('tomorrow', ['tommorow', 'tomorow']),
+  ('privilege', ['priviledge', 'privelege']),
+  ('rhythm', ['rythm', 'rhythem']),
+  ('schedule', ['schedual', 'shedule']),
+  ('successful', ['succesful', 'sucessful']),
+  ('weird', ['wierd', 'weerd']),
+  ('twelfth', ['twelth', 'twelvth']),
+  ('restaurant', ['restarant', 'resturant']),
+  ('vegetable', ['vegtable', 'vegetible']),
+  ('February', ['Febuary', 'Feburary']),
+  ('independent', ['independant', 'indepedent']),
+  ('grammar', ['grammer', 'gramar']),
+  ('guarantee', ['garantee', 'guarentee']),
+  ('height', ['hieght', 'heighth']),
+  ('immediately', ['imediately', 'immediatly']),
+  ('knowledge', ['knowlege', 'knowledgee']),
+  ('parallel', ['paralel', 'parralel']),
+  ('perseverance', ['perseverence', 'persaverance']),
+  ('pronunciation', ['pronounciation', 'pronunsiation']),
+  ('recommend', ['recomend', 'reccomend']),
+  ('sincerely', ['sincerly', 'sincerley']),
+  ('temperature', ['temperture', 'tempreture']),
+  ('unfortunately', ['unfortunatly', 'unfortunetly']),
+  ('thorough', ['thourough', 'thorogh']),
+];
+
+const unscrambleWords = <String>[
+  'planet', 'garden', 'window', 'bridge', 'castle', 'rocket', 'coffee', 'button',
+  'pencil', 'forest', 'silver', 'orange', 'market', 'mirror', 'ticket', 'jungle',
+  'basket', 'candle', 'flower', 'island', 'lantern', 'journey', 'picture',
+  'kitchen', 'balance', 'mystery', 'harvest', 'thunder', 'diamond', 'network',
+  'student', 'teacher', 'holiday', 'library', 'freedom', 'pattern', 'culture',
+  'healthy', 'courage', 'justice',
+];
+
+/// One perspective-taking scenario. The first option is always the most
+/// understanding one; the game shuffles them.
+class EmpathyScenario {
+  final String scene;
+  final String question;
+  final List<String> options; // options[0] is the best answer
+  final String why;
+  const EmpathyScenario(this.scene, this.question, this.options, this.why);
+}
+
+const empathyBank = <EmpathyScenario>[
+  EmpathyScenario(
+    'Maya\'s friend cancels plans for the third time this month. Maya says "No worries, it\'s fine" but goes quiet.',
+    'What is Maya most likely feeling?',
+    ['Hurt, but hiding it', 'Relieved and happy', 'Angry at the weather', 'Not bothered at all'],
+    'Words and feelings can differ. "It\'s fine" after repeated cancellations often covers disappointment.',
+  ),
+  EmpathyScenario(
+    'A coworker snaps at you in a meeting. You know their project is badly behind.',
+    'What is the best first move?',
+    [
+      'Later, in private: "You seemed stressed. Can I help?"',
+      'Snap back so they know it is not okay',
+      'Tell the rest of the team about it',
+      'Say nothing and keep a grudge',
+    ],
+    'Stress often explains sharpness. Checking in assumes good intent without pretending it was fine.',
+  ),
+  EmpathyScenario(
+    'A child clings to their parent and refuses to step toward the swimming pool.',
+    'Why might they be acting this way?',
+    [
+      'They are scared and need to feel safe first',
+      'They are being difficult on purpose',
+      'They are bored',
+      'They do not like their parent',
+    ],
+    'Fear usually looks like refusing or clinging. Going slowly and staying close helps more than pushing.',
+  ),
+  EmpathyScenario(
+    'Your friend tells you they failed an important exam.',
+    'Which reply helps most?',
+    [
+      '"That sounds really hard. Want to talk about it?"',
+      '"At least it is not the end of the world."',
+      '"You should have studied more."',
+      '"Let me tell you about my worse exam."',
+    ],
+    'Feeling heard comes before advice. Rushing to fix or compare can make someone feel dismissed.',
+  ),
+  EmpathyScenario(
+    'An older neighbour keeps asking you to repeat yourself and sometimes just nods.',
+    'What may be going on?',
+    [
+      'They may struggle to hear and feel embarrassed to say so',
+      'They are ignoring you',
+      'They find you boring',
+      'They are trying to annoy you',
+    ],
+    'Hearing loss is often hidden out of embarrassment. Facing them and speaking clearly makes it easy for them.',
+  ),
+  EmpathyScenario(
+    'A new classmate eats lunch alone every day and looks at their phone.',
+    'What might they be feeling?',
+    [
+      'Lonely or nervous about joining in',
+      'Proud of being alone',
+      'Better than everyone else',
+      'Only interested in food',
+    ],
+    'Starting contact is hard when you are new. A simple invitation can change someone\'s whole day.',
+  ),
+  EmpathyScenario(
+    'Two siblings fight over one toy. Each says "It is mine!"',
+    'What is the best way to understand both?',
+    [
+      'Ask each what the toy means to them, and listen',
+      'Give it to the older one',
+      'Take the toy away from both',
+      'Tell them to stop arguing',
+    ],
+    'Behind "mine" there is usually a need, like being the first, or the toy being special. Hearing both sides finds a fair fix.',
+  ),
+  EmpathyScenario(
+    'A teammate misses a deadline and apologizes with a long list of excuses.',
+    'What might they need most?',
+    [
+      'Understanding what blocked them, then a clear new plan',
+      'To be blamed in front of everyone',
+      'More work with no discussion',
+      'To be removed from the team',
+    ],
+    'Long excuses often mean worry about being judged. Calm questions find the real blocker and prevent a repeat.',
+  ),
+  EmpathyScenario(
+    'Someone from another culture avoids eye contact while talking with you.',
+    'What is a kind and fair assumption?',
+    [
+      'In some cultures it is a sign of respect',
+      'They are lying',
+      'They dislike you',
+      'They are bored',
+    ],
+    'The same behaviour can mean different things in different places. Curiosity beats a quick judgement.',
+  ),
+  EmpathyScenario(
+    'A friend is thrilled: "I got a 70 on the test!" To you that seems low.',
+    'What is the best reaction?',
+    [
+      '"That is great, you worked hard for it!"',
+      '"Only 70?"',
+      '"I got higher than that."',
+      'Change the subject',
+    ],
+    'What counts as a win depends on where someone started. Sharing their joy costs nothing.',
+  ),
+  EmpathyScenario(
+    'A customer is shouting about a late delivery.',
+    'What may sit under the anger?',
+    [
+      'Worry or stress about something that depended on it',
+      'They enjoy shouting',
+      'They hate you personally',
+      'Nothing at all',
+    ],
+    'Anger is often fear in disguise. Acknowledging the problem first usually calms things down.',
+  ),
+  EmpathyScenario(
+    'Someone says "I am fine" in a flat voice, shoulders slumped.',
+    'What is the best response?',
+    [
+      '"I am here if you want to talk, no pressure."',
+      '"Great!" and move on',
+      '"You do not look fine. Whatever."',
+      'Keep pushing until they tell you',
+    ],
+    'Leaving the door open respects their pace. Pushing makes people close up.',
+  ),
+  EmpathyScenario(
+    'A friend with ADHD forgets to call you on your birthday.',
+    'What is the most understanding view?',
+    [
+      'Forgetting is often about attention, not caring. A gentle reminder helps.',
+      'They do not care about you',
+      'They are lazy',
+      'They are hiding something',
+    ],
+    'Missed things can come from how a brain holds attention, not from how much someone cares.',
+  ),
+  EmpathyScenario(
+    'You and a friend disagree about whether a film was good.',
+    'What helps you see their side?',
+    [
+      'Ask what they liked, because taste comes from their own experiences',
+      'Explain why they are wrong',
+      'End the conversation',
+      'Argue until they agree',
+    ],
+    'Two people can watch the same thing and feel differently. Asking turns an argument into learning.',
+  ),
+];

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'games/player_progress.dart';
+import 'services/gamification_service.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -556,6 +558,14 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Let a nudge now and then suggest a quick brain game (default on).
+  bool get nudgeGames => _box.get('nudge_games', defaultValue: true) as bool;
+
+  Future<void> setNudgeGames(bool value) async {
+    await _box.put('nudge_games', value);
+    notifyListeners();
+  }
+
   // Shared Quiet Hours (default 21:00 to 08:00)
   String get quietHoursStart =>
       _box.get('quiet_hours_start', defaultValue: '21:00');
@@ -921,12 +931,25 @@ class SettingsService extends ChangeNotifier {
 
   /// Saves a score if it beats the best. Returns true when it is a new best.
   Future<bool> recordGameScore(String gameId, int score) async {
-    if (score <= gameBest(gameId)) return false;
+    final earned = GamificationService.instance.awardGameXp(gameId, score);
+    lastAward = GameAward(xp: earned.xp, level: earned.level, leveledUp: earned.leveledUp);
+    if (score <= gameBest(gameId)) {
+      notifyListeners();
+      return false;
+    }
     _gameBest[gameId] = score;
     notifyListeners();
+    lastAward = GameAward(xp: earned.xp, level: earned.level, leveledUp: earned.leveledUp, newBest: true);
     await persistGameBest(gameId, score);
     return true;
   }
+
+  /// What the last finished game earned, for the result screen. The XP itself
+  /// goes into the one shared level (GamificationService), not a separate one.
+  GameAward lastAward = const GameAward();
+
+  /// Every best score, for the scorecard.
+  Map<String, int> allGameBests() => {for (final id in gameInfo.keys) id: gameBest(id)};
 
   @visibleForTesting
   Future<void> persistGameBest(String gameId, int score) => _box.put('game_best_$gameId', score);

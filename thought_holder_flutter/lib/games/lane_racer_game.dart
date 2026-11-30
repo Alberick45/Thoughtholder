@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../settings_service.dart';
 import 'arcade_widgets.dart';
+import 'player_progress.dart';
+import 'progress_widgets.dart';
 import 'game_sounds.dart';
 import 'lane_racer_logic.dart';
 
@@ -272,7 +274,9 @@ class _LaneRacerGameState extends State<LaneRacerGame>
                   lines: [
                     'Score ${_game.score}',
                     if (_newBest) 'New best!',
+                    '+${context.read<SettingsService>().lastAward.xp} XP · Level ${standing().level}',
                   ],
+                  shareText: shareResultText(_gameId, _game.score, standing().level, standing().title),
                   primaryLabel: 'Play again',
                   onPrimary: _restart,
                   secondaryLabel: 'Back',

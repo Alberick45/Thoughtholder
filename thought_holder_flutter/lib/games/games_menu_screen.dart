@@ -5,8 +5,12 @@ import '../services/economy_config.dart';
 import '../services/gamification_service.dart';
 import '../services/trivia_progress_service.dart';
 import '../settings_service.dart';
+import 'algorithm_quest_screen.dart';
 import 'block_stack_game.dart';
 import 'game_widgets.dart';
+import 'progress_widgets.dart';
+import 'quiz_game_screen.dart';
+import 'speed_games.dart';
 import 'lane_racer_game.dart';
 import 'memory_match_screen.dart';
 import 'pattern_echo_screen.dart';
@@ -89,10 +93,32 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
     if (mounted) _load();
   }
 
+  /// One column on phones, two on wide windows.
+  Widget _grid(List<Widget> items) => LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < 560) {
+          return Column(children: [
+            for (final w in items) Padding(padding: const EdgeInsets.only(bottom: 10), child: w),
+          ]);
+        }
+        return Column(children: [
+          for (var i = 0; i < items.length; i += 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: items[i]),
+                  const SizedBox(width: 10),
+                  Expanded(child: i + 1 < items.length ? items[i + 1] : const SizedBox()),
+                ]),
+              ),
+            ),
+        ]);
+      });
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsService>();
-    final game = context.watch<GamificationService>();
+    final game =context.watch<GamificationService>();
     final colors = AppColors.of(settings.theme);
     final reduce = settings.reduceAnimations;
     if (reduce) {
@@ -136,12 +162,11 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
               ),
               const SizedBox(height: 12),
               _statsRow(colors, game, lives),
+              LevelStrip(colors: colors),
 
               // 2. Mind games
               SectionTitle('Mind games', colors: colors, trailing: '1 heart each'),
-              LayoutBuilder(builder: (context, box) {
-                final wide = box.maxWidth >= 560;
-                final items = [
+              _grid([
                   tile(Icons.grid_view_rounded, 'Memory Match', 'Find the pairs', const Color(0xFF26A69A),
                       const MemoryMatchScreen(),
                       status: bestOf('memory_6'), costsHeart: true),
@@ -154,24 +179,57 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                   tile(Icons.directions_car_filled_rounded, 'Lane Racer', 'Dodge the traffic', const Color(0xFFEF5350),
                       const LaneRacerGame(),
                       status: bestOf('lane_racer'), costsHeart: true),
-                ];
-                if (!wide) {
-                  return Column(children: [for (final w in items) Padding(padding: const EdgeInsets.only(bottom: 10), child: w)]);
-                }
-                return Column(children: [
-                  for (var i = 0; i < items.length; i += 2)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: IntrinsicHeight(
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Expanded(child: items[i]),
-                          const SizedBox(width: 10),
-                          Expanded(child: i + 1 < items.length ? items[i + 1] : const SizedBox()),
-                        ]),
-                      ),
-                    ),
-                ]);
-              }),
+              ]),
+
+              SectionTitle('Words', colors: colors, trailing: 'Vocabulary and spelling'),
+              _grid([
+                tile(QuizGames.wordSprint.icon, 'Word Sprint', 'Learn the meaning', QuizGames.wordSprint.tint,
+                    QuizGameScreen(config: QuizGames.wordSprint),
+                    status: bestOf('word_sprint'), costsHeart: true),
+                tile(QuizGames.spellCheck.icon, 'Spell Check', 'Spot the right spelling', QuizGames.spellCheck.tint,
+                    QuizGameScreen(config: QuizGames.spellCheck),
+                    status: bestOf('spell_check'), costsHeart: true),
+                tile(QuizGames.unscramble.icon, 'Unscramble', 'Find the hidden word', QuizGames.unscramble.tint,
+                    QuizGameScreen(config: QuizGames.unscramble),
+                    status: bestOf('unscramble'), costsHeart: true),
+              ]),
+
+              SectionTitle('Numbers', colors: colors, trailing: 'Mental maths and patterns'),
+              _grid([
+                tile(QuizGames.quickMath.icon, 'Quick Math', '60 seconds, as many as you can', QuizGames.quickMath.tint,
+                    QuizGameScreen(config: QuizGames.quickMath),
+                    status: bestOf('quick_math'), costsHeart: true),
+                tile(QuizGames.numberSeries.icon, 'Number Series', 'What comes next?', QuizGames.numberSeries.tint,
+                    QuizGameScreen(config: QuizGames.numberSeries),
+                    status: bestOf('number_series'), costsHeart: true),
+              ]),
+
+              SectionTitle('Focus and speed', colors: colors, trailing: 'Attention and reflexes'),
+              _grid([
+                tile(Icons.touch_app_rounded, 'Fast Fingers', 'Tap the light before it fades', const Color(0xFF26C6DA),
+                    const FastFingersScreen(),
+                    status: bestOf('fast_fingers'), costsHeart: true),
+                tile(Icons.visibility_rounded, 'Odd Letter', 'Spot the lookalike', const Color(0xFF9CCC65),
+                    const OddLetterScreen(),
+                    status: bestOf('odd_letter'), costsHeart: true),
+              ]),
+
+              SectionTitle('Think like a coder', colors: colors, trailing: 'Algorithms for beginners'),
+              _grid([
+                tile(Icons.smart_toy_outlined, 'Algorithm Quest', 'Program a robot with steps and loops',
+                    const Color(0xFF26A69A), const AlgorithmQuestScreen(),
+                    status: settings.gameBest('algorithm_quest') > 0
+                        ? 'Level ${settings.gameBest('algorithm_quest')} cleared'
+                        : 'Not played yet',
+                    costsHeart: true),
+              ]),
+
+              SectionTitle('Understand others', colors: colors, trailing: 'Empathy and viewpoints'),
+              _grid([
+                tile(QuizGames.walkInTheirShoes.icon, 'Walk in Their Shoes', 'See it from their side',
+                    QuizGames.walkInTheirShoes.tint, QuizGameScreen(config: QuizGames.walkInTheirShoes),
+                    status: bestOf('empathy'), costsHeart: true),
+              ]),
 
               // 3. Earn coins (kept for last)
               SectionTitle('Earn hearts and coins', colors: colors),

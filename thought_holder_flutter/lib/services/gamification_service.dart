@@ -1,4 +1,5 @@
 import 'achievement_service.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import '../database_helper.dart';
 import '../utils/app_logger.dart';
 import 'economy_config.dart';
+import '../games/player_progress.dart' show xpFor;
 
 class RewardEvent {
   final int xpEarned;
@@ -79,6 +81,9 @@ class GamificationService extends ChangeNotifier {
   final Set<String> _coinAwardsGranted = {};
 
   int get totalXp => _totalXp;
+
+  int _gameXpToday = 0;
+  String _gameXpDate = '';
   int get currentGoal => _isGoalFixed ? _fixedGoalValue : _currentGoal;
   bool get isGoalFixed => _isGoalFixed;
   int get fixedGoalValue => _fixedGoalValue;
@@ -248,6 +253,8 @@ class GamificationService extends ChangeNotifier {
       }
 
       _totalXp = int.tryParse(meta['total_xp'] ?? '') ?? 0;
+      _gameXpDate = _getTodayString();
+      _gameXpToday = int.tryParse(meta['game_xp_day:$_gameXpDate'] ?? '') ?? 0;
       _currentGoal = (int.tryParse(meta['current_goal'] ?? '') ?? 4).clamp(1, 20);
       _isGoalFixed = meta['is_goal_fixed'] == 'true';
       _fixedGoalValue = (int.tryParse(meta['fixed_goal_value'] ?? '') ?? 4).clamp(1, 20);
@@ -426,6 +433,37 @@ class GamificationService extends ChangeNotifier {
     await _saveMetaKey('coin_awards_granted', jsonEncode(_coinAwardsGranted.toList()));
     notifyListeners();
     return (xp: xpGrant, coins: coins);
+  }
+
+/// XP for finishing a brain game. It adds to the same total and level as
+  /// everything else, so playing never starts a second, separate level.
+  /// Returns what was granted right away; saving happens in the background.
+  ({int xp, bool leveledUp, int level}) awardGameXp(String gameId, int score) {
+    if (!_initialized) {
+      // Never write before the saved total has been read, or it could be overwritten.
+      unawaited(init().then((_) {
+        if (_initialized) awardGameXp(gameId, score);
+      }));
+      return (xp: 0, leveledUp: false, level: level);
+    }
+    final today = _getTodayString();
+    if (_gameXpDate != today) {
+      _gameXpDate = today;
+      _gameXpToday = 0;
+    }
+    final before = level;
+    final grant = (EconomyConfig.gameDailyXpCap - _gameXpToday).clamp(0, xpFor(gameId, score));
+    if (grant > 0) {
+      _totalXp += grant;
+      _gameXpToday += grant;
+      unawaited(_saveMetaKey('total_xp', '$_totalXp'));
+      unawaited(_saveMetaKey('game_xp_day:$today', '$_gameXpToday'));
+    }
+    final after = level;
+    final leveledUp = after > before;
+    if (leveledUp) unawaited(_grantCoinsOnce('game_level_$after', levelUpCoinReward, 'level_up'));
+    notifyListeners();
+    return (xp: grant, leveledUp: leveledUp, level: after);
   }
 
   Future<String?> _getMeta(String key) async {
