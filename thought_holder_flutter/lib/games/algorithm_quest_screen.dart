@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
@@ -29,7 +30,7 @@ class _AlgorithmQuestScreenState extends State<AlgorithmQuestScreen> {
   String _note = '';
   final Stopwatch _watch = Stopwatch()..start();
 
-  Level get level => algorithmLevels[_levelIndex];
+  Level get level => algorithmLevel(_levelIndex);
   int get _used => programBlocks(_program);
 
   @override
@@ -37,7 +38,7 @@ class _AlgorithmQuestScreenState extends State<AlgorithmQuestScreen> {
     super.initState();
     // Start at the first level you have not finished yet.
     final done = context.read<SettingsService>().gameBest('algorithm_quest');
-    _levelIndex = done.clamp(0, algorithmLevels.length - 1);
+    _levelIndex = done.clamp(0, algorithmLevelCount - 1);
   }
 
   @override
@@ -234,7 +235,7 @@ class _AlgorithmQuestScreenState extends State<AlgorithmQuestScreen> {
       height: 40,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: algorithmLevels.length,
+        itemCount: min(algorithmLevelCount, cleared + 4),
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
           final unlocked = i <= cleared;
@@ -419,7 +420,7 @@ class _AlgorithmQuestScreenState extends State<AlgorithmQuestScreen> {
   }
 
   Widget _actions(AppColors colors, int cleared) {
-    final hasNext = _levelIndex + 1 < algorithmLevels.length;
+    final hasNext = _levelIndex + 1 < algorithmLevelCount;
     return Row(children: [
       IconButton(
         tooltip: 'Undo last block',

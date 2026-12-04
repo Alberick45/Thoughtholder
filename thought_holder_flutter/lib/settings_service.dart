@@ -944,6 +944,14 @@ class SettingsService extends ChangeNotifier {
     return true;
   }
 
+  /// The level a player has reached in a game (starts at 1, only goes up).
+  int gameLevel(String gameId) => (_box.get('game_level_$gameId', defaultValue: 1) as num).toInt();
+  Future<void> setGameLevel(String gameId, int level) async {
+    if (level <= gameLevel(gameId)) return;
+    await _box.put('game_level_$gameId', level);
+    notifyListeners();
+  }
+
   /// What the last finished game earned, for the result screen. The XP itself
   /// goes into the one shared level (GamificationService), not a separate one.
   GameAward lastAward = const GameAward();

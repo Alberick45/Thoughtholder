@@ -46,6 +46,10 @@ Thoughtholder gives you an instant, always-ready capture pad across both your mo
 - **Swipe Between Tabs**: Ergonomic, gesture-driven switching between Capture, Stream, and Buckets.
 - **Keyboard-Safe Sheets**: Dynamic bottom sheets that automatically elevate above on-screen keyboards so action buttons and search bars are never hidden.
 
+### 🎮 Brain Games, Levels & Guided Planning
+Mind games with shared hearts and levels (words, numbers, memory, focus, algorithms), **Process Lab** (build a process with draggable blocks and AI help) and **Task Sprint** (level up by finishing your real tasks). **Make it doable** asks plain questions (what first, how will you know it is done, by when) and can file the idea to a bucket. Details: [`thought_holder_flutter/docs/GAMES_AND_GUIDED_FLOWS.md`](thought_holder_flutter/docs/GAMES_AND_GUIDED_FLOWS.md). Contributing (people and AI): [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+
 ### 🔒 Privacy & Local-First Freedom
 - **No Account Required**: No logins, no telemetry, no tracking, and no ads.
 - **Offline SQLite Engine**: All ideas and buckets are stored locally on your device in standard SQLite.

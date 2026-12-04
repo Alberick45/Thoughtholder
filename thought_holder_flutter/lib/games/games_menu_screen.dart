@@ -5,6 +5,7 @@ import '../services/economy_config.dart';
 import '../services/gamification_service.dart';
 import '../services/trivia_progress_service.dart';
 import '../settings_service.dart';
+import 'algorithm_logic.dart' show algorithmLevelCount;
 import 'algorithm_quest_screen.dart';
 import 'block_stack_game.dart';
 import 'game_widgets.dart';
@@ -14,6 +15,8 @@ import 'speed_games.dart';
 import 'lane_racer_game.dart';
 import 'memory_match_screen.dart';
 import 'pattern_echo_screen.dart';
+import 'process_lab_screen.dart';
+import 'task_sprint_screen.dart';
 import 'profile_screen.dart';
 import 'sort_game_screen.dart';
 import 'trivia_screen.dart';
@@ -62,7 +65,9 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
     if (!await settings.spendHeart(EconomyConfig.heartCostToPlay)) {
       if (!mounted) return;
       final colors = AppColors.of(settings.theme);
-      final goSort = await showDialog<bool>(
+      final game = GamificationService.instance;
+      final cost = EconomyConfig.heartCoinCost;
+      final choice = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: colors.card,
@@ -72,16 +77,28 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
             Text('Out of hearts', style: appFont(color: colors.text, fontWeight: FontWeight.w800, fontSize: 18)),
           ]),
           content: Text(
-            'Every game uses hearts. Sort ${EconomyConfig.sortedPerHeart} ideas to earn one back, and a fresh set arrives tomorrow.',
+            'Every game uses hearts. Spend $cost coins (earned in any game) to play now, or sort ${EconomyConfig.sortedPerHeart} ideas to earn a heart. A fresh set arrives tomorrow.\nYou have ${game.coinBalance} coins.',
             style: appFont(color: colors.mute, fontSize: 14, height: 1.4),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sort to earn hearts')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'no'), child: const Text('Not now')),
+            OutlinedButton(onPressed: () => Navigator.pop(ctx, 'sort'), child: const Text('Sort to earn')),
+            FilledButton(
+              onPressed: game.coinBalance >= cost ? () => Navigator.pop(ctx, 'coins') : null,
+              child: Text('Use $cost coins'),
+            ),
           ],
         ),
       );
-      if (goSort == true && mounted) await _open(const SortGameScreen());
+      if (!mounted) return;
+      if (choice == 'sort') {
+        await _open(const SortGameScreen());
+      } else if (choice == 'coins') {
+        final paid = await game.spendCoins(cost, 'heart_purchase',
+            refId: 'heart:${DateTime.now().millisecondsSinceEpoch}');
+        if (!mounted) return;
+        if (paid) await _open(screen); // the coins paid for this play
+      }
       return;
     }
     if (!mounted) return;
@@ -141,7 +158,11 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
           onTap: () => costsHeart ? _play(screen) : _open(screen),
         );
 
-    String bestOf(String id) => settings.gameBest(id) > 0 ? 'Best ${settings.gameBest(id)}' : 'Not played yet';
+    String bestOf(String id) {
+      final lv = settings.gameLevel(id);
+      final best = settings.gameBest(id) > 0 ? 'Best ${settings.gameBest(id)}' : 'Not played yet';
+      return lv > 1 ? 'Level $lv  •  $best' : best;
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Games')),
@@ -219,9 +240,20 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                 tile(Icons.smart_toy_outlined, 'Algorithm Quest', 'Program a robot with steps and loops',
                     const Color(0xFF26A69A), const AlgorithmQuestScreen(),
                     status: settings.gameBest('algorithm_quest') > 0
-                        ? 'Level ${settings.gameBest('algorithm_quest')} cleared'
+                        ? 'Level ${settings.gameBest('algorithm_quest')} of $algorithmLevelCount cleared'
                         : 'Not played yet',
                     costsHeart: true),
+                tile(Icons.account_tree_rounded, 'Process Lab', 'Describe a process, see it, tweak it',
+                    const Color(0xFFFF8A65), const ProcessLabScreen(),
+                    status: settings.gameLevel('process_lab') > 1 ? 'Level ${settings.gameLevel('process_lab')}  •  AI helps' : 'New  •  AI helps',
+                    costsHeart: true),
+              ]),
+
+              SectionTitle('Get things done', colors: colors, trailing: 'Real tasks, real levels'),
+              _grid([
+                tile(Icons.bolt_rounded, 'Task Sprint', 'Pick tasks, finish them, level up',
+                    const Color(0xFF66BB6A), const TaskSprintScreen(),
+                    status: settings.gameLevel('task_sprint') > 1 ? 'Level ${settings.gameLevel('task_sprint')}' : 'Free, no heart needed'),
               ]),
 
               SectionTitle('Understand others', colors: colors, trailing: 'Empathy and viewpoints'),

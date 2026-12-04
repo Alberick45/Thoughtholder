@@ -9,6 +9,7 @@ import 'package:thought_holder_flutter/games/games_menu_screen.dart';
 import 'package:thought_holder_flutter/games/memory_match_screen.dart';
 import 'package:thought_holder_flutter/games/pattern_echo_screen.dart';
 import 'package:thought_holder_flutter/services/gamification_service.dart';
+import 'package:thought_holder_flutter/services/economy_config.dart';
 import 'package:thought_holder_flutter/settings_service.dart';
 import 'package:thought_holder_flutter/thought_provider.dart';
 
@@ -156,7 +157,8 @@ void main() {
     await tester.tap(find.text('Pattern Echo'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Out of hearts'), findsOneWidget);
-    expect(find.text('Sort to earn hearts'), findsOneWidget);
+    expect(find.text('Sort to earn'), findsOneWidget);
+    expect(find.text('Use ${EconomyConfig.heartCoinCost} coins'), findsOneWidget); // coins from any game work too
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

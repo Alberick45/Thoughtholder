@@ -19,6 +19,8 @@ import 'app_theme.dart';
 import 'idea_detail_screen.dart';
 import 'utils/title_generator.dart';
 import 'widgets/keyboard_safe_sheet.dart';
+import 'widgets/make_doable_sheet.dart';
+import 'widgets/pinned_stamp.dart';
 import 'widgets/sticky_note_board.dart';
 import 'widgets/suggest_buckets_sheet.dart';
 import 'services/bucket_suggester.dart';
@@ -958,6 +960,19 @@ class _StreamScreenState extends State<StreamScreen> {
                   ),
           ),
           const SizedBox(height: 16),
+
+          // Make it doable stays visible: it sets action, deadline and time.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ActionChip(
+              avatar: Icon(Icons.checklist, size: 16, color: colors.gold),
+              label: Text('Make it doable', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
+              backgroundColor: colors.goldBg,
+              side: BorderSide(color: colors.gold),
+              onPressed: () => _showMakeItDoableSheet(context, provider, thought, colors),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // One-tap path: when one bucket is clearly right, offer it directly.
           Builder(builder: (ctx) {
@@ -3890,8 +3905,6 @@ class _StreamScreenState extends State<StreamScreen> {
     final timestamp = IdeaFormatters.formatReadableTimestamp(idea['created_at'] as int?);
     final captureIcon = IdeaFormatters.getCaptureIcon(idea['audio_path'] ?? idea['type']);
     final content = idea['content'] as String? ?? '';
-    final whenVal = idea['when_val'] as String? ?? 'Soon';
-    final timeVal = idea['time_val'] as String? ?? 'Medium';
 
     Widget buildMenuItem({
       required IconData icon,
@@ -3941,7 +3954,7 @@ class _StreamScreenState extends State<StreamScreen> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           border: Border.all(color: colors.line),
         ),
-        child: Column(
+        child: SafeArea(top: false, child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -4108,25 +4121,15 @@ class _StreamScreenState extends State<StreamScreen> {
               },
             ),
 
-            // 3. "When: Soon" (opens small chooser: Today, Soon, Later)
+            // Make it doable: action, measure, deadline with time, effort, steps
             buildMenuItem(
-              icon: Icons.schedule_outlined,
-              label: 'When: $whenVal',
-              trailing: Icon(Icons.chevron_right, color: colors.mute, size: 20),
+              icon: Icons.checklist,
+              iconColor: colors.gold,
+              textColor: colors.gold,
+              label: 'Make it doable',
               onTap: () {
                 Navigator.pop(ctx);
-                _showWhenChooser(context, provider, idea, colors, settings);
-              },
-            ),
-
-            // 4. "Time: Medium" (opens small chooser: Quick, Medium, Long)
-            buildMenuItem(
-              icon: Icons.timer_outlined,
-              label: 'Time: $timeVal',
-              trailing: Icon(Icons.chevron_right, color: colors.mute, size: 20),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showTimeChooser(context, provider, idea, colors, settings);
+                _showMakeItDoableSheet(context, provider, idea, colors);
               },
             ),
 
@@ -4190,175 +4193,7 @@ class _StreamScreenState extends State<StreamScreen> {
               onTap: () => Navigator.pop(ctx),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // --- Small Chooser for When (Today, Soon, Later) ---
-  void _showWhenChooser(
-    BuildContext context,
-    ThoughtProvider provider,
-    Map<String, dynamic> idea,
-    AppColors colors,
-    SettingsService settings,
-  ) {
-    final currentWhen = idea['when_val'] as String? ?? 'Soon';
-    final options = ['Today', 'Soon', 'Later'];
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-        decoration: BoxDecoration(
-          color: colors.bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          border: Border.all(color: colors.line),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 8, bottom: 12),
-              child: Text(
-                'When is this due?',
-                style: appFont(
-                  color: colors.gold,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            for (final opt in options)
-              SizedBox(
-                height: 52,
-                child: InkWell(
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    if (opt == currentWhen) return;
-                    await DatabaseHelper.instance
-                        .updateThoughtRanking(idea['id'], whenVal: opt);
-                    await provider.loadThoughts();
-                    _showUndoSnackBar('When set to $opt', () async {
-                      await DatabaseHelper.instance.updateThoughtRanking(
-                          idea['id'],
-                          whenVal: currentWhen);
-                      await provider.loadThoughts();
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          opt,
-                          style: appFont(
-                            color:
-                                opt == currentWhen ? colors.gold : colors.text,
-                            fontSize: 16,
-                            fontWeight: opt == currentWhen
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                          ),
-                        ),
-                        if (opt == currentWhen)
-                          Icon(Icons.check, color: colors.gold, size: 20),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // --- Small Chooser for Time (Quick, Medium, Long) ---
-  void _showTimeChooser(
-    BuildContext context,
-    ThoughtProvider provider,
-    Map<String, dynamic> idea,
-    AppColors colors,
-    SettingsService settings,
-  ) {
-    final currentTime = idea['time_val'] as String? ?? 'Medium';
-    final options = ['Quick', 'Medium', 'Long'];
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-        decoration: BoxDecoration(
-          color: colors.bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          border: Border.all(color: colors.line),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 8, bottom: 12),
-              child: Text(
-                'How much time does it take?',
-                style: appFont(
-                  color: colors.gold,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            for (final opt in options)
-              SizedBox(
-                height: 52,
-                child: InkWell(
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    if (opt == currentTime) return;
-                    await DatabaseHelper.instance
-                        .updateThoughtRanking(idea['id'], timeVal: opt);
-                    await provider.loadThoughts();
-                    _showUndoSnackBar('Time set to $opt', () async {
-                      await DatabaseHelper.instance.updateThoughtRanking(
-                          idea['id'],
-                          timeVal: currentTime);
-                      await provider.loadThoughts();
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          opt,
-                          style: appFont(
-                            color:
-                                opt == currentTime ? colors.gold : colors.text,
-                            fontSize: 16,
-                            fontWeight: opt == currentTime
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                          ),
-                        ),
-                        if (opt == currentTime)
-                          Icon(Icons.check, color: colors.gold, size: 20),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
+        ))),
       ),
     );
   }
@@ -5092,53 +4927,22 @@ class _StreamScreenState extends State<StreamScreen> {
     Map<String, dynamic> thought,
     AppColors colors,
   ) {
-    final id = thought['id'] as String;
-    final content = (thought['content'] as String?) ?? '';
-    final detected = IntentDetectionService.detect(content);
-    final actionCtrl = TextEditingController(text: ((thought['action_text'] as String?)?.trim().isNotEmpty == true) ? thought['action_text'] as String : (detected.action ?? ''));
-    final measureCtrl = TextEditingController(text: ((thought['measure_text'] as String?)?.trim().isNotEmpty == true) ? thought['measure_text'] as String : (detected.measure ?? ''));
-    final triggerCtrl = TextEditingController(text: ((thought['trigger_text'] as String?)?.trim().isNotEmpty == true) ? thought['trigger_text'] as String : (detected.trigger ?? ''));
-    final goalTargetCtrl = TextEditingController(text: ((thought['goal_target'] as num?)?.toInt() ?? detected.goalTarget ?? '').toString());
-    final goalUnitCtrl = TextEditingController(text: (thought['goal_unit'] as String?) ?? (detected.goalUnit ?? 'minutes'));
-    DateTime? deadline = (thought['deadline_at'] as num?) != null ? DateTime.fromMillisecondsSinceEpoch((thought['deadline_at'] as num).toInt()) : detected.deadline;
-    String intent = (thought['intent_type'] as String?) ?? detected.intentType;
-    List<String> steps = [];
-    final rawSteps = thought['sub_steps'] as String?;
-    if (rawSteps != null && rawSteps.isNotEmpty) { try { final d = jsonDecode(rawSteps); if (d is List) steps = d.map((e)=>e.toString()).where((e)=>e.trim().isNotEmpty).toList(); } catch (_) {} }
-    if (steps.isEmpty) steps = IntentDetectionService.defaultSubSteps(intent, actionCtrl.text);
-    final stepCtrls = steps.map((s)=>TextEditingController(text:s)).toList();
-
-    showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: const Color(0xFF1E222B),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
-      builder: (ctx)=>StatefulBuilder(builder:(ctx,setSheet){
-        InputDecoration dec(String label)=>InputDecoration(labelText: label, labelStyle: appFont(color: colors.mute), filled:true, fillColor: const Color(0xFF13151D), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)));
-        return Padding(padding: EdgeInsets.only(left:16,right:16,top:16,bottom:MediaQuery.of(ctx).viewInsets.bottom+16),
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children:[
-            Text('Make it doable', style: appFont(color: colors.gold, fontWeight: FontWeight.bold, fontSize: 18)),
-            const SizedBox(height:8),
-            Wrap(spacing:6, children:['task','habit','goal','reminder','idea'].map((t)=>ChoiceChip(label: Text(t), selected:intent==t, onSelected:(_){ setSheet((){ intent=t; if(stepCtrls.isEmpty){ for(final s in IntentDetectionService.defaultSubSteps(t, actionCtrl.text)){ stepCtrls.add(TextEditingController(text:s)); } } }); })).toList()),
-            const SizedBox(height:10),
-            TextField(controller: actionCtrl, style: appFont(color: Colors.white), decoration: dec('Action')),
-            const SizedBox(height:8),
-            TextField(controller: measureCtrl, style: appFont(color: Colors.white), decoration: dec('Measure')),
-            const SizedBox(height:8),
-            Row(children:[Expanded(child: Text(deadline==null?'No deadline':'Deadline: ${deadline!.year}-${deadline!.month.toString().padLeft(2,'0')}-${deadline!.day.toString().padLeft(2,'0')}', style: appFont(color: colors.mute))), TextButton(onPressed: () async { final now=DateTime.now(); final p=await showDatePicker(context: ctx, initialDate: deadline??now, firstDate: now.subtract(const Duration(days:1)), lastDate: now.add(const Duration(days:365*3))); if(p!=null) setSheet(()=>deadline=DateTime(p.year,p.month,p.day,9)); }, child: const Text('Pick')), if(deadline!=null) TextButton(onPressed: ()=>setSheet(()=>deadline=null), child: const Text('Clear'))]),
-            if(intent=='habit' || intent=='goal') ...[TextField(controller: triggerCtrl, style: appFont(color: Colors.white), decoration: dec('Trigger / cue')), const SizedBox(height:8)],
-            if(intent=='goal') Row(children:[Expanded(child: TextField(controller: goalTargetCtrl, style: appFont(color: Colors.white), decoration: dec('Target'))), const SizedBox(width:8), Expanded(child: TextField(controller: goalUnitCtrl, style: appFont(color: Colors.white), decoration: dec('Unit')))]),
-            const SizedBox(height:8),
-            Text('Sub-steps', style: appFont(color: Colors.white, fontWeight: FontWeight.bold)),
-            ...List.generate(stepCtrls.length, (i)=>Padding(padding: const EdgeInsets.only(bottom:8), child: Row(children:[Expanded(child: TextField(controller: stepCtrls[i], style: appFont(color: Colors.white), decoration: dec('Step ${i+1}'))), IconButton(onPressed: ()=>setSheet(()=>stepCtrls.removeAt(i).dispose()), icon: const Icon(Icons.close,color: Colors.white70))]))),
-            TextButton.icon(onPressed: ()=>setSheet(()=>stepCtrls.add(TextEditingController())), icon: const Icon(Icons.add), label: const Text('Add sub-step')),
-            const SizedBox(height:8),
-            SizedBox(width: double.infinity, child: ElevatedButton(onPressed: () async {
-              final subSteps = stepCtrls.map((c)=>c.text.trim()).where((t)=>t.isNotEmpty).toList();
-              final gt = int.tryParse(goalTargetCtrl.text.trim());
-              await provider.updateActionPlan(id, actionText: actionCtrl.text.trim(), measureText: measureCtrl.text.trim(), deadlineAt: deadline, clearDeadline: deadline==null, triggerText: triggerCtrl.text.trim(), intentType: intent, intentConfidence: detected.confidence, subStepsJson: jsonEncode(subSteps), nextSubStepIndex: 0, goalTarget: gt, clearGoalTarget: gt==null, goalUnit: goalUnitCtrl.text.trim(), clearGoalUnit: goalUnitCtrl.text.trim().isEmpty);
-              if (context.mounted) Navigator.pop(ctx);
-            }, child: const Text('Save'))),
-          ])),
-        );
-      }),
+    MakeDoableSheet.show(
+      context,
+      provider: provider,
+      thought: thought,
+      colors: colors,
+      suggestBuckets: () => _suggestFor(provider, thought)
+          .where((s) => s.score >= 1)
+          .map((s) => s.name)
+          .toList(),
+      fileTo: (bucket) => _quickFile(provider, thought, bucket),
+      chooseBucket: () => _showChooseBucketPopup(
+        context: this.context,
+        provider: provider,
+        idea: thought,
+        colors: colors,
+      ),
     );
   }
 
@@ -5510,7 +5314,10 @@ class SortedIdeaCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PinnedStamp(pinned: provider.isPinned(idea), child: _card(context));
+
+  Widget _card(BuildContext context) {
     final ideaName = TitleGenerator.getIdeaName(idea);
     final timestamp =
         IdeaFormatters.formatReadableTimestamp(idea['created_at'] as int?);
@@ -5818,7 +5625,10 @@ class FixedIdeaCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PinnedStamp(pinned: provider.isPinned(idea), child: _card(context));
+
+  Widget _card(BuildContext context) {
     final name = TitleGenerator.getIdeaName(idea);
     final timestamp =
         IdeaFormatters.formatReadableTimestamp(idea['created_at'] as int?);

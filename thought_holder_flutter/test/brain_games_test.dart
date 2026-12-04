@@ -289,7 +289,7 @@ void main() {
       expect(find.text('60s'), findsOneWidget);
       await tester.pump(const Duration(seconds: 61));
       await tester.pump();
-      expect(find.text('Play again'), findsOneWidget);
+      expect(find.text('Try level 1 again'), findsOneWidget);
       await close(tester);
     });
 

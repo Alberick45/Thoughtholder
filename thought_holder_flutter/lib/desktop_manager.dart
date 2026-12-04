@@ -19,6 +19,21 @@ class DesktopManager with WindowListener, TrayListener {
   DesktopManager._();
 
   SettingsService? _settingsService;
+
+  /// Writes one line per window event (shown, hidden, quit) to window_events.log
+  /// in the app data folder, newest last, trimmed to 200 lines. If the window ever
+  /// reopens by itself, the line before it says why.
+  Future<void> logWindowEvent(String reason) async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final f = File('${dir.path}/window_events.log');
+      final lines = await f.exists() ? await f.readAsLines() : <String>[];
+      lines.add('${DateTime.now().toIso8601String()}  $reason');
+      final keep = lines.length > 200 ? lines.sublist(lines.length - 200) : lines;
+      await f.writeAsString('${keep.join('\n')}\n');
+    } catch (_) {}
+  }
+
   bool _initialized = false;
   String _trayIconPath = '';
 
@@ -31,6 +46,7 @@ class DesktopManager with WindowListener, TrayListener {
     if (!isDesktop || _initialized) return;
     _settingsService = settingsService;
     _initialized = true;
+    logWindowEvent('app started');
 
     try {
       // 1. Initialize Window Manager
@@ -188,6 +204,7 @@ class DesktopManager with WindowListener, TrayListener {
   /// Pops up the window and brings it to front in Capture idle state.
   Future<void> popupAndRecord() async {
     if (!isDesktop) return;
+    logWindowEvent('show: global hotkey');
     try {
       final isVisible = await windowManager.isVisible();
       if (!isVisible) {
@@ -205,8 +222,9 @@ class DesktopManager with WindowListener, TrayListener {
     }
   }
 
-  Future<void> showAndFocus() async {
+  Future<void> showAndFocus({String reason = 'tray or notification click'}) async {
     if (!isDesktop) return;
+    logWindowEvent('show: $reason');
     try {
       final isVisible = await windowManager.isVisible();
       if (!isVisible) {
@@ -224,6 +242,7 @@ class DesktopManager with WindowListener, TrayListener {
 
   Future<void> hideToTray() async {
     if (!isDesktop) return;
+    logWindowEvent('hide: to tray');
     try {
       await windowManager.hide();
     } catch (e) {
@@ -247,6 +266,7 @@ class DesktopManager with WindowListener, TrayListener {
   }
 
   Future<void> quitApp() async {
+    await logWindowEvent('quit');
     try {
       await hotKeyManager.unregisterAll();
       await trayManager.destroy();
@@ -260,6 +280,7 @@ class DesktopManager with WindowListener, TrayListener {
   @override
   void onWindowClose() async {
     final closeToTray = _settingsService?.closeToTray ?? true;
+    logWindowEvent('close button pressed (closeToTray=$closeToTray)');
     if (closeToTray) {
       await windowManager.hide();
     } else {

@@ -1,5 +1,6 @@
 // Algorithm Quest: program a little robot with blocks to reach the star.
 // Pure logic so the levels can be tested without any screen.
+import 'dart:math';
 
 enum Cmd { forward, left, right }
 
@@ -202,3 +203,127 @@ final algorithmLevels = <Level>[
     ],
   ),
 ];
+
+// ------------------------------------------------------- endless later levels
+
+/// How many levels exist in total: the hand-made ones, then made-up mazes.
+const algorithmLevelCount = 40;
+
+/// Level [index] (0-based). The first few teach; the rest are mazes made from
+/// the level number, so every player sees the same one and each can be solved.
+Level algorithmLevel(int index) =>
+    index < algorithmLevels.length ? algorithmLevels[index] : _generatedLevel(index + 1);
+
+final Map<int, Level> _generatedCache = {};
+
+Level _generatedLevel(int number) => _generatedCache.putIfAbsent(number, () {
+      final rng = Random(number * 7919 + 13);
+      final grow = (number - algorithmLevels.length - 1) ~/ 4;
+      final w = min(9, 5 + grow);
+      final h = min(8, 5 + grow ~/ 2);
+      for (var attempt = 0; attempt < 60; attempt++) {
+        final walls = <int>{};
+        final wallCount = ((w * h) * (0.10 + min(0.12, grow * 0.015))).round();
+        while (walls.length < wallCount) {
+          walls.add(rng.nextInt(w * h));
+        }
+        int free() {
+          while (true) {
+            final c = rng.nextInt(w * h);
+            if (!walls.contains(c)) return c;
+          }
+        }
+        final s = free(), g = free();
+        if (s == g) continue;
+        final startDir = rng.nextInt(4);
+        final path = _shortestPath(w, h, walls, s % w, s ~/ w, startDir, g % w, g ~/ w);
+        if (path == null || path.length < 6 + min(8, grow)) continue;
+        final solution = _compress(path);
+        final blocks = programBlocks(solution);
+        return Level(
+          number: number,
+          name: 'Maze $number',
+          lesson: grow < 3
+              ? 'Plan the whole route first. Loops save blocks when a step repeats.'
+              : 'Bigger maze, fewer spare blocks. Look for repeating patterns.',
+          w: w,
+          h: h,
+          startX: s % w,
+          startY: s ~/ w,
+          startDir: startDir,
+          goalX: g % w,
+          goalY: g ~/ w,
+          walls: walls,
+          maxBlocks: blocks + 2,
+          loops: true,
+          solution: solution,
+        );
+      }
+      // Fallback that is always solvable: an open straight corridor.
+      return Level(
+        number: number,
+        name: 'Maze $number',
+        lesson: 'A long straight run. One loop does it.',
+        w: 9, h: 2, startX: 0, startY: 0, startDir: 1, goalX: 8, goalY: 0,
+        maxBlocks: 3, loops: true,
+        solution: [Loop(8, [forward])],
+      );
+    });
+
+/// Shortest list of moves from the start to the goal (breadth first over
+/// position and facing), or null if the goal cannot be reached.
+List<Move>? _shortestPath(int w, int h, Set<int> walls, int sx, int sy, int sd, int gx, int gy) {
+  int key(int x, int y, int d) => (y * w + x) * 4 + d;
+  final prev = <int, int>{};
+  final how = <int, Move>{};
+  final queue = <int>[key(sx, sy, sd)];
+  prev[queue.first] = -1;
+  for (var qi = 0; qi < queue.length; qi++) {
+    final k = queue[qi];
+    final d = k % 4, cell = k ~/ 4, x = cell % w, y = cell ~/ w;
+    if (x == gx && y == gy) {
+      final out = <Move>[];
+      var cur = k;
+      while (prev[cur] != -1) {
+        out.add(how[cur]!);
+        cur = prev[cur]!;
+      }
+      return out.reversed.toList();
+    }
+    final next = <(int, Move)>[
+      (key(x, y, (d + 3) % 4), turnLeft),
+      (key(x, y, (d + 1) % 4), turnRight),
+    ];
+    final nx = x + const [0, 1, 0, -1][d], ny = y + const [-1, 0, 1, 0][d];
+    if (nx >= 0 && ny >= 0 && nx < w && ny < h && !walls.contains(ny * w + nx)) {
+      next.add((key(nx, ny, d), forward));
+    }
+    for (final (nk, m) in next) {
+      if (prev.containsKey(nk)) continue;
+      prev[nk] = k;
+      how[nk] = m;
+      queue.add(nk);
+    }
+  }
+  return null;
+}
+
+/// Runs of three or more of the same step become a loop.
+List<Instr> _compress(List<Move> path) {
+  final out = <Instr>[];
+  var i = 0;
+  while (i < path.length) {
+    var j = i;
+    while (j < path.length && path[j].cmd == path[i].cmd) {
+      j++;
+    }
+    final n = j - i;
+    if (n >= 3) {
+      out.add(Loop(n, [path[i]]));
+    } else {
+      out.addAll(path.sublist(i, j));
+    }
+    i = j;
+  }
+  return out;
+}

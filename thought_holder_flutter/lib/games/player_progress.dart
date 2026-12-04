@@ -22,6 +22,8 @@ const gameInfo = <String, ({String name, String unit})>{
   'odd_letter': (name: 'Odd Letter', unit: 'found'),
   'algorithm_quest': (name: 'Algorithm Quest', unit: 'levels cleared'),
   'empathy': (name: 'Walk in Their Shoes', unit: 'right'),
+  'process_lab': (name: 'Process Lab', unit: 'steps designed'),
+  'task_sprint': (name: 'Task Sprint', unit: 'tasks done'),
 };
 
 String gameName(String id) => gameInfo[id]?.name ?? id;
@@ -48,6 +50,10 @@ int xpFor(String gameId, int score) {
     case 'block_stack':
     case 'lane_racer':
       return base + min(40, s ~/ 20);
+    case 'process_lab':
+      return base + min(40, s * 3);
+    case 'task_sprint':
+      return base + min(40, s * 8);
     case 'algorithm_quest':
       return base + min(40, s * 5); // score is the level just cleared
     default:

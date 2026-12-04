@@ -118,7 +118,7 @@ void main() {
       expect(find.text('SORT VIEW'), findsNothing);
       expect(find.text('New ideas land here. File each one in a bucket.'), findsNothing);
       expect(find.text('Suggest buckets'), findsNothing); // tucked into the menu
-      expect(find.text('Make it doable'), findsNothing);
+      expect(find.text('Make it doable'), findsOneWidget); // one visible way in, as the user asked
       // present: one clear focus and the way to file it
       expect(find.text('Next up'), findsOneWidget);
       expect(find.text('Choose a bucket'), findsOneWidget);

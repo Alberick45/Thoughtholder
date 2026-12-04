@@ -155,12 +155,13 @@ QuizQuestion mathQuestion(Random rng, int i) {
   }
 }
 
-List<QuizQuestion> mathQuestions(Random rng, int count) =>
-    [for (var i = 0; i < count; i++) mathQuestion(rng, i)];
+/// Level 1 starts easy; every level starts the ramp a few steps further on.
+List<QuizQuestion> mathQuestions(Random rng, int count, {int level = 1}) =>
+    [for (var i = 0; i < count; i++) mathQuestion(rng, i + (level - 1) * 4)];
 
 /// "What comes next?" number patterns.
-QuizQuestion seriesQuestion(Random rng, int i) {
-  final kinds = i < 3 ? 2 : 6;
+QuizQuestion seriesQuestion(Random rng, int i, {int level = 1}) {
+  final kinds = level >= 3 ? 8 : (i < 3 ? 2 : 6);
   final kind = rng.nextInt(kinds);
   final List<int> terms;
   switch (kind) {
@@ -185,6 +186,15 @@ QuizQuestion seriesQuestion(Random rng, int i) {
       for (var k = 1; k < 5; k++) {
         terms.add(terms.last + (k.isOdd ? a : -b));
       }
+    case 6: // double it, then add one
+      final s = 1 + rng.nextInt(4);
+      terms = [s];
+      for (var k = 1; k < 5; k++) {
+        terms.add(terms.last * 2 + 1);
+      }
+    case 7: // cubes
+      final s = 1 + rng.nextInt(3);
+      terms = [for (var k = 0; k < 5; k++) pow(s + k, 3).toInt()];
     default: // each number is the sum of the previous two
       final x = 1 + rng.nextInt(4), y = 1 + rng.nextInt(5);
       terms = [x, y];
@@ -196,13 +206,23 @@ QuizQuestion seriesQuestion(Random rng, int i) {
   return _numeric(rng, '$shown, ?', terms[4], detail: 'What comes next?');
 }
 
-List<QuizQuestion> seriesQuestions(Random rng, int count) =>
-    [for (var i = 0; i < count; i++) seriesQuestion(rng, i)];
+List<QuizQuestion> seriesQuestions(Random rng, int count, {int level = 1}) =>
+    [for (var i = 0; i < count; i++) seriesQuestion(rng, i, level: level)];
 
 List<T> _pick<T>(Random rng, List<T> from, int n) => ([...from]..shuffle(rng)).take(n).toList();
 
-List<QuizQuestion> vocabQuestions(Random rng, int count) {
-  final words = _pick(rng, vocabBank, count);
+/// Picks [n] items for a level. Items are ordered easy to hard by [hardness];
+/// each level moves the window along so new levels bring new, harder items.
+List<T> _pickForLevel<T>(Random rng, List<T> bank, int n, int level, int Function(T) hardness) {
+  final sorted = [...bank]..sort((a, b) => hardness(a).compareTo(hardness(b)));
+  final window = min(sorted.length, max(n * 3, 24));
+  final span = max(1, sorted.length - window + 1);
+  final start = ((level - 1) * (n ~/ 2 + 2)) % span;
+  return _pick(rng, sorted.sublist(start, start + window), min(n, window));
+}
+
+List<QuizQuestion> vocabQuestions(Random rng, int count, {int level = 1}) {
+  final words = _pickForLevel(rng, vocabBank, count, level, (w) => w.$1.length);
   return [
     for (final w in words)
       () {
@@ -218,8 +238,8 @@ List<QuizQuestion> vocabQuestions(Random rng, int count) {
   ];
 }
 
-List<QuizQuestion> spellingQuestions(Random rng, int count) {
-  final items = _pick(rng, spellingBank, count);
+List<QuizQuestion> spellingQuestions(Random rng, int count, {int level = 1}) {
+  final items = _pickForLevel(rng, spellingBank, count, level, (s) => s.$1.length);
   return [
     for (final s in items)
       QuizQuestion(
@@ -243,8 +263,8 @@ String scramble(Random rng, String word) {
   return out;
 }
 
-List<QuizQuestion> unscrambleQuestions(Random rng, int count) {
-  final words = _pick(rng, unscrambleWords, count);
+List<QuizQuestion> unscrambleQuestions(Random rng, int count, {int level = 1}) {
+  final words = _pickForLevel(rng, unscrambleWords, count, level, (w) => w.length);
   return [
     for (final w in words)
       () {
@@ -263,8 +283,8 @@ List<QuizQuestion> unscrambleQuestions(Random rng, int count) {
   ];
 }
 
-List<QuizQuestion> empathyQuestions(Random rng, int count) {
-  final items = _pick(rng, empathyBank, count);
+List<QuizQuestion> empathyQuestions(Random rng, int count, {int level = 1}) {
+  final items = _pickForLevel(rng, empathyBank, count, level, (e) => e.scene.length);
   return [
     for (final e in items)
       QuizQuestion(detail: e.scene, prompt: e.question, options: e.options, correct: 0, explain: e.why)

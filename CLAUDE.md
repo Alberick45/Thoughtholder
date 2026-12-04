@@ -1,0 +1,1 @@
+Read `CONTRIBUTING.md` first and follow it. In short: do not break existing behaviour, keep every change reversible and committed in small steps, use typed pure functions for rules, run `dart analyze lib test` and the relevant tests, and update docs plus `RELEASE_NOTES.md` for anything users will see.

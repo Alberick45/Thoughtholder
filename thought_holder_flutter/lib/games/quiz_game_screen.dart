@@ -22,7 +22,7 @@ class QuizConfig {
   final int count; // questions in a round
   final int? totalSeconds; // set for a timed sprint
   final bool alwaysExplain; // show the explanation even when right
-  final List<QuizQuestion> Function(Random rng, int count) build;
+  final List<QuizQuestion> Function(Random rng, int count, int level) build;
   const QuizConfig({
     required this.id,
     required this.title,
@@ -43,7 +43,7 @@ class QuizGames {
     intro: 'Pick the right meaning. Wrong answers show you the word so you learn it.',
     icon: Icons.menu_book_rounded,
     tint: const Color(0xFF7E57C2),
-    build: vocabQuestions,
+    build: (r, c, l) => vocabQuestions(r, c, level: l),
   );
   static final spellCheck = QuizConfig(
     id: 'spell_check',
@@ -51,7 +51,7 @@ class QuizGames {
     intro: 'Three spellings, one is right. Trains the words people trip on most.',
     icon: Icons.spellcheck_rounded,
     tint: const Color(0xFF5C6BC0),
-    build: spellingQuestions,
+    build: (r, c, l) => spellingQuestions(r, c, level: l),
   );
   static final unscramble = QuizConfig(
     id: 'unscramble',
@@ -59,7 +59,7 @@ class QuizGames {
     intro: 'The letters are mixed up. Which word is hiding?',
     icon: Icons.shuffle_rounded,
     tint: const Color(0xFF29B6F6),
-    build: unscrambleQuestions,
+    build: (r, c, l) => unscrambleQuestions(r, c, level: l),
   );
   static final quickMath = QuizConfig(
     id: 'quick_math',
@@ -69,7 +69,7 @@ class QuizGames {
     tint: const Color(0xFFFF7043),
     count: 80,
     totalSeconds: 60,
-    build: mathQuestions,
+    build: (r, c, l) => mathQuestions(r, c, level: l),
   );
   static final numberSeries = QuizConfig(
     id: 'number_series',
@@ -77,7 +77,7 @@ class QuizGames {
     intro: 'Find the rule behind the numbers, then say what comes next.',
     icon: Icons.timeline_rounded,
     tint: const Color(0xFFFFA726),
-    build: seriesQuestions,
+    build: (r, c, l) => seriesQuestions(r, c, level: l),
   );
   static final walkInTheirShoes = QuizConfig(
     id: 'empathy',
@@ -87,7 +87,7 @@ class QuizGames {
     tint: const Color(0xFFEC407A),
     count: 8,
     alwaysExplain: true,
-    build: empathyQuestions,
+    build: (r, c, l) => empathyQuestions(r, c, level: l),
   );
 }
 
@@ -113,6 +113,23 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
 
   QuizConfig get cfg => widget.config;
 
+  int _level = 1; // the level being played
+  bool _passed = false; // this round earned the next level
+
+  /// Longer rounds as levels climb (timed sprints keep their clock instead).
+  int _countFor(int level) => cfg.totalSeconds != null ? cfg.count : cfg.count + min(5, (level - 1) ~/ 2);
+
+  /// Fine score to clear a level: 7 in 10 right, or a rising target in a sprint.
+  bool _clears(QuizSession s) => cfg.totalSeconds != null
+      ? s.correct >= 12 + 3 * (_level - 1)
+      : s.correct * 10 >= s.questions.length * 7;
+
+  @override
+  void initState() {
+    super.initState();
+    _level = context.read<SettingsService>().gameLevel(cfg.id);
+  }
+
   @override
   void dispose() {
     _clock?.cancel();
@@ -124,7 +141,8 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
   void _start() {
     _clock?.cancel();
     _advance?.cancel();
-    _session = QuizSession(cfg.build(_rng, cfg.count));
+    _session = QuizSession(cfg.build(_rng, _countFor(_level), _level));
+    _passed = false;
     _newBest = false;
     _watch
       ..reset()
@@ -148,10 +166,13 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
     playMindSfx(context, s.correct > 0 ? MindSfx.win : MindSfx.over);
     final settings = context.read<SettingsService>();
     final best = await settings.recordGameScore(cfg.id, s.correct);
+    final passed = _clears(s);
+    if (passed) await settings.setGameLevel(cfg.id, _level + 1);
     if (!mounted) return;
     setState(() {
       _phase = _Phase.over;
       _newBest = best;
+      _passed = passed;
     });
   }
 
@@ -254,6 +275,8 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
       Text(cfg.intro,
           textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 15, height: 1.45)),
       const SizedBox(height: 8),
+      Tag('Level $_level', color: cfg.tint),
+      const SizedBox(height: 6),
       if (best > 0)
         Text('Best: $best', textAlign: TextAlign.center, style: appFont(color: colors.gold, fontWeight: FontWeight.w700)),
       const SizedBox(height: 24),
@@ -415,6 +438,7 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
       Text(cfg.totalSeconds != null ? '${s.correct} right' : '${s.correct} of $total',
           textAlign: TextAlign.center,
           style: appFont(color: colors.text, fontSize: 34, fontWeight: FontWeight.w800)),
+      if (_passed) Center(child: Tag('Level $_level cleared!', color: colors.ok)),
       const SizedBox(height: 6),
       Text(_message(s), textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 15, height: 1.4)),
       if (cfg.totalSeconds == null)
@@ -430,8 +454,11 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
       SizedBox(
         height: 52,
         child: FilledButton(
-          onPressed: _start,
-          child: Text('Play again', style: appFont(fontSize: 17, fontWeight: FontWeight.w800)),
+          onPressed: () {
+            if (_passed) _level++;
+            _start();
+          },
+          child: Text(_passed ? 'Next level (${_level + 1})' : 'Try level $_level again', style: appFont(fontSize: 17, fontWeight: FontWeight.w800)),
         ),
       ),
     ]);
