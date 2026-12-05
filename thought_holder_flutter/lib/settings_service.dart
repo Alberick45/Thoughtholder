@@ -1134,6 +1134,14 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Notes the tester sent from the beta feedback sheet (JSON list, newest first).
+  String get betaFeedbackJson => _box.get('beta_feedback_json', defaultValue: '') as String;
+
+  Future<void> setBetaFeedbackJson(String value) async {
+    await _box.put('beta_feedback_json', value);
+    notifyListeners();
+  }
+
   int get skippedBuild => _box.get('skipped_update_build', defaultValue: 0) as int;
 
   Future<void> setSkippedBuild(int build) async {

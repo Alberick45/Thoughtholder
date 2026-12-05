@@ -8,6 +8,7 @@ import '../config/update_config.dart';
 import '../services/app_update_service.dart';
 import '../services/backup_service.dart';
 import '../settings_service.dart';
+import '../widgets/beta_feedback_sheet.dart';
 import '../widgets/update_sheets.dart';
 import 'group_page_scaffold.dart';
 
@@ -495,7 +496,7 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
                 ),
               ),
               subtitle: Text(
-                'Receive experimental preview builds before general release',
+                'Try new versions before everyone else, and tell the team how they feel',
                 style: appFont(
                   color: colors.mute,
                   fontSize: 13,
@@ -505,6 +506,30 @@ class _UpdatesGroupScreenState extends State<UpdatesGroupScreen> {
               onChanged: (val) async {
                 await settings.setBetaUpdatesEnabled(val);
               },
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Always present (so nothing jumps); only usable in beta mode.
+          Container(
+            decoration: BoxDecoration(
+              color: colors.card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.line),
+            ),
+            child: ListTile(
+              enabled: settings.betaUpdatesEnabled,
+              leading: Icon(Icons.rate_review_outlined,
+                  color: settings.betaUpdatesEnabled ? colors.gold : colors.mute),
+              title: Text('Tell the team how it feels',
+                  style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                settings.betaUpdatesEnabled
+                    ? 'Beta feedback goes only to the team'
+                    : 'Turn on beta versions to use this',
+                style: appFont(color: colors.mute, fontSize: 13),
+              ),
+              trailing: Icon(Icons.chevron_right, color: colors.mute),
+              onTap: settings.betaUpdatesEnabled ? () => BetaFeedbackSheet.show(context, colors) : null,
             ),
           ),
         ],

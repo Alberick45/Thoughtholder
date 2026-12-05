@@ -3,6 +3,7 @@
 Only the lines that start with "- " are shown in the app's What's New screen
 (see `tool/generate_version_json.py`). Keep each one short, plain and true.
 
+- Beta testing is real now: switch on Get beta versions to receive test builds before everyone else, and use Tell the team how it feels to say what you think. Your thoughts are never sent
 - The update window now scrolls when the list of changes is long, so the Update now button is always in view
 - Capture: the line under the record button now explains what speaking here does
 - Your music, offline: the music note in Focus now opens your own songs. Scan the device or add a folder, search songs, make playlists, and play them inside the app with no internet

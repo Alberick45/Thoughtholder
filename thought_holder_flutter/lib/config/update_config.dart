@@ -10,9 +10,13 @@ class UpdateConfig {
   static String get stableManifestUrl =>
       'https://github.com/$repoOwner/$repoName/releases/latest/download/version.json';
 
+  /// The one rolling release that always holds the newest beta manifest.
+  /// ("releases/latest" never points at a pre-release, so beta needs its own home.)
+  static const String betaChannelTag = 'beta-channel';
+
   /// Stable URL to the beta version manifest
   static String get betaManifestUrl =>
-      'https://github.com/$repoOwner/$repoName/releases/latest/download/version-beta.json';
+      'https://github.com/$repoOwner/$repoName/releases/download/$betaChannelTag/version-beta.json';
 }
 
 /// Asset metadata containing download URL and SHA-256 integrity checksum.
