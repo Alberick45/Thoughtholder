@@ -30,3 +30,15 @@ String snoozeLabel(DateTime until, DateTime now) {
   final sameDay = until.year == now.year && until.month == now.month && until.day == now.day;
   return sameDay ? time : 'tomorrow $time';
 }
+
+/// A day that got too full: keep the first [keep] tasks (the one you chose to
+/// start with is already first) and move every other one to later, so one
+/// slipped task never writes the whole day off. Pure: the caller does the snoozing.
+List<String> restToSnooze(List<String> orderedActiveIds, {int keep = 1}) {
+  final k = keep < 0 ? 0 : keep;
+  if (orderedActiveIds.length <= k) return const [];
+  return orderedActiveIds.sublist(k);
+}
+
+/// Where "move the rest" sends them: tomorrow morning, a fresh start.
+DateTime restReturnTime(DateTime now) => snoozeUntil(SnoozeChoice.tomorrowMorning, now);

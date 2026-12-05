@@ -127,13 +127,21 @@ class TodayScreen extends StatelessWidget {
                         highlight: i == 0,
                         backAgain: settings.isBackAgain(active[i]['id']),
                         onStartHere: i == 0 ? null : () => unawaited(settings.setStartHereTask(active[i]['id'] as String))),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => showMainPicker(context),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add from my ideas'),
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.start,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => showMainPicker(context),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add from my ideas'),
+                    ),
+                    // Always there so nothing jumps; usable once there is more than one task.
+                    TextButton.icon(
+                      onPressed: active.length > 1 ? () => _moveRestToLater(context, settings, active) : null,
+                      icon: const Icon(Icons.schedule, size: 18),
+                      label: const Text('Too much? Keep the first, move the rest'),
+                    ),
+                  ],
                 ),
                 if (later.isNotEmpty) ...[
                   SectionTitle('Later', colors: colors, trailing: '${later.length}'),
@@ -247,6 +255,30 @@ class TodayScreen extends StatelessWidget {
         ]),
       ]),
     );
+  }
+
+  /// One tap when the day fell apart: the first task stays, the rest return tomorrow morning.
+  /// Undo puts them all back.
+  void _moveRestToLater(BuildContext context, SettingsService settings, List<Map<String, dynamic>> active) {
+    final ids = restToSnooze([for (final t in active) t['id'].toString()]);
+    if (ids.isEmpty) return;
+    final until = restReturnTime(DateTime.now());
+    for (final id in ids) {
+      unawaited(settings.snoozeTask(id, until));
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${ids.length} moved to later. They come back ${snoozeLabel(until, DateTime.now())}.'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            for (final id in ids) {
+              unawaited(settings.unsnoozeTask(id));
+            }
+          },
+        ),
+      ));
   }
 
   Widget _taskTile(BuildContext context, ThoughtProvider provider, AppColors colors, Map<String, dynamic> t,

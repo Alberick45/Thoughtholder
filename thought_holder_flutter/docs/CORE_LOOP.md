@@ -14,7 +14,7 @@ If it cannot, hide it behind Settings or remove it. Add new features to this tab
 | Make it doable (+ smart questions) | Make it doable | Fuzzy idea becomes a first action and finish line |
 | Focus, step breakdown, I am stuck, timer | Focus | One small step at a time; help starting |
 | Music note in Focus (own songs, playlists, offline) | Focus | Starts the person's own music to get going, quietly |
-| Today | Done / next | Answers "what do I do next?" |
+| Today | Done / next | Answers "what do I do next?"; "Too much? Keep the first, move the rest" saves a day that slipped |
 | Reminders and nudges | Focus / Done | Bring the person back |
 | Daily goal, XP, coins, achievements | Done | Reward finishing |
 | Brain games, hearts | Reward for Sort | Hearts are earned by sorting; games rest the mind |

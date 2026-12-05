@@ -6,6 +6,7 @@ plain and true. Start a new section for each version; never add to an old one.
 
 ## 1.7.4
 
+- Today: when the day falls apart, "Too much? Keep the first, move the rest" keeps your first task and moves the others to tomorrow morning. Undo brings them back
 - Beta testing is real now: switch on Get beta versions to receive test builds before everyone else, and use Tell the team how it feels to say what you think. Your thoughts are never sent
 
 ## 1.7.3
