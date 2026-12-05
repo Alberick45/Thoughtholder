@@ -794,7 +794,7 @@ void main() {
       expect(targetBuckets, 15);
 
       await targetDb.close();
-    });
+    }, skip: File('../backups/backup_phase5_item2_part4.db').existsSync() ? false : 'needs the local, private backup copy (never committed)');
 
     test('9. Phone export compatibility: ideas with title_source "user" validate and import cleanly', () async {
       final phoneExportData = {
