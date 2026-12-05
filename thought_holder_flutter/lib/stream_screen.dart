@@ -87,6 +87,11 @@ class _StreamScreenState extends State<StreamScreen> {
     _visibleBucketIdeasCount = 20;
   }
 
+  // Unsorted: search by any word, and the idea picked from the results.
+  String _unsortedQuery = '';
+  String? _pickedUnsortedId;
+  final TextEditingController _unsortedSearchController = TextEditingController();
+
   // UPDATE 3: Done search state
   String _doneSearchQuery = '';
   final TextEditingController _doneSearchController = TextEditingController();
@@ -108,6 +113,7 @@ class _StreamScreenState extends State<StreamScreen> {
     _bucketIdeaSearchDebounce?.cancel();
     _sortedScrollController.dispose();
     _bucketSearchController.dispose();
+    _unsortedSearchController.dispose();
     _bucketIdeaSearchController.dispose();
     _bucketPageController.dispose();
     _doneSearchController.dispose();
@@ -791,7 +797,11 @@ class _StreamScreenState extends State<StreamScreen> {
       );
     }
 
-    final thought = unsorted.first;
+    // An idea picked from search wins; otherwise the first in line.
+    final thought = unsorted.firstWhere(
+      (t) => t['id'].toString() == _pickedUnsortedId,
+      orElse: () => unsorted.first,
+    );
     final totalCount = unsorted.length;
     final isDesktop = (!kIsWeb &&
             (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) ||
@@ -799,11 +809,85 @@ class _StreamScreenState extends State<StreamScreen> {
     final settings = context.watch<SettingsService>();
     final ideaName = TitleGenerator.getIdeaName(thought);
 
+    final searching = _unsortedQuery.trim().isNotEmpty;
+    final words = _unsortedQuery.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final matches = !searching
+        ? const <Map<String, dynamic>>[]
+        : unsorted.where((t) {
+            final text = '${t['title'] ?? ''} ${t['content'] ?? ''}'.toLowerCase();
+            return words.every(text.contains);
+          }).toList();
+
+    final searchField = Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: _unsortedSearchController,
+        style: appFont(color: colors.text, fontSize: 14),
+        onChanged: (v) => setState(() => _unsortedQuery = v),
+        decoration: InputDecoration(
+          hintText: 'Search your unsorted ideas by any word...',
+          hintStyle: appFont(color: colors.mute, fontSize: 14),
+          prefixIcon: Icon(Icons.search, color: colors.mute, size: 20),
+          suffixIcon: searching
+              ? IconButton(
+                  icon: Icon(Icons.close, color: colors.mute, size: 18),
+                  onPressed: () {
+                    _unsortedSearchController.clear();
+                    setState(() => _unsortedQuery = '');
+                  },
+                )
+              : null,
+          isDense: true,
+          filled: true,
+          fillColor: colors.card,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
+        ),
+      ),
+    );
+
+    // While searching, show only the matches so nothing below shifts under a tap.
+    if (searching) {
+      return ListView(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4, bottom: 100),
+        children: [
+          searchField,
+          if (matches.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('No unsorted idea has all of: ${words.join(', ')}',
+                  textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 14)),
+            ),
+          for (final t in matches.take(30))
+            Card(
+              color: colors.card,
+              child: ListTile(
+                title: Text(TitleGenerator.getIdeaName(t),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                subtitle: Text((t['content'] ?? '').toString(),
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: appFont(color: colors.mute, fontSize: 12)),
+                trailing: Icon(Icons.chevron_right, color: colors.gold),
+                onTap: () {
+                  _unsortedSearchController.clear();
+                  setState(() {
+                    _unsortedQuery = '';
+                    _pickedUnsortedId = t['id'].toString();
+                  });
+                },
+              ),
+            ),
+        ],
+      );
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 4, bottom: 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          searchField,
           // One clear focus. Everything secondary lives in the menu.
           Row(
             children: [
@@ -837,14 +921,14 @@ class _StreamScreenState extends State<StreamScreen> {
               ),
             ],
           ),
-          if (totalCount > 1)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                '${totalCount - 1} more waiting. No rush, just this one.',
-                style: appFont(color: colors.mute, fontSize: 13),
-              ),
+          // Always the same height so the card below never jumps.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              totalCount > 1 ? '${totalCount - 1} more waiting. No rush, just this one.' : 'This is the last one.',
+              style: appFont(color: colors.mute, fontSize: 13),
             ),
+          ),
           if (totalCount > 20) _bigPileCard(colors),
           const SizedBox(height: 4),
 
@@ -977,7 +1061,8 @@ class _StreamScreenState extends State<StreamScreen> {
           // One-tap path: when one bucket is clearly right, offer it directly.
           Builder(builder: (ctx) {
             final sug = _suggestFor(provider, thought);
-            if (sug.isEmpty || sug.first.score < 3) return const SizedBox.shrink();
+            // Keep the space even with no suggestion, so buttons below never move.
+            if (sug.isEmpty || sug.first.score < 3) return const SizedBox(height: 62);
             final top = sug.first;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -1038,6 +1123,38 @@ class _StreamScreenState extends State<StreamScreen> {
           // Secondary Actions: [Skip for now] and [Trash] (Fixed height 48px)
           Row(
             children: [
+              // Always shown (greyed out when nothing to go back to) so Skip and Trash never shift.
+              ...[
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: provider.sessionSkippedCount == 0
+                          ? null
+                          : () {
+                              provider.unskipLast();
+                              setState(() => _pickedUnsortedId = null);
+                            },
+                      icon: Icon(Icons.arrow_back, size: 18, color: provider.sessionSkippedCount > 0 ? colors.gold : colors.mute.withValues(alpha: .45)),
+                      label: Text(
+                        'Previous',
+                        style: appFont(
+                          color: provider.sessionSkippedCount > 0 ? colors.gold : colors.mute.withValues(alpha: .45),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: provider.sessionSkippedCount > 0 ? colors.gold.withValues(alpha: .5) : colors.mute.withValues(alpha: .3)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: SizedBox(
                   height: 48,

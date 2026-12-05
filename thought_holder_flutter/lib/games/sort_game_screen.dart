@@ -29,6 +29,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
   int _sugThoughtCount = -1;
   List<BucketSuggestion> _sug = const [];
   final List<String> _sortedIds = [];
+  final Set<String> _trashedIds = {};
 
   @override
   void initState() { super.initState(); _load(); }
@@ -38,7 +39,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
     final batch = await SortGameService.instance.pickBatch();
     await SortGameService.instance.markShown(batch.map((e)=>e['id'].toString()).toList());
     if (!mounted) return;
-    setState(() { _items = batch; _index = 0; _expanded = false; _sortedIds.clear(); _loading = false; });
+    setState(() { _items = batch; _index = 0; _expanded = false; _sortedIds.clear(); _trashedIds.clear(); _loading = false; });
   }
 
   Future<void> _finishIfDone() async {
@@ -165,7 +166,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
     final t = _items[_index];
     final id = t['id'].toString();
     await context.read<ThoughtProvider>().fileThought(id, bucket);
-    _sortedIds.add(id);
+    if (!_sortedIds.contains(id)) _sortedIds.add(id); // re-filing after Previous must not count twice
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -183,9 +184,28 @@ class _SortGameScreenState extends State<SortGameScreen> {
     final t = _items[_index];
     final id = t['id'].toString();
     await context.read<ThoughtProvider>().moveToTrash(id);
+    _trashedIds.add(id);
     if (!mounted) return;
     _next();
     await _finishIfDone();
+  }
+
+  /// Goes back one idea so a skipped or mis-filed one can be handled again.
+  /// Trashed ideas are gone, so Previous steps over them.
+  void _previous() {
+    var i = _index - 1;
+    while (i >= 0 && _trashedIds.contains(_items[i]['id'].toString())) {
+      i--;
+    }
+    if (i < 0) return;
+    setState(() { _index = i; _expanded = false; });
+  }
+
+  bool get _canGoBack {
+    for (var i = _index - 1; i >= 0; i--) {
+      if (!_trashedIds.contains(_items[i]['id'].toString())) return true;
+    }
+    return false;
   }
 
   Future<void> _skip() async {
@@ -238,6 +258,8 @@ class _SortGameScreenState extends State<SortGameScreen> {
                 ),
                 const SizedBox(height: 18),
                 Row(children: [
+                  Expanded(child: _action(colors, Icons.arrow_back, 'Previous', _canGoBack ? colors.gold : colors.mute.withValues(alpha: .45), _canGoBack ? _previous : null)),
+                  const SizedBox(width: 10),
                   Expanded(child: _action(colors, Icons.skip_next, 'Skip', colors.mute, _skip)),
                   const SizedBox(width: 10),
                   Expanded(child: _action(colors, Icons.delete_outline, 'Trash', colors.bad, _trash)),
@@ -329,7 +351,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
     );
   }
 
-  Widget _action(AppColors colors, IconData icon, String label, Color color, VoidCallback onTap) {
+  Widget _action(AppColors colors, IconData icon, String label, Color color, VoidCallback? onTap) {
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 18, color: color),

@@ -291,6 +291,14 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Link to the person's own playlist (Spotify, YouTube Music, Apple Music, any web link).
+  String get playlistUrl => (_box.get('playlist_url', defaultValue: '') as String?) ?? '';
+
+  Future<void> setPlaylistUrl(String value) async {
+    await _box.put('playlist_url', value.trim());
+    notifyListeners();
+  }
+
   /// Whether closing window minimizes/hides to system tray instead of exiting.
   bool get closeToTray => _box.get('close_to_tray', defaultValue: true);
 

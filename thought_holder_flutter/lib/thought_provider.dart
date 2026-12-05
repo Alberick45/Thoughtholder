@@ -134,6 +134,18 @@ class ThoughtProvider with ChangeNotifier {
     }
   }
 
+  /// How many ideas were skipped this session (they can be brought back).
+  int get sessionSkippedCount => _sessionSkippedIds.length;
+
+  /// Brings back the idea skipped most recently, so "Previous" works.
+  /// Returns its id, or null when nothing was skipped.
+  String? unskipLast() {
+    if (_sessionSkippedIds.isEmpty) return null;
+    final id = _sessionSkippedIds.removeLast();
+    notifyListeners();
+    return id;
+  }
+
   void clearSessionSkips() {
     _sessionSkippedIds.clear();
     notifyListeners();

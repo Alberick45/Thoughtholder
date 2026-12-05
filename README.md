@@ -1,7 +1,7 @@
 # Thoughtholder
 
-> **Catch every idea before it disappears.**  
-> A zero-friction, local-first thought capture system for **Android** and **Windows Desktop**.
+> **Set down any thought, anywhere. Then turn it into something done.**  
+> A zero-friction, local-first thought holder for **Android** and **Windows Desktop**: capture by voice or text from the app, the widget or a hotkey, then sort it, break it into small steps and finish it.
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Windows-blue)](https://github.com/Alberick45/Thoughtholder)
@@ -22,6 +22,30 @@ Traditional note-taking apps fail because they require too much friction:
 - **Cloud Lag**: Cloud-based apps spin or stutter when network connectivity is slow or unavailable.
 
 **Thoughtholder eliminates this friction completely.** Capture now, organize when you're ready.
+
+---
+
+## 🎯 The Core Loop (what the app is for)
+
+Thoughtholder helps people whose minds are busy turn a thought into a finished thing, without getting stuck on the way.
+Product people call this the app's **core loop** (the main feature is its **core value**, and the goal it serves is the **north star**).
+Ours is:
+
+**Capture → Sort → Make it doable → Focus → Done**
+
+| Step | What happens | Where |
+|---|---|---|
+| Capture | Get it out of your head in one tap (voice or text) | Capture tab, `Ctrl+Shift+B` |
+| Sort | One idea at a time goes into a bucket (Previous, search, one-tap suggestions) | Library > Sort |
+| Make it doable | Plain questions turn it into a first step, a finish line and a date. Recognises words like "revise" and suggests how | Idea menu, Next up card |
+| Focus | One task, one small step. "I am stuck" helps you start. A quiet music button opens your own playlist | Today > Focus |
+| Done | Finish, celebrate, repeat | Today |
+
+**Everything you see must serve that loop.** Brain games are the reward loop: sorting ideas earns hearts that let you play,
+and Task Sprint turns real tasks into a game. Backup and sync keep the ideas safe. The **?** help button (or `F1`) is on every
+screen so nobody stays lost. The full feature-by-feature check, and what is still open, is in
+[`thought_holder_flutter/docs/CORE_LOOP.md`](thought_holder_flutter/docs/CORE_LOOP.md). Where people get confused:
+[`thought_holder_flutter/docs/CONFUSION_AUDIT.md`](thought_holder_flutter/docs/CONFUSION_AUDIT.md).
 
 ---
 

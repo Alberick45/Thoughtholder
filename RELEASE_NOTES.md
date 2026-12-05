@@ -3,6 +3,7 @@
 Only the lines that start with "- " are shown in the app's What's New screen
 (see `tool/generate_version_json.py`). Keep each one short, plain and true.
 
+- The app now says what it is for everywhere: the welcome tour starts with "ThoughtHolder holds your thoughts", Capture has a "set it down here so you can let it go" line, the widget reads "Any thought, anywhere. Tap to set it down.", and the tray tooltip says "set down a thought"
 - Make it doable now asks simple questions: what you will do first, how you will know it is done (a number, a percentage, something becoming true, or time spent), by when, and what will remind you
 - File an idea to a bucket straight from Make it doable, so it leaves your Unsorted list
 - Ideas pinned to the board now show a grey wash with a big red PINNED stamp
@@ -11,5 +12,12 @@ Only the lines that start with "- " are shown in the app's What's New screen
 - New game: Process Lab. Build a process like making a sandwich by dragging and tapping 3D blocks, pick how each step is done, and let AI help
 - New game: Task Sprint. Pick your real tasks, finish them in Focus mode and level up (no hearts needed)
 - Out of hearts? Spend 20 coins from any game to play, or sort ideas to earn hearts
+- A help button (the ? at the top, or F1) is on every screen: it tells you where you are, what you can do, and lets you search for what you are looking for
+- Previous button in Unsorted and the Sort game to go back to an idea you skipped; buttons no longer move around under your finger
+- Search your Unsorted ideas by any word
+- Focus: new I am stuck helper, and Break it down now asks guiding questions for each step and flags steps that are too big
+- Make it doable and Focus now recognise words like revise, call, buy, write, pay or tidy and ask the right question, with tap-to-add steps such as learn the meaning of the key terms
+- Smart questions now cover packing, cooking, washing and buying (including a before-you-pay check), plus project work: software, hardware, robotics and data projects get ship-ready checks like keeping keys out of code, an emergency stop, or splitting train and test first
+- Quiet music button in Focus opens your own playlist (Spotify, YouTube Music or any link); hold it to change the link
 - The idea menu now scrolls and no longer overflows on small windows
 - Windows now keeps a small log of when the window is shown or hidden, to help track down the window reopening by itself

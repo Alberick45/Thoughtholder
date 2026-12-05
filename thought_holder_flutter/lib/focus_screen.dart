@@ -11,6 +11,10 @@ import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
 import 'utils/title_generator.dart';
+import 'services/help_topics.dart';
+import 'widgets/help_sheet.dart';
+import 'widgets/smart_questions_card.dart';
+import 'services/music_launcher.dart';
 
 /// One task at a time, one small step at a time.
 /// Done finishes it, Not now moves it to the back (no penalty), Break it down
@@ -197,7 +201,7 @@ class _FocusScreenState extends State<FocusScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Break it down', style: appFont(color: colors.text, fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text('Make each step so small it feels almost too easy. Two minutes or less.',
+              Text('Think of it like a recipe. Each step is one thing you can do in two minutes or less. Start with what you would physically do first.',
                   style: appFont(color: colors.mute, fontSize: 13, height: 1.35)),
               const SizedBox(height: 14),
               for (var d = 0; d < doneSteps.length; d++)
@@ -213,6 +217,24 @@ class _FocusScreenState extends State<FocusScreen> {
                     ),
                   ]),
                 ),
+              SmartQuestionsCard(
+                text: '${task['content'] ?? ''} $title',
+                colors: colors,
+                currentSteps: ctrls.map((e) => e.text).toList(),
+                onToggle: (step, add) => setSheet(() {
+                  if (add) {
+                    final empty = ctrls.indexWhere((e) => e.text.trim().isEmpty);
+                    if (empty >= 0) {
+                      ctrls[empty].text = step;
+                    } else if (doneSteps.length + ctrls.length < 8) {
+                      ctrls.add(TextEditingController(text: step));
+                    }
+                  } else {
+                    final at = ctrls.indexWhere((e) => e.text.trim().toLowerCase() == step.trim().toLowerCase());
+                    if (at >= 0 && ctrls.length > 1) ctrls.removeAt(at).dispose();
+                  }
+                }),
+              ),
               if (ctrls.length > 1)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -257,20 +279,34 @@ class _FocusScreenState extends State<FocusScreen> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: TextField(
-                        controller: ctrls[i],
-                        style: appFont(color: colors.text, fontSize: 15),
-                        textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(
-                          hintText: 'A tiny step',
-                          hintStyle: appFont(color: colors.mute),
-                          isDense: true,
-                          filled: true,
-                          fillColor: colors.bg,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4, left: 2),
+                          child: Text(stepQuestion(i, ctrls.length),
+                              style: appFont(color: colors.mute, fontSize: 12, height: 1.3)),
                         ),
-                      ),
+                        TextField(
+                          controller: ctrls[i],
+                          onChanged: (_) => setSheet(() {}),
+                          style: appFont(color: colors.text, fontSize: 15),
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            hintText: 'A tiny step',
+                            hintStyle: appFont(color: colors.mute),
+                            isDense: true,
+                            filled: true,
+                            fillColor: colors.bg,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.line)),
+                          ),
+                        ),
+                        if (stepHint(ctrls[i].text) != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4, left: 2),
+                            child: Text(stepHint(ctrls[i].text)!,
+                                style: appFont(color: colors.gold, fontSize: 12, height: 1.3)),
+                          ),
+                      ]),
                     ),
                     IconButton(
                       tooltip: 'Remove step',
@@ -311,6 +347,46 @@ class _FocusScreenState extends State<FocusScreen> {
     }
   }
 
+  /// One question, one next move: why is it hard, then do the thing that helps.
+  Future<void> _stuck(ThoughtProvider provider, Map<String, dynamic> task, AppColors colors) async {
+    final pick = await showModalBottomSheet<StuckAdvice>(
+      context: context,
+      backgroundColor: colors.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text('What is making this hard?',
+                  style: appFont(color: colors.text, fontSize: 19, fontWeight: FontWeight.w800)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Pick the closest one. There is no wrong answer.',
+                  style: appFont(color: colors.mute, fontSize: 13)),
+            ),
+            for (final o in stuckOptions)
+              ListTile(
+                title: Text(o.label, style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+                subtitle: Text(o.advice, style: appFont(color: colors.mute, fontSize: 12, height: 1.3)),
+                onTap: () => Navigator.pop(ctx, o),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    if (pick.action == 'timer') {
+      _startTimer(5);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('5 minutes. Just start. You can stop when it rings.')));
+    } else {
+      await _breakDown(provider, task, colors); // 'break' and 'addStep' both open the steps sheet
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ThoughtProvider>();
@@ -327,6 +403,22 @@ class _FocusScreenState extends State<FocusScreen> {
         backgroundColor: colors.bg,
         elevation: 0,
         title: const Text('Focus'),
+        actions: [
+          // Quiet on purpose: music helps some people start. Tap to play, long-press to change.
+          GestureDetector(
+            onLongPress: () => MusicLauncher.change(context, colors),
+            child: IconButton(
+              tooltip: 'Play my music (hold to change playlist)',
+              icon: Icon(Icons.music_note_outlined, color: colors.mute.withValues(alpha: .6), size: 20),
+              onPressed: () => MusicLauncher.play(context, colors),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Help',
+            icon: Icon(Icons.help_outline, color: colors.gold),
+            onPressed: () => HelpSheet.show(context, colors: colors, topicId: 'focus'),
+          ),
+        ],
         leading: IconButton(
           tooltip: 'Finish for now',
           icon: const Icon(Icons.close),
@@ -459,9 +551,18 @@ class _FocusScreenState extends State<FocusScreen> {
             ),
           ),
         ]),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton.icon(
+            onPressed: () => _stuck(provider, task, colors),
+            icon: Icon(Icons.psychology_alt_outlined, size: 18, color: colors.gold),
+            label: Text('I am stuck', style: appFont(color: colors.gold, fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
+        ),
         if (!hasSteps)
           Padding(
-            padding: const EdgeInsets.only(top: 14),
+            padding: const EdgeInsets.only(top: 6),
             child: Text('Feels too big? Break it into small steps and do just the first one.',
                 textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 12, height: 1.35)),
           ),

@@ -1,3 +1,4 @@
+import 'smart_questions_card.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../app_theme.dart';
@@ -390,6 +391,24 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
           if (!isIdea) ...[
             _q('${needsCue ? 6 : 5}.', 'Break it into small steps',
                 help: 'Each step should take a few minutes. We started you off; change them freely.'),
+            SmartQuestionsCard(
+              text: '${widget.thought['content'] ?? ''} ${_action.text}',
+              colors: c,
+              currentSteps: _steps.map((e) => e.text).toList(),
+              onToggle: (step, add) => setState(() {
+                if (add) {
+                  final empty = _steps.indexWhere((e) => e.text.trim().isEmpty);
+                  if (empty >= 0) {
+                    _steps[empty].text = step;
+                  } else if (_steps.length < 8) {
+                    _steps.add(TextEditingController(text: step));
+                  }
+                } else {
+                  final at = _steps.indexWhere((e) => e.text.trim().toLowerCase() == step.trim().toLowerCase());
+                  if (at >= 0) _steps.removeAt(at).dispose();
+                }
+              }),
+            ),
             for (var i = 0; i < _steps.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

@@ -37,6 +37,7 @@ import 'utils/global_error_handler.dart';
 import 'services/self_check_service.dart';
 import 'settings/diagnostics_screen.dart';
 import 'widgets/swipe_tabs.dart';
+import 'widgets/help_sheet.dart';
 import 'services/app_update_service.dart';
 import 'services/backup_service.dart';
 import 'services/database_migration_service.dart';
@@ -566,6 +567,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.f1): () => HelpSheet.showForCurrentPlace(context, colors),
         const SingleActivator(LogicalKeyboardKey.pageDown, control: true): () {
           if (nav.mainTabIndex < NavigationNotifier.tabGames) {
             nav.setMainTab(nav.mainTabIndex + 1);
@@ -621,6 +623,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   elevation: 0,
                   actions: [
                     IconButton(
+                      icon: Icon(Icons.help_outline, color: colors.gold),
+                      tooltip: 'Help: I am lost or looking for something (F1)',
+                      onPressed: () => HelpSheet.showForCurrentPlace(context, colors),
+                    ),
+                    IconButton(
                       icon: Icon(Icons.settings_outlined, color: colors.mute),
                       tooltip: 'Settings: connect Groq',
                       onPressed: () {
@@ -634,7 +641,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-          body: SwipeTabs(
+          body: Stack(children: [
+            Positioned.fill(child: SwipeTabs(
             currentIndex: currentIndex,
             tabLabels: const ['Today', 'Capture', 'Library', 'Games'],
             enabled: settings.swipeCaptureStream &&
@@ -659,7 +667,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               LibraryScreen(),
               GamesMenuScreen(),
             ],
-          ),
+          )),
+            // The full-screen Board has no top bar, so give help its own small button.
+            if (isBoardFullscreen)
+              Positioned(
+                right: 10,
+                top: 10,
+                child: SafeArea(
+                  child: Material(
+                    color: colors.card.withValues(alpha: .92),
+                    shape: CircleBorder(side: BorderSide(color: colors.gold.withValues(alpha: .6))),
+                    child: IconButton(
+                      icon: Icon(Icons.help_outline, color: colors.gold),
+                      tooltip: 'Help: I am lost or looking for something (F1)',
+                      onPressed: () => HelpSheet.showForCurrentPlace(context, colors),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
           bottomNavigationBar: isBucketOpen
               ? null
               : Container(

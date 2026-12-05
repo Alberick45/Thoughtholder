@@ -183,6 +183,14 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
               ),
               const SizedBox(height: 12),
               _statsRow(colors, game, lives),
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4, right: 4),
+                child: Text(
+                  'How it works: a heart lets you play a game. Sort ${EconomyConfig.sortedPerHeart} ideas to earn one, '
+                  'or spend ${EconomyConfig.heartCoinCost} coins. Task Sprint is always free.',
+                  style: appFont(color: colors.mute, fontSize: 12, height: 1.35),
+                ),
+              ),
               LevelStrip(colors: colors),
 
               // 2. Mind games
