@@ -1,5 +1,10 @@
 ﻿name: Release Pipeline
 
+# Tags decide the channel:
+#   v1.7.4          -> public release (everyone is offered it)
+#   v1.7.4-beta.1   -> beta release (only people who switched on "Get beta versions")
+# Promote a beta by tagging the same code without "-beta" once testers are happy.
+
 on:
   push:
     tags:
@@ -9,8 +14,67 @@ permissions:
   contents: write
 
 jobs:
+  # Safety gate: nothing is built or published unless the tag is sane and the
+  # code passes analysis and tests. A bad tag stops here and costs nothing.
+  verify:
+    name: Verify tag and run tests
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.check.outputs.channel }}
+    steps:
+      - name: Checkout code (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        id: check
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          BASE="${VERSION%%-*}"
+          if ! echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$'; then
+            echo "::error::Tag $TAG must look like v1.2.3 (public) or v1.2.3-beta.1 (beta)"
+            exit 1
+          fi
+          PUB=$(grep -E '^version:' thought_holder_flutter/pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          if [ "$PUB" != "$BASE" ]; then
+            echo "::error::Tag version $BASE does not match pubspec.yaml version $PUB. Bump pubspec first."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG is not on main. Merge to main, then tag."
+            exit 1
+          fi
+          if echo "$TAG" | grep -q -- '-beta'; then
+            echo "channel=beta" >> "$GITHUB_OUTPUT"
+          else
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Tag $TAG is valid on main (version $BASE)"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.2'
+          channel: 'stable'
+          cache: true
+
+      - name: Flutter Dependencies
+        working-directory: ./thought_holder_flutter
+        run: flutter pub get
+
+      - name: Analyze (errors stop the release)
+        working-directory: ./thought_holder_flutter
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos lib test
+
+      - name: Run tests
+        working-directory: ./thought_holder_flutter
+        run: flutter test
+
   build-android:
     name: Build Android APK
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -21,6 +85,8 @@ jobs:
         run: |
           VERSION=${GITHUB_REF#refs/tags/v}
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+          # Phones and installers need a plain number: 1.7.4-beta.1 builds as 1.7.4
+          echo "BASE_VERSION=${VERSION%%-*}" >> $GITHUB_ENV
           echo "Building ThoughtHolder version: $VERSION"
 
           BUILD_NUM=$((100 + ${{ github.run_number }}))
@@ -60,7 +126,7 @@ jobs:
 
       - name: Build Release APK
         working-directory: ./thought_holder_flutter
-        run: flutter build apk --release --build-name=${{ env.VERSION }} --build-number=${{ env.BUILD_NUM }}
+        run: flutter build apk --release --build-name=${{ env.BASE_VERSION }} --build-number=${{ env.BUILD_NUM }}
 
       - name: Copy & Name APK
         run: |
@@ -75,6 +141,7 @@ jobs:
 
   build-windows:
     name: Build Windows Installer
+    needs: verify
     runs-on: windows-latest
     steps:
       - name: Checkout code
@@ -86,6 +153,7 @@ jobs:
         run: |
           VERSION=${GITHUB_REF#refs/tags/v}
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "BASE_VERSION=${VERSION%%-*}" >> $GITHUB_ENV
           echo "Building ThoughtHolder version: $VERSION"
 
           BUILD_NUM=$((100 + ${{ github.run_number }}))
@@ -116,7 +184,7 @@ jobs:
         shell: pwsh
         env:
           CL: "/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
-        run: flutter build windows --release --build-name=${{ env.VERSION }} --build-number=${{ env.BUILD_NUM }}
+        run: flutter build windows --release --build-name=${{ env.BASE_VERSION }} --build-number=${{ env.BUILD_NUM }}
 
       - name: Compile Inno Setup Installer
         working-directory: ./thought_holder_flutter
@@ -155,8 +223,11 @@ jobs:
 
   create-release:
     name: Package Manifest & Publish Release
-    needs: [build-android, build-windows]
+    needs: [verify, build-android, build-windows]
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHANNEL: ${{ needs.verify.outputs.channel }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -169,7 +240,7 @@ jobs:
 
           BUILD_NUM=$((100 + ${{ github.run_number }}))
           echo "BUILD_NUM=$BUILD_NUM" >> $GITHUB_ENV
-          echo "Building ThoughtHolder build: $BUILD_NUM"
+          echo "Building ThoughtHolder build: $BUILD_NUM (channel: $CHANNEL)"
 
       - name: Download Artifacts
         uses: actions/download-artifact@v4
@@ -182,6 +253,12 @@ jobs:
           cp downloaded_artifacts/android-artifact/thoughtholder-${{ env.VERSION }}.apk release_assets/
           cp downloaded_artifacts/windows-artifact/thoughtholder-setup-${{ env.VERSION }}.exe release_assets/
 
+          if [ "$CHANNEL" = "beta" ]; then
+            OUT="release_assets/version-beta.json"
+          else
+            OUT="release_assets/version.json"
+          fi
+
           python3 tool/generate_version_json.py \
             --version "${{ env.VERSION }}" \
             --build "${{ env.BUILD_NUM }}" \
@@ -190,10 +267,16 @@ jobs:
             --setup-exe "release_assets/thoughtholder-setup-${{ env.VERSION }}.exe" \
             --notes-file "RELEASE_NOTES.md" \
             --repo "${{ github.repository }}" \
-            --output "release_assets/version.json"
-          cp release_assets/version.json release_assets/version-beta.json
+            --output "$OUT"
 
-      - name: Publish GitHub Release
+          # Older installed apps still read version-beta.json from the latest
+          # public release, so keep publishing it there (same content as stable).
+          if [ "$CHANNEL" = "stable" ]; then
+            cp release_assets/version.json release_assets/version-beta.json
+          fi
+
+      - name: Publish public GitHub Release
+        if: ${{ needs.verify.outputs.channel == 'stable' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
@@ -207,5 +290,25 @@ jobs:
             release_assets/version.json
             release_assets/version-beta.json
 
+      - name: Publish beta GitHub Release (pre-release, not offered to the public)
+        if: ${{ needs.verify.outputs.channel == 'beta' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Thoughtholder v${{ env.VERSION }} (beta)
+          body_path: RELEASE_NOTES.md
+          draft: false
+          prerelease: true
+          files: |
+            release_assets/thoughtholder-${{ env.VERSION }}.apk
+            release_assets/thoughtholder-setup-${{ env.VERSION }}.exe
 
-
+      - name: Point the beta channel at this build
+        if: ${{ needs.verify.outputs.channel == 'beta' }}
+        run: |
+          # One rolling pre-release holds the newest beta manifest at a fixed URL.
+          gh release view beta-channel >/dev/null 2>&1 || \
+            gh release create beta-channel --prerelease --target "$GITHUB_SHA" \
+              --title "Beta channel (manifest only)" \
+              --notes "Holds version-beta.json for testers. Not a download page; see the numbered beta releases."
+          gh release upload beta-channel release_assets/version-beta.json --clobber

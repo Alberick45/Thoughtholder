@@ -9,6 +9,11 @@ This app holds people's own ideas. Losing or corrupting them is the worst thing 
 4. **Typed, explicit and flexible.** Dart is strongly typed: prefer typed models, enums, records and named parameters over loose `Map<String, dynamic>` and magic strings. Put rules in pure functions with no UI or storage (see `services/doable_guide.dart`, `games/brain_logic.dart`) so they can be tested. Keep numbers and costs in config (`economy_config.dart`) instead of burying them in screens. New parameters get defaults so old callers keep working.
 5. **Prove it.** Run `dart analyze lib test` (no new errors or warnings) and the relevant `flutter test` files. Add tests for new logic. If you could not run something, say so; do not claim it works.
 
+## Guard rails (read before touching these)
+- Turn on the local hooks once: `git config core.hooksPath tool/hooks` (blocks keys, big files, force-pushes to main).
+- Do not edit `.github/workflows/`, `tool/hooks/`, `.github/CODEOWNERS` or the update code (`lib/config/update_config.dart`, `lib/services/app_update_service.dart`) without the owner asking. `test/repo_safety_test.dart` fails if the release safeguards are weakened.
+- Risky changes (data, sync, updates, database) ship as a beta tag (`v1.2.3-beta.1`) first. See `thought_holder_flutter/docs/BETA_AND_RELEASES.md` and `PROTECTING_THE_REPO.md`.
+
 ## Where things live
 - Screens: `lib/*.dart`, `lib/games/`, `lib/widgets/`. Rules and services: `lib/services/`, `lib/utils/`, `*_logic.dart`.
 - Docs: `thought_holder_flutter/docs/` (`HOW_IT_WORKS.md`, `DATA_MAP.md`, `GLOSSARY.md`, `GAMES_AND_GUIDED_FLOWS.md`).

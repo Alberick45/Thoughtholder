@@ -1,0 +1,45 @@
+name: CI
+
+# Every push to main and every pull request is checked. With branch
+# protection on (see docs/PROTECTING_THE_REPO.md) a change cannot reach
+# main unless this passes.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No secrets or keys in the commit
+        run: |
+          if git ls-files | grep -Ei '(\.jks|\.keystore|key\.properties|\.env)$'; then
+            echo "::error::A key or secret file is tracked by git. Remove it and rotate the key."
+            exit 1
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.2'
+          channel: 'stable'
+          cache: true
+
+      - name: Flutter Dependencies
+        working-directory: ./thought_holder_flutter
+        run: flutter pub get
+
+      - name: Analyze (errors fail the check)
+        working-directory: ./thought_holder_flutter
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos lib test
+
+      - name: Run tests
+        working-directory: ./thought_holder_flutter
+        run: flutter test

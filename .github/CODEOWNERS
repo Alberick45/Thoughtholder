@@ -1,0 +1,10 @@
+# These paths need the owner's review once branch protection requires it.
+/.github/            @Alberick45
+/tool/               @Alberick45
+/thought_holder_flutter/lib/config/            @Alberick45
+/thought_holder_flutter/lib/services/app_update_service.dart @Alberick45
+/thought_holder_flutter/lib/database_helper.dart @Alberick45
+/thought_holder_flutter/lib/services/database_migration_service.dart @Alberick45
+/thought_holder_flutter/lib/services/backup_service.dart @Alberick45
+/thought_holder_flutter/android/ @Alberick45
+/thought_holder_flutter/windows/ @Alberick45

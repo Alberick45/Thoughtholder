@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stops the commits that hurt most: keys/secrets and huge files.
+# Turn on once per clone:  git config core.hooksPath tool/hooks
+bad=$(git diff --cached --name-only --diff-filter=ACM | grep -Ei '(\.jks|\.keystore|key\.properties|(^|/)\.env[^/]*|google-services\.json|secrets?\.(json|ya?ml))$')
+if [ -n "$bad" ]; then
+  echo "Blocked: these look like keys or secrets and must never be committed:"
+  echo "$bad"
+  exit 1
+fi
+big=$(git diff --cached --name-only --diff-filter=ACM | while read -r f; do
+  [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 5242880 ] && echo "$f"
+done)
+if [ -n "$big" ]; then
+  echo "Blocked: files over 5 MB (build outputs, installers, recordings?):"
+  echo "$big"
+  echo "If one is truly needed, commit with: git commit --no-verify (and say why)."
+  exit 1
+fi
+exit 0
