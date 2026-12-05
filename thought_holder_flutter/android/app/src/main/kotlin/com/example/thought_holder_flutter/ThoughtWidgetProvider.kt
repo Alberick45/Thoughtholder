@@ -32,7 +32,7 @@ class ThoughtWidgetProvider : HomeWidgetProvider() {
 
                 setTextViewText(
                     R.id.widget_headline,
-                    widgetData.getString("headline", null) ?: "Capture a thought?"
+                    widgetData.getString("headline", null) ?: "Any thought, anywhere. Tap to set it down."
                 )
                 val game = widgetData.getString("game_line", "") ?: ""
                 if (game.isEmpty()) {

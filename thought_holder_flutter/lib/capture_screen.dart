@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'app_theme.dart';
+import 'services/app_identity.dart';
 import 'background_recording_service.dart';
 import 'connect_groq_modal.dart';
 import 'database_helper.dart';
@@ -361,6 +362,18 @@ class _CaptureScreenState extends State<CaptureScreen>
             _buildUnfinishedRecordingCard(bgRecorder, colors),
             const SizedBox(height: 12),
           ],
+
+          // What this screen is for. Fixed height so nothing below it moves.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+            child: Text(
+              AppIdentity.captureLine,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: appFont(color: colors.mute, fontSize: 14),
+            ),
+          ),
 
           // Top Bar: Mode Toggle (Voice / Text) & Voice Recordings List (Requirement 4)
           Padding(
@@ -876,7 +889,7 @@ class _CaptureScreenState extends State<CaptureScreen>
                 height: 1.4,
               ),
               decoration: InputDecoration(
-                hintText: 'Type your thought here...',
+                hintText: 'What is on your mind? Set it down here...',
                 hintStyle: appFont(color: colors.mute, fontSize: 18),
                 filled: true,
                 fillColor: colors.card,
@@ -919,7 +932,7 @@ class _CaptureScreenState extends State<CaptureScreen>
           const SizedBox(height: 10),
 
           Text(
-            'Saves to Unsorted · Press Ctrl+Enter to save',
+            '${AppIdentity.captureNext} Ctrl+Enter saves.',
             textAlign: TextAlign.center,
             style: appFont(
               color: colors.mute,

@@ -13,6 +13,13 @@ class _TourPage {
 
 const List<_TourPage> kTourPages = [
   _TourPage(
+    Icons.lightbulb_outline,
+    'ThoughtHolder holds your thoughts',
+    'Set down any thought, anywhere: speak it or type it, from the app, the widget or Ctrl+Shift+B. '
+        'Then sort it, break it into small steps and finish it. '
+        'Capture, Sort, Make it doable, Focus, Done.',
+  ),
+  _TourPage(
     Icons.edit_note,
     'Get it out of your head',
     'Open Capture and type or speak. That is all you have to do with a thought. '

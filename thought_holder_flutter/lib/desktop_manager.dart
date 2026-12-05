@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'services/app_identity.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,7 +109,7 @@ class DesktopManager with WindowListener, TrayListener {
       if (_trayIconPath.isNotEmpty) {
         await trayManager.setIcon(_trayIconPath);
       }
-      await trayManager.setToolTip('ThoughtHolder - Brain Dump (Ctrl+Shift+B)');
+      await trayManager.setToolTip(AppIdentity.trayTooltip('Ctrl+Shift+B'));
       await updateContextMenu();
     } catch (e) {
       debugPrint('[DesktopManager] Tray init warning: $e');

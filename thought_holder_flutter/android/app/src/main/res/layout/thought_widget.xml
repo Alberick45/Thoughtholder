@@ -24,7 +24,7 @@
         android:gravity="center"
         android:maxLines="2"
         android:ellipsize="end"
-        android:text="Capture a thought?"
+        android:text="Any thought, anywhere. Tap to set it down."
         android:textColor="#EDEAE0"
         android:textSize="14sp"
         android:layout_marginTop="4dp"
@@ -39,16 +39,18 @@
             android:id="@+id/widget_capture_btn"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="3"
             android:gravity="center"
             android:background="#FFBF00">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="+ Capture"
+                android:text="+ Set down a thought"
+                android:gravity="center"
+                android:maxLines="2"
                 android:textColor="#000000"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -56,7 +58,7 @@
             android:id="@+id/widget_game_btn"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="2"
             android:layout_marginStart="8dp"
             android:gravity="center"
             android:background="#2A2A30">
