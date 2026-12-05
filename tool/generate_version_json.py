@@ -15,6 +15,28 @@ def compute_sha256(filepath):
             h.update(chunk)
     return h.hexdigest().lower()
 
+def notes_for_version(lines, version):
+    """Bullets under the '## <version>' heading (a -beta suffix is ignored).
+    Falls back to the newest section, then to every bullet in a file with no sections."""
+    base = version.lstrip('v').split('-')[0]
+    sections = []  # (heading, [bullets])
+    for line in lines:
+        s = line.strip()
+        if s.startswith('## '):
+            sections.append((s[3:].strip().lstrip('v'), []))
+        elif s.startswith('- ') or s.startswith('* '):
+            if not sections:
+                sections.append(('', []))
+            sections[-1][1].append(s[2:].strip())
+    for heading, bullets in sections:
+        if heading == base and bullets:
+            return bullets
+    for heading, bullets in sections:
+        if bullets:
+            return bullets
+    return []
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate version.json for ThoughtHolder release")
     parser.add_argument('--version', required=True)
@@ -30,10 +52,7 @@ def main():
     notes = []
     if os.path.exists(args.notes_file):
         with open(args.notes_file, 'r', encoding='utf-8') as f:
-            for line in f:
-                s = line.strip()
-                if s.startswith('- ') or s.startswith('* '):
-                    notes.append(s[2:].strip())
+            notes = notes_for_version(f.read().splitlines(), args.version)
     if not notes:
         notes = ["General improvements and bug fixes"]
 

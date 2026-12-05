@@ -17,7 +17,7 @@ This app holds people's own ideas. Losing or corrupting them is the worst thing 
 ## Where things live
 - Screens: `lib/*.dart`, `lib/games/`, `lib/widgets/`. Rules and services: `lib/services/`, `lib/utils/`, `*_logic.dart`.
 - Docs: `thought_holder_flutter/docs/` (`HOW_IT_WORKS.md`, `DATA_MAP.md`, `GLOSSARY.md`, `GAMES_AND_GUIDED_FLOWS.md`).
-- What's New: `RELEASE_NOTES.md`. Only lines starting with `- ` are shown in the app. Write what is actually new, in plain words.
+- What's New: `RELEASE_NOTES.md`. Put new lines under a `## <version>` heading for the version you are shipping; the app shows only that section, and only lines starting with `- `. Write what is actually new, in plain words.
 
 ## Before you commit
 - [ ] `dart analyze lib test` shows nothing new

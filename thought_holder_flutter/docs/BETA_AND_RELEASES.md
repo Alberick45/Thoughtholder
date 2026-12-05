@@ -20,7 +20,7 @@ get stuck behind everyone else.
 1. Finish the change on `main`. `flutter analyze lib test` and `flutter test` pass.
 2. Bump `pubspec.yaml` to the **plain** version you are heading for, e.g. `1.7.4+27`
    (no `-beta` in pubspec).
-3. Add bullets to `RELEASE_NOTES.md` (testers see them in What's New).
+3. In `RELEASE_NOTES.md`, add bullets under a `## 1.7.4` heading for this version (never under an old version). The app shows only that version's section.
 4. Commit, push, then tag and push the tag:
 
        git tag -a v1.7.4-beta.1 -m "beta: <what to test>"
