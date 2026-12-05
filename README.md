@@ -38,7 +38,7 @@ Ours is:
 | Capture | Get it out of your head in one tap (voice or text) | Capture tab, `Ctrl+Shift+B` |
 | Sort | One idea at a time goes into a bucket (Previous, search, one-tap suggestions) | Library > Sort |
 | Make it doable | Plain questions turn it into a first step, a finish line and a date. Recognises words like "revise" and suggests how | Idea menu, Next up card |
-| Focus | One task, one small step. "I am stuck" helps you start. A quiet music button opens your own playlist | Today > Focus |
+| Focus | One task, one small step. "I am stuck" helps you start. A quiet music note opens your own songs and playlists (offline) | Today > Focus |
 | Done | Finish, celebrate, repeat | Today |
 
 **Everything you see must serve that loop.** Brain games are the reward loop: sorting ideas earns hearts that let you play,

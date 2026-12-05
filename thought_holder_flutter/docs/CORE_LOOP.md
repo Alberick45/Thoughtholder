@@ -13,7 +13,7 @@ If it cannot, hide it behind Settings or remove it. Add new features to this tab
 | Buckets, Board, pinned stamp | Sort / find again | Know where things live; pinned never filed twice |
 | Make it doable (+ smart questions) | Make it doable | Fuzzy idea becomes a first action and finish line |
 | Focus, step breakdown, I am stuck, timer | Focus | One small step at a time; help starting |
-| Music button in Focus | Focus | Starts the person's own playlist, quietly |
+| Music note in Focus (own songs, playlists, offline) | Focus | Starts the person's own music to get going, quietly |
 | Today | Done / next | Answers "what do I do next?" |
 | Reminders and nudges | Focus / Done | Bring the person back |
 | Daily goal, XP, coins, achievements | Done | Reward finishing |

@@ -294,6 +294,19 @@ class SettingsService extends ChangeNotifier {
   /// Link to the person's own playlist (Spotify, YouTube Music, Apple Music, any web link).
   String get playlistUrl => (_box.get('playlist_url', defaultValue: '') as String?) ?? '';
 
+  // Offline music: folders to scan, the songs found, and the person's playlists (JSON text).
+  String get musicFoldersJson => (_box.get('music_folders', defaultValue: '') as String?) ?? '';
+  Future<void> setMusicFoldersJson(String v) async => _box.put('music_folders', v);
+
+  String get musicLibraryJson => (_box.get('music_library', defaultValue: '') as String?) ?? '';
+  Future<void> setMusicLibraryJson(String v) async => _box.put('music_library', v);
+
+  String get musicPlaylistsJson => (_box.get('music_playlists', defaultValue: '') as String?) ?? '';
+  Future<void> setMusicPlaylistsJson(String v) async {
+    await _box.put('music_playlists', v);
+    notifyListeners();
+  }
+
   Future<void> setPlaylistUrl(String value) async {
     await _box.put('playlist_url', value.trim());
     notifyListeners();

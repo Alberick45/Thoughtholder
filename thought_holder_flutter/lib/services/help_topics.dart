@@ -114,8 +114,9 @@ const List<HelpTopic> helpTopics = [
       'Break it down splits a big task into tiny steps.',
       'Stuck? Tap "I am stuck" and answer one question.',
       'Not now moves it away with no penalty.',
+      'The small music note (top right) opens your own songs and playlists, no internet needed.',
     ],
-    keywords: ['stuck', 'focus', 'timer', 'adhd', 'overwhelmed', 'cannot start', 'procrastinate', 'step'],
+    keywords: ['stuck', 'focus', 'timer', 'adhd', 'overwhelmed', 'cannot start', 'procrastinate', 'step', 'music', 'song', 'playlist'],
   ),
   HelpTopic(
     id: 'pinned',

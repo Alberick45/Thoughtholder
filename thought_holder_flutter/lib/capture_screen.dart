@@ -365,13 +365,26 @@ class _CaptureScreenState extends State<CaptureScreen>
 
           // What this screen is for. Fixed height so nothing below it moves.
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
-            child: Text(
-              AppIdentity.captureLine,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: appFont(color: colors.mute, fontSize: 14),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  AppIdentity.tagline,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(color: colors.text, fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  AppIdentity.captureLine,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(color: colors.mute, fontSize: 14),
+                ),
+              ],
             ),
           ),
 

@@ -3,7 +3,8 @@
 Only the lines that start with "- " are shown in the app's What's New screen
 (see `tool/generate_version_json.py`). Keep each one short, plain and true.
 
-- The app now says what it is for everywhere: the welcome tour starts with "ThoughtHolder holds your thoughts", Capture has a "set it down here so you can let it go" line, the widget reads "Any thought, anywhere. Tap to set it down.", and the tray tooltip says "set down a thought"
+- Your music, offline: the music note in Focus now opens your own songs. Scan the device or add a folder, search songs, make playlists, and play them inside the app with no internet
+- The app now says what it is for everywhere: the welcome tour starts with "ThoughtHolder holds your thoughts", Capture has a "set it down here so you can let it go" line, the widget reads "Any thought, anywhere. Tap to set it down.", and the tray tooltip says "set down a thought". The Capture screen now shows "Set down any thought, anywhere." as a clear heading
 - Make it doable now asks simple questions: what you will do first, how you will know it is done (a number, a percentage, something becoming true, or time spent), by when, and what will remind you
 - File an idea to a bucket straight from Make it doable, so it leaves your Unsorted list
 - Ideas pinned to the board now show a grey wash with a big red PINNED stamp

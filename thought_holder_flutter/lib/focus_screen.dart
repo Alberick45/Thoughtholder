@@ -14,7 +14,7 @@ import 'utils/title_generator.dart';
 import 'services/help_topics.dart';
 import 'widgets/help_sheet.dart';
 import 'widgets/smart_questions_card.dart';
-import 'services/music_launcher.dart';
+import 'widgets/music_sheet.dart';
 
 /// One task at a time, one small step at a time.
 /// Done finishes it, Not now moves it to the back (no penalty), Break it down
@@ -404,14 +404,11 @@ class _FocusScreenState extends State<FocusScreen> {
         elevation: 0,
         title: const Text('Focus'),
         actions: [
-          // Quiet on purpose: music helps some people start. Tap to play, long-press to change.
-          GestureDetector(
-            onLongPress: () => MusicLauncher.change(context, colors),
-            child: IconButton(
-              tooltip: 'Play my music (hold to change playlist)',
-              icon: Icon(Icons.music_note_outlined, color: colors.mute.withValues(alpha: .6), size: 20),
-              onPressed: () => MusicLauncher.play(context, colors),
-            ),
+          // Quiet on purpose: music helps some people start. Opens the person's own songs and playlists.
+          IconButton(
+            tooltip: 'Your music',
+            icon: Icon(Icons.music_note_outlined, color: colors.mute.withValues(alpha: .6), size: 20),
+            onPressed: () => MusicSheet.show(context, colors),
           ),
           IconButton(
             tooltip: 'Help',
