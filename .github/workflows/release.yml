@@ -70,7 +70,7 @@ jobs:
 
       - name: Run tests
         working-directory: ./thought_holder_flutter
-        run: flutter test
+        run: flutter test --reporter github
 
   build-android:
     name: Build Android APK
