@@ -840,7 +840,7 @@ class _CaptureScreenState extends State<CaptureScreen>
             const SizedBox(height: 8),
 
             Text(
-              'Recording continues when screen turns off',
+              AppIdentity.captureVoiceHint,
               style: appFont(
                 color: colors.mute,
                 fontSize: 13,

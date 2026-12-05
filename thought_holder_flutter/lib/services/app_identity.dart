@@ -20,6 +20,9 @@ class AppIdentity {
   /// Shown on the Capture screen, above the mode toggle.
   static const String captureLine = 'Set it down here so you can let it go.';
 
+  /// Under the record button: what speaking here does for you.
+  static const String captureVoiceHint = 'Say it out loud and let it go. It waits safely in Unsorted.';
+
   /// What happens to a thought after it is saved (Capture screen footer).
   static const String captureNext = 'Saved to Unsorted. Sort it and make it doable later.';
 

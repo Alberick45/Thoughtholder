@@ -25,6 +25,9 @@ class UpdateAvailableSheet extends StatelessWidget {
     final settings = Provider.of<SettingsService>(context, listen: false);
 
     return Container(
+      // However long the notes are, the sheet never outgrows the screen:
+      // the notes scroll and the Update button stays in view.
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
       decoration: const BoxDecoration(
         color: Color(0xFF1E1E22),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -104,7 +107,13 @@ class UpdateAvailableSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // Notes list with green ticks
+            // Notes list with green ticks (scrolls when long)
+            Flexible(
+              child: Scrollbar(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
             if (manifest.notes.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -146,6 +155,11 @@ class UpdateAvailableSheet extends StatelessWidget {
                       ],
                     ),
                   )),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
             const SizedBox(height: 12),
 
