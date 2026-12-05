@@ -11,6 +11,7 @@ If it cannot, hide it behind Settings or remove it. Add new features to this tab
 | Capture (voice, text, hotkey, widget) | Capture | Zero-friction entry |
 | Unsorted one-at-a-time, suggestions, Previous, search | Sort | Never a wall of ideas; easy to undo |
 | Buckets, Board, pinned stamp | Sort / find again | Know where things live; pinned never filed twice |
+| Select several (in a bucket) | Sort | Move or trash many ideas in one go, with undo |
 | Make it doable (+ smart questions) | Make it doable | Fuzzy idea becomes a first action and finish line |
 | Focus, step breakdown, I am stuck, timer | Focus | One small step at a time; help starting |
 | Music note in Focus (own songs, playlists, offline) | Focus | Starts the person's own music to get going, quietly |

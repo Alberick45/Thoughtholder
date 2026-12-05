@@ -27,6 +27,8 @@ import 'services/bucket_suggester.dart';
 import 'games/game_widgets.dart' show GameCard;
 import 'games/sort_game_screen.dart';
 import 'widgets/swipe_tabs.dart';
+import 'services/bulk_select.dart';
+import 'widgets/bulk_select_widgets.dart';
 import 'background_recording_service.dart';
 import 'utils/app_toast.dart';
 import 'utils/global_error_handler.dart';
@@ -85,6 +87,51 @@ class _StreamScreenState extends State<StreamScreen> {
     _bucketFilterWhen = 'Any';
     _bucketFilterTime = 'Any';
     _visibleBucketIdeasCount = 20;
+    _bulkMode = false;
+    _bulk = BulkSelection.none;
+  }
+
+  // "Select several" in a bucket: tap ideas to choose them, then move or trash together.
+  bool _bulkMode = false;
+  BulkSelection _bulk = BulkSelection.none;
+
+  Future<void> _bulkMove(ThoughtProvider provider, AppColors colors, List<String> shownIds) async {
+    final ids = _bulk.onlyVisible(shownIds).ids.toList();
+    if (ids.isEmpty) return;
+    final names = provider.bucketNames.toList();
+    for (final r in ['Raw', 'Main', 'Sides']) {
+      if (!names.any((b) => b.toLowerCase() == r.toLowerCase())) names.insert(0, r);
+    }
+    final target = await pickBucketForMany(context, colors: colors, buckets: names, count: ids.length);
+    if (target == null || !mounted) return;
+    final undo = await provider.moveManyToBucket(ids, target);
+    if (!mounted) return;
+    setState(() {
+      _bulkMode = false;
+      _bulk = BulkSelection.none;
+    });
+    _bulkSnack(bulkMovedMessage(ids.length, target), undo);
+  }
+
+  Future<void> _bulkTrash(ThoughtProvider provider, List<String> shownIds) async {
+    final ids = _bulk.onlyVisible(shownIds).ids.toList();
+    if (ids.isEmpty) return;
+    final undo = await provider.trashMany(ids);
+    if (!mounted) return;
+    setState(() {
+      _bulkMode = false;
+      _bulk = BulkSelection.none;
+    });
+    _bulkSnack(bulkTrashedMessage(ids.length), undo);
+  }
+
+  void _bulkSnack(String message, Future<void> Function() undo) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message),
+        action: SnackBarAction(label: 'Undo', onPressed: () => unawaited(undo())),
+      ));
   }
 
   // Unsorted: search by any word, and the idea picked from the results.
@@ -2125,8 +2172,37 @@ class _StreamScreenState extends State<StreamScreen> {
                 ),
               ),
             ),
+            IconButton(
+              tooltip: _bulkMode ? 'Stop selecting' : 'Select several',
+              onPressed: allIdeas.isEmpty
+                  ? null
+                  : () => setState(() {
+                        _bulkMode = !_bulkMode;
+                        _bulk = BulkSelection.none;
+                      }),
+              icon: Icon(_bulkMode ? Icons.close : Icons.checklist, color: colors.gold),
+            ),
           ],
         ),
+        if (_bulkMode)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: BulkActionBar(
+              colors: colors,
+              count: _bulk.onlyVisible(visibleIdeas.map((e) => e['id'].toString())).count,
+              allSelected: _bulk.allSelected(visibleIdeas.map((e) => e['id'].toString())),
+              onSelectAll: () => setState(() {
+                final shown = visibleIdeas.map((e) => e['id'].toString());
+                _bulk = _bulk.allSelected(shown) ? BulkSelection.none : _bulk.selectAll(shown);
+              }),
+              onMove: () => unawaited(_bulkMove(provider, colors, visibleIdeas.map((e) => e['id'].toString()).toList())),
+              onTrash: () => unawaited(_bulkTrash(provider, visibleIdeas.map((e) => e['id'].toString()).toList())),
+              onCancel: () => setState(() {
+                _bulkMode = false;
+                _bulk = BulkSelection.none;
+              }),
+            ),
+          ),
         const SizedBox(height: 16),
 
         // Search & Filter Row directly under header BEFORE any ideas
@@ -2348,13 +2424,21 @@ class _StreamScreenState extends State<StreamScreen> {
             final bool isFirst =
                 (index == 0 && _bucketFilterSort == 'Best first');
 
-            return _buildRankedIdeaCard(
+            final card = _buildRankedIdeaCard(
               idea: idea,
               isFirst: isFirst,
               provider: provider,
               colors: colors,
               settings: settings,
               isDesktop: isDesktop,
+            );
+            if (!_bulkMode) return card;
+            final id = idea['id'].toString();
+            return BulkSelectable(
+              selected: _bulk.contains(id),
+              colors: colors,
+              onToggle: () => setState(() => _bulk = _bulk.toggle(id)),
+              child: card,
             );
           }),
           // Pagination: "Show more" button if more ideas exist

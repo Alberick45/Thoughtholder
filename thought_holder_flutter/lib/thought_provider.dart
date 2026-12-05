@@ -5,6 +5,7 @@ import 'settings_service.dart';
 import 'sync_identity.dart';
 import 'utils/main_pin_selector.dart';
 import 'utils/title_generator.dart';
+import 'services/bulk_select.dart';
 
 class RankingEngine {
   /// When values: 1 Later, 2 Soon, 3 Today
@@ -824,6 +825,36 @@ class ThoughtProvider with ChangeNotifier {
   Future<void> moveToBucket(String thoughtId, String targetBucket) async {
     await addBucket(targetBucket);
     await fileThought(thoughtId, targetBucket);
+  }
+
+  /// Moves several ideas to one bucket. Returns an undo that puts each back where it was.
+  Future<Future<void> Function()> moveManyToBucket(List<String> ids, String targetBucket) async {
+    final before = previousBuckets(_thoughts, ids);
+    await addBucket(targetBucket);
+    for (final id in before.keys) {
+      await fileThought(id, targetBucket);
+    }
+    return () async {
+      for (final e in before.entries) {
+        if (e.value == null) {
+          await unfileThought(e.key);
+        } else {
+          await fileThought(e.key, e.value!);
+        }
+      }
+    };
+  }
+
+  /// Trashes several ideas. Returns an undo that restores them all.
+  Future<Future<void> Function()> trashMany(List<String> ids) async {
+    for (final id in ids) {
+      await moveToTrash(id);
+    }
+    return () async {
+      for (final id in ids) {
+        await restoreFromTrash(id);
+      }
+    };
   }
 
   // --- Main Pin Functionality (Reserve 1 Pin on Board) ---
