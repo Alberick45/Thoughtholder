@@ -77,7 +77,7 @@ jobs:
       - name: Name the failed tests
         if: failure()
         working-directory: ./thought_holder_flutter
-        run: grep -E "[E]" test.log | head -20 | sed 's/^/::error::/' || true
+        run: grep -F "[E]" test.log | head -20 | sed 's/^/::error::/' || true
 
   build-android:
     name: Build Android APK
