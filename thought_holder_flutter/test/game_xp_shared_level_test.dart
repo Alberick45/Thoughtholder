@@ -19,6 +19,8 @@ void main() {
         .setMockMethodCallHandler((MethodCall c) async => dir.path);
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    // Own database folder, so XP written here never leaks into other test files.
+    await databaseFactory.setDatabasesPath(dir.path);
     await DatabaseHelper.instance.close();
   });
 

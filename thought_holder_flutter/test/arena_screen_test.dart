@@ -23,6 +23,8 @@ void main() {
     const MethodChannel('plugins.it_nomads.com/flutter_secure_storage').setMockMethodCallHandler((MethodCall c) async => null);
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    // Own database folder, so XP written here never leaks into other test files.
+    await databaseFactory.setDatabasesPath(dir.path);
     Hive.init(dir.path);
     settings = SettingsService();
     await settings.init();
