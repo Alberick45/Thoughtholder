@@ -326,7 +326,31 @@ class TodayScreen extends StatelessWidget {
             ),
           ),
           if (backAgain)
-            Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Back again', color: colors.ok))
+            // It used to be a plain label that nothing could clear. One tap now says "seen it".
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Tooltip(
+                message: 'Tap to clear this label',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () {
+                    final settings = context.read<SettingsService>();
+                    unawaited(settings.unsnoozeTask(t['id']));
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(const SnackBar(content: Text('Cleared. It is a normal task again.')));
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Tag('Back again', color: colors.ok),
+                      const SizedBox(width: 4),
+                      Icon(Icons.close, size: 16, color: colors.mute),
+                    ]),
+                  ),
+                ),
+              ),
+            )
           else if (highlight)
             Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold))
           else if (onStartHere != null)

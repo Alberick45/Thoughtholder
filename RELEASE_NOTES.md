@@ -4,6 +4,10 @@ One section per version, newest first. The app shows only the section for the
 version being released, and only lines starting with "- ". Keep each one short,
 plain and true. Start a new section for each version; never add to an old one.
 
+## 1.7.6
+
+- Today: the "Back again" label on a task whose snooze ended can now be tapped to clear it. Before, it stayed on the task until you finished it and tapping did nothing
+
 ## 1.7.5
 
 - New game: Robot Missions. Program a little vehicle to carry water, sort rubbish, push crates and build a wall. 111 levels in five groups (Training, Village, Building Yard, Town, Megacity), all open from the start

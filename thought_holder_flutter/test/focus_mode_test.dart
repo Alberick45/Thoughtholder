@@ -350,6 +350,13 @@ void main() {
       expect(find.text('Later'.toUpperCase()), findsOneWidget);
       expect(find.text('Bring back'), findsOneWidget);
       expect(find.text('Back again'), findsOneWidget); // c's snooze ran out
+
+      // Tapping the label clears it, so it is not stuck on the task for ever.
+      await tester.tap(find.text('Back again'));
+      await tester.pump();
+      expect(find.text('Back again'), findsNothing);
+      expect(find.text('Cleared. It is a normal task again.'), findsOneWidget);
+      expect(settings.isBackAgain('c'), isFalse);
     });
   });
 }
