@@ -17,6 +17,7 @@ class EconomyConfig {
   static const int heartsCap = 10;
   static const int heartCostToPlay = 1; // entering a mind game
   static const int sortedPerHeart = 5; // sort this many ideas, earn 1 heart
+  static const int sprintHalvesPerDay = 4; // Task Sprint pays up to 2 hearts a day (in halves)
   static const int heartCoinCost = 20; // coins (from any game) to play without a heart
   static const int reviveBaseCost = 30;
   static const int reviveMultiplier = 2;

@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'secure_storage_service.dart';
 import 'services/ble_security_guard.dart';
+import 'services/economy_config.dart';
+import 'services/thought_bonus.dart';
 import 'utils/app_logger.dart';
 
 /// Service to persist and manage application settings using Hive.
@@ -1120,6 +1122,50 @@ class SettingsService extends ChangeNotifier {
     if (next == now) return 0;
     await setTriviaLivesRemaining(next);
     return next - now;
+  }
+
+  /// A loose half heart: two of them make a whole heart.
+  bool get hasHalfHeart => _box.get('heart_half', defaultValue: false) as bool;
+
+  /// Last day the "thought of the day" prize was taken, and the days in a row.
+  String get thoughtBonusDay => _box.get('thought_bonus_day', defaultValue: '') as String;
+  int get thoughtBonusStreak => (_box.get('thought_bonus_streak', defaultValue: 0) as num).toInt();
+
+  /// Takes today's prize for adding a real thought. Returns it, or null when it was
+  /// already taken today. Coins are written by the caller (they live in the ledger).
+  Future<ThoughtBonus?> takeThoughtBonus({DateTime? now}) async {
+    final plan = planThoughtBonus(lastDay: thoughtBonusDay, streak: thoughtBonusStreak, now: now ?? DateTime.now());
+    if (plan == null) return null;
+    // Mark the day first, so a second thought a moment later cannot take it again.
+    await _box.put('thought_bonus_day', bonusDayString(now ?? DateTime.now()));
+    await _box.put('thought_bonus_streak', plan.streak);
+    await grantHalfHearts(plan.totalHalves);
+    return plan;
+  }
+
+  /// Adds [halves] half hearts (two make a whole heart). Returns whole hearts gained.
+  Future<int> grantHalfHearts(int halves) async {
+    if (halves <= 0) return 0;
+    final sum = combineHalves(hadHalf: hasHalfHeart, halves: halves);
+    await _box.put('heart_half', sum.half);
+    final gained = sum.hearts > 0 ? await addHearts(sum.hearts, cap: EconomyConfig.heartsCap) : 0;
+    notifyListeners();
+    return gained;
+  }
+
+  /// Task Sprint pays in half hearts, up to [EconomyConfig.sprintHalvesPerDay] a day.
+  /// Returns how many halves were really paid.
+  Future<int> earnSprintHalves(int wanted, {DateTime? now}) async {
+    final today = bonusDayString(now ?? DateTime.now());
+    final used = (_box.get('sprint_halves_day', defaultValue: '') as String) == today
+        ? (_box.get('sprint_halves_used', defaultValue: 0) as num).toInt()
+        : 0;
+    final pay = wanted.clamp(0, (EconomyConfig.sprintHalvesPerDay - used).clamp(0, EconomyConfig.sprintHalvesPerDay));
+    if (pay <= 0) return 0;
+    await _box.put('sprint_halves_day', today);
+    await _box.put('sprint_halves_used', used + pay);
+    await grantHalfHearts(pay);
+    return pay;
   }
 
   String? _heartsDate;

@@ -6,6 +6,7 @@ import 'sync_identity.dart';
 import 'utils/main_pin_selector.dart';
 import 'utils/title_generator.dart';
 import 'services/bulk_select.dart';
+import 'services/thought_bonus.dart';
 
 class RankingEngine {
   /// When values: 1 Later, 2 Soon, 3 Today
@@ -492,6 +493,26 @@ class ThoughtProvider with ChangeNotifier {
     await DatabaseHelper.instance.insertThought(thought, deviceId: deviceId);
     await loadThoughts();
     return thought;
+  }
+
+  /// "Thought of the day": the first real thought typed each day earns coins and half
+  /// a heart (a bigger prize every 7th day in a row). Returns a friendly line to show,
+  /// or null when there is no prize (already taken today, or not a real thought).
+  Future<String?> claimThoughtOfTheDay(String content, {DateTime? now}) async {
+    final settings = _settings;
+    if (settings == null || !countsAsRealThought(content)) return null;
+    final heartsBefore = settings.hearts;
+    final prize = await settings.takeThoughtBonus(now: now);
+    if (prize == null) return null;
+    final day = bonusDayString(now ?? DateTime.now());
+    try {
+      await DatabaseHelper.instance.awardCoins(
+          amount: prize.coins, reason: 'thought_of_the_day', refId: 'thought_day:$day', idempotencyKey: 'thought_day:$day');
+      await GamificationService.instance.reloadCoinBalance();
+    } catch (_) {
+      // The hearts are already saved; a missed coin write must never block saving a thought.
+    }
+    return thoughtBonusMessage(prize, nowWhole: settings.hearts > heartsBefore);
   }
 
   Future<void> setDueDate(String id, DateTime? due) async {

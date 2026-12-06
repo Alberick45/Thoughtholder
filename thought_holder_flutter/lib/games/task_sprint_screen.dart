@@ -49,12 +49,15 @@ class _TaskSprintScreenState extends State<TaskSprintScreen> {
       playMindSfx(context, MindSfx.win);
       await settings.setGameLevel('task_sprint', settings.gameLevel('task_sprint') + 1);
     }
+    // Real work pays in hearts: a cleared sprint is a whole heart, a part-done one is half.
+    final paid = await settings.earnSprintHalves(cleared ? 2 : 1);
     if (!mounted) return;
+    final heartNote = paid == 0 ? '' : (paid == 1 ? ' +half a heart.' : ' +1 heart.');
     setState(() {
       _picked.clear();
       _result = cleared
-          ? 'Sprint cleared! $done done. Level ${settings.gameLevel('task_sprint')} unlocked.'
-          : '$done of ${ids.length} done. Finish them all to level up.';
+          ? 'Sprint cleared! $done done. Level ${settings.gameLevel('task_sprint')} unlocked.$heartNote'
+          : '$done of ${ids.length} done. Finish them all to level up.$heartNote';
     });
   }
 

@@ -7,6 +7,8 @@ Source of truth is the code; this page says where to look.
 - Every mind game costs 1 heart (`EconomyConfig.heartCostToPlay`). Hearts are shared by all games and refill to 5 daily (cap 10, earned 1 per 5 ideas sorted).
 - Out of hearts, the prompt in `lib/games/games_menu_screen.dart` (`_play`) offers: spend `EconomyConfig.heartCoinCost` (20) coins, sort to earn, or not now. Coins are one shared balance (`GamificationService.spendCoins`), so coins from any game count.
 - Process Lab costs a heart. Task Sprint is free on purpose: the real work is the reward.
+- Hearts come in halves (`SettingsService.grantHalfHearts`; two halves make a heart; `combineHalves` in `lib/services/thought_bonus.dart`).
+- Ways to earn when there is nothing to sort: finish sorted tasks in Task Sprint (`earnSprintHalves`: half a heart for some done, a whole one for a cleared sprint, `EconomyConfig.sprintHalvesPerDay` halves a day), or add a real thought (`ThoughtProvider.claimThoughtOfTheDay`, called from text capture). The thought prize is once a day (5 coins and half a heart), only for a real sentence (`countsAsRealThought`: 3 words, 8 letters), and every 7th day in a row adds a whole heart and 20 coins (`planThoughtBonus`). It cannot be rushed because it is once a day; the streak is the nudge to come back. The out-of-hearts prompt checks for sortable thoughts and, with none, offers Task Sprint and Add a thought instead of Sort.
 
 ## Levels
 - Per-game level lives in `SettingsService.gameLevel(id)` / `setGameLevel(id, level)` (stored as `game_level_<id>`; it only ever goes up).

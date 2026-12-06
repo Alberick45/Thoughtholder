@@ -306,6 +306,7 @@ class _CaptureScreenState extends State<CaptureScreen>
       SoundService.instance.play(SoundEvent.save, settings: settings);
       _textController.clear();
       _prefsBox?.delete('draft_thought_text');
+      final prize = await provider.claimThoughtOfTheDay(text);
 
       if (mounted) {
         nav.goToStream(subTab: 'unsorted');
@@ -313,7 +314,7 @@ class _CaptureScreenState extends State<CaptureScreen>
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              'Saved to Unsorted',
+              prize == null ? 'Saved to Unsorted' : 'Saved to Unsorted.\n$prize',
               style: appFont(color: Colors.amber, fontWeight: FontWeight.bold),
             ),
             backgroundColor: const Color(0xFF141416),

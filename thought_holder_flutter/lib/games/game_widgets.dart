@@ -123,7 +123,10 @@ class HeartsRow extends StatelessWidget {
   final int lives;
   final int max;
   final AppColors colors;
-  const HeartsRow({super.key, required this.lives, required this.max, required this.colors});
+
+  /// A loose half heart, shown as a half-filled heart after the whole ones.
+  final bool half;
+  const HeartsRow({super.key, required this.lives, required this.max, required this.colors, this.half = false});
   @override
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
@@ -131,11 +134,26 @@ class HeartsRow extends StatelessWidget {
           for (var i = 0; i < max; i++)
             Padding(
               padding: const EdgeInsets.only(left: 2),
-              child: Icon(i < lives ? Icons.favorite : Icons.favorite_border,
-                  size: 20, color: i < lives ? colors.bad : colors.line),
+              child: i == lives && half
+                  ? Stack(alignment: Alignment.center, children: [
+                      Icon(Icons.favorite_border, size: 20, color: colors.line),
+                      ClipRect(
+                        clipper: _LeftHalf(),
+                        child: Icon(Icons.favorite, size: 20, color: colors.bad),
+                      ),
+                    ])
+                  : Icon(i < lives ? Icons.favorite : Icons.favorite_border,
+                      size: 20, color: i < lives ? colors.bad : colors.line),
             ),
         ],
       );
+}
+
+class _LeftHalf extends CustomClipper<Rect> {
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width / 2, size.height);
+  @override
+  bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
 }
 
 /// A row of equal segments, e.g. 5 questions in a level.

@@ -43,6 +43,8 @@ void main() {
         .setMockMethodCallHandler((MethodCall c) async => null);
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    // Own database folder, so thoughts from other test files cannot change what the menu offers.
+    await databaseFactory.setDatabasesPath(dir.path);
     Hive.init(dir.path);
     settings = _QuietSettings();
     await settings.init();
@@ -143,6 +145,15 @@ void main() {
     expect(errors.where((e) => !e.contains("overflowed")), isEmpty);
   });
 
+  // The dialog first looks for thoughts to sort, which is real disk work: wait for it.
+  Future<void> untilDialog(WidgetTester tester) async {
+    for (var i = 0; i < 50 && find.text('Out of hearts').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   testWidgets('A mind game uses a heart, and with none left offers Sort', (tester) async {
     await settings.setTriviaLivesRemaining(1);
     final errors = await show(tester, const GamesMenuScreen());
@@ -155,11 +166,28 @@ void main() {
     await tester.pump();
     await show(tester, const GamesMenuScreen());
     await tester.tap(find.text('Pattern Echo'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await untilDialog(tester);
     expect(find.text('Out of hearts'), findsOneWidget);
-    expect(find.text('Sort to earn'), findsOneWidget);
+    // Nothing to sort yet: offer the honest ways to earn instead.
+    expect(find.text('Sort to earn'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Task Sprint'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Add a thought'), findsOneWidget);
     expect(find.text('Use ${EconomyConfig.heartCoinCost} coins'), findsOneWidget); // coins from any game work too
     expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(errors.where((e) => !e.contains('overflowed')), isEmpty);
+  });
+
+  testWidgets('With something to sort, the out-of-hearts dialog offers Sort to earn', (tester) async {
+    await settings.setTriviaLivesRemaining(0);
+    await tester.runAsync(() => ThoughtProvider().addThought('Call the dentist tomorrow morning', 'thought'));
+    final errors = await show(tester, const GamesMenuScreen());
+    await tester.tap(find.text('Pattern Echo'));
+    await untilDialog(tester);
+    expect(find.text('Out of hearts'), findsOneWidget);
+    expect(find.text('Sort to earn'), findsOneWidget);
+    expect(find.text('Add a thought'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(errors.where((e) => !e.contains('overflowed')), isEmpty);

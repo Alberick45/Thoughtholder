@@ -10,6 +10,7 @@ plain and true. Start a new section for each version; never add to an old one.
 - Program with blocks, Python or Arduino C. Use if, else and repeat until once you fit the Sensor in the Garage
 - Robot Missions has a tilted 3D view with raised walls, crates, bins and a robot that shows its parts. Switch between 3D and 2D, and turn the board with one tap
 - Every run is scored: time plus 0.6 per block plus the cost of parts. Lower is better, and each level shows a reference run to beat. Scores are kept on your device
+- Hearts when you have no thoughts yet: add a thought a day to earn 5 coins and half a heart (two halves make a heart), with a bigger prize on every 7th day in a row. Finishing tasks in Task Sprint now pays too: half a heart for some done, a whole heart for a cleared sprint, up to 2 hearts a day. When there is nothing to sort, the out-of-hearts message points to these instead of Sort
 
 ## 1.7.4
 

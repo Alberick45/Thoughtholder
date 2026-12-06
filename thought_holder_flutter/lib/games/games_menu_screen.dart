@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../services/economy_config.dart';
 import '../services/gamification_service.dart';
+import '../navigation_service.dart';
+import '../services/thought_bonus.dart';
 import '../services/trivia_progress_service.dart';
+import 'sort_game_service.dart';
 import '../settings_service.dart';
 import 'algorithm_logic.dart' show algorithmLevelCount;
 import 'algorithm_quest_screen.dart';
@@ -69,6 +72,10 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
       final colors = AppColors.of(settings.theme);
       final game = GamificationService.instance;
       final cost = EconomyConfig.heartCoinCost;
+      // With nothing waiting to be sorted, "sort to earn" leads nowhere, so offer the honest routes.
+      final nothingToSort = (await SortGameService.instance.pickBatch(size: 1)).isEmpty;
+      if (!mounted) return;
+      final bonusTaken = settings.thoughtBonusDay == bonusDayString(DateTime.now());
       final choice = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -79,12 +86,20 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
             Text('Out of hearts', style: appFont(color: colors.text, fontWeight: FontWeight.w800, fontSize: 18)),
           ]),
           content: Text(
-            'Every game uses hearts. Spend $cost coins (earned in any game) to play now, or sort ${EconomyConfig.sortedPerHeart} ideas to earn a heart. A fresh set arrives tomorrow.\nYou have ${game.coinBalance} coins.',
+            nothingToSort
+                ? 'Every game uses hearts. You have no thoughts waiting to be sorted, so here are the ways to earn: finish tasks in Task Sprint (half to a whole heart), '
+                    '${bonusTaken ? 'and add a thought tomorrow (+${ThoughtBonusRules.dailyCoins} coins and half a heart, more every 7th day in a row)' : 'or add a thought today (+${ThoughtBonusRules.dailyCoins} coins and half a heart, more every 7th day in a row)'}. '
+                    'Or spend $cost coins. A fresh set of hearts arrives tomorrow.\nYou have ${game.coinBalance} coins.'
+                : 'Every game uses hearts. Spend $cost coins (earned in any game) to play now, or sort ${EconomyConfig.sortedPerHeart} ideas to earn a heart. A fresh set arrives tomorrow.\nYou have ${game.coinBalance} coins.',
             style: appFont(color: colors.mute, fontSize: 14, height: 1.4),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, 'no'), child: const Text('Not now')),
-            OutlinedButton(onPressed: () => Navigator.pop(ctx, 'sort'), child: const Text('Sort to earn')),
+            if (nothingToSort) ...[
+              OutlinedButton(onPressed: () => Navigator.pop(ctx, 'sprint'), child: const Text('Task Sprint')),
+              if (!bonusTaken) OutlinedButton(onPressed: () => Navigator.pop(ctx, 'add'), child: const Text('Add a thought')),
+            ] else
+              OutlinedButton(onPressed: () => Navigator.pop(ctx, 'sort'), child: const Text('Sort to earn')),
             FilledButton(
               onPressed: game.coinBalance >= cost ? () => Navigator.pop(ctx, 'coins') : null,
               child: Text('Use $cost coins'),
@@ -95,6 +110,10 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
       if (!mounted) return;
       if (choice == 'sort') {
         await _open(const SortGameScreen());
+      } else if (choice == 'sprint') {
+        await _open(const TaskSprintScreen());
+      } else if (choice == 'add') {
+        context.read<NavigationNotifier>().goToCapture();
       } else if (choice == 'coins') {
         final paid = await game.spendCoins(cost, 'heart_purchase',
             refId: 'heart:${DateTime.now().millisecondsSinceEpoch}');
@@ -189,7 +208,7 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                 padding: const EdgeInsets.only(top: 8, left: 4, right: 4),
                 child: Text(
                   'How it works: a heart lets you play a game. Sort ${EconomyConfig.sortedPerHeart} ideas to earn one, '
-                  'or spend ${EconomyConfig.heartCoinCost} coins. Task Sprint is always free.',
+                  'finish tasks in Task Sprint, add a thought a day (+half a heart), or spend ${EconomyConfig.heartCoinCost} coins. Task Sprint is always free.',
                   style: appFont(color: colors.mute, fontSize: 12, height: 1.35),
                 ),
               ),
@@ -307,10 +326,14 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                 style: appFont(color: colors.text, fontWeight: FontWeight.bold, fontSize: 14)),
             const SizedBox(height: 6),
             Row(children: [
-              HeartsRow(lives: hearts, max: hearts > EconomyConfig.livesPerDay ? hearts : EconomyConfig.livesPerDay, colors: colors),
+              HeartsRow(
+                  lives: hearts,
+                  max: hearts > EconomyConfig.livesPerDay ? hearts : EconomyConfig.livesPerDay,
+                  half: context.read<SettingsService>().hasHalfHeart,
+                  colors: colors),
               const SizedBox(width: 8),
               Flexible(
-                child: Text('Hearts for all games. Sort to earn more.',
+                child: Text('Hearts for all games. Sort, finish tasks or add a thought to earn more.',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: appFont(color: colors.mute, fontSize: 11)),
