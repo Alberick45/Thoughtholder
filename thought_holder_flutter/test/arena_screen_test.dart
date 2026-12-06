@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:thought_holder_flutter/games/arena/arena_board_iso.dart';
 import 'package:thought_holder_flutter/games/arena/arena_screen.dart';
 import 'package:thought_holder_flutter/settings_service.dart';
 import 'package:thought_holder_flutter/thought_provider.dart';
@@ -43,6 +44,16 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 200));
   }
+
+  // Saving a setting is real disk work, which needs real time: wait until the screen shows the result.
+  Future<void> settleUntil(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 60 && !done(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> settle(WidgetTester tester) => settleUntil(tester, () => false);
 
   testWidgets('narrow phone: no overflow, level bar and bottom bar show', (tester) async {
     await open(tester, 320);
@@ -85,6 +96,23 @@ void main() {
     await tester.enterText(find.byType(TextField), 'forwad(2)');
     await tester.pump();
     expect(find.textContaining('Did you mean forward'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('3D is the default; the 2D switch and the turn button work, with no overflow', (tester) async {
+    await open(tester, 360);
+    expect(find.byType(ArenaBoardIso), findsOneWidget);
+    await tester.tap(find.byTooltip('Turn the board'));
+    await tester.pump();
+    expect(find.byType(ArenaBoardIso), findsOneWidget);
+    await tester.tap(find.text('2D'));
+    await settleUntil(tester, () => find.byType(ArenaBoardIso).evaluate().isEmpty);
+    expect(find.byType(ArenaBoardIso), findsNothing);
+    await tester.tap(find.text('3D'));
+    await settleUntil(tester, () => find.byType(ArenaBoardIso).evaluate().isNotEmpty);
+    expect(find.byType(ArenaBoardIso), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(tester.takeException(), isNull);

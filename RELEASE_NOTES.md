@@ -8,6 +8,7 @@ plain and true. Start a new section for each version; never add to an old one.
 
 - New game: Robot Missions. Program a little vehicle to carry water, sort rubbish, push crates and build a wall. 111 levels in five groups (Training, Village, Building Yard, Town, Megacity), all open from the start
 - Program with blocks, Python or Arduino C. Use if, else and repeat until once you fit the Sensor in the Garage
+- Robot Missions has a tilted 3D view with raised walls, crates, bins and a robot that shows its parts. Switch between 3D and 2D, and turn the board with one tap
 - Every run is scored: time plus 0.6 per block plus the cost of parts. Lower is better, and each level shows a reference run to beat. Scores are kept on your device
 
 ## 1.7.4

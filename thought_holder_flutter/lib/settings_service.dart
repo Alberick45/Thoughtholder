@@ -980,6 +980,15 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Robot Missions board: tilted 3D look (default) or flat 2D.
+  bool get arenaView3d => _box.get('arena_view_3d', defaultValue: true) as bool;
+  Future<void> setArenaView3d(bool on) async {
+    // Hive keeps the value in memory straight away, so the screen can switch now and the file catches up.
+    final saving = _box.put('arena_view_3d', on);
+    notifyListeners();
+    await saving;
+  }
+
   /// The level the player was on, so they come back to it.
   String get arenaLevelId => _box.get('arena_level', defaultValue: 'l1') as String;
   Future<void> setArenaLevelId(String id) => _box.put('arena_level', id);

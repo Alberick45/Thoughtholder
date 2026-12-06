@@ -7,6 +7,7 @@ import '../../settings_service.dart';
 import '../mind_sfx.dart';
 import '../progress_widgets.dart';
 import 'arena_board.dart';
+import 'arena_board_iso.dart';
 import 'arena_campaign.dart';
 import 'arena_engine.dart';
 import 'arena_lang.dart';
@@ -50,6 +51,7 @@ class _ArenaScreenState extends State<ArenaScreen> {
   bool _running = false;
   int _speed = 1;
   String _note = '';
+  int _turns = 0; // quarter turns of the 3D view
   bool _solvedNow = false;
   bool _newBest = false;
 
@@ -297,9 +299,12 @@ class _ArenaScreenState extends State<ArenaScreen> {
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
-                  child: ArenaBoard(level: lv, frame: frame, vehicle: vehicle, colors: colors),
+                  child: settings.arenaView3d
+                      ? ArenaBoardIso(level: lv, frame: frame, vehicle: vehicle, turns: _turns)
+                      : ArenaBoard(level: lv, frame: frame, vehicle: vehicle, colors: colors),
                 ),
               ),
+              _viewBar(colors, settings),
               const SizedBox(height: 4),
               _legend(colors),
               const SizedBox(height: 12),
@@ -424,6 +429,21 @@ class _ArenaScreenState extends State<ArenaScreen> {
         ),
       ),
     );
+  }
+
+  Widget _viewBar(AppColors colors, SettingsService settings) {
+    final is3d = settings.arenaView3d;
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      ChoiceChip(label: const Text('3D'), selected: is3d, onSelected: (_) => settings.setArenaView3d(true)),
+      const SizedBox(width: 8),
+      ChoiceChip(label: const Text('2D'), selected: !is3d, onSelected: (_) => settings.setArenaView3d(false)),
+      // Always there (disabled in 2D) so nothing jumps when you switch.
+      IconButton(
+        tooltip: 'Turn the board',
+        onPressed: is3d ? () => setState(() => _turns = (_turns + 1) % 4) : null,
+        icon: const Icon(Icons.rotate_90_degrees_cw_rounded),
+      ),
+    ]);
   }
 
   Widget _legend(AppColors colors) {
