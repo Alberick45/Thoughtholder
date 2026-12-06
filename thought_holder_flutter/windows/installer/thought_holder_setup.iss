@@ -89,6 +89,27 @@ begin
   end;
 end;
 
+{ ThoughtHolder keeps running in the tray when its window is closed, so the
+  installer's polite "please close" request never makes it quit. Ask it to close
+  first, then stop it, so files can be replaced and the update never gets stuck. }
+procedure StopRunningApp();
+var
+  ResultCode: Integer;
+  TaskKill: String;
+begin
+  TaskKill := ExpandConstant('{sys}\taskkill.exe');
+  Exec(TaskKill, '/IM {#MyAppExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1500);
+  Exec(TaskKill, '/F /IM {#MyAppExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopRunningApp();
+  Result := '';
+end;
+
 function InitializeSetup(): Boolean;
 var
   OldPath: String;

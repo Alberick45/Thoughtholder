@@ -6,6 +6,7 @@ plain and true. Start a new section for each version; never add to an old one.
 
 ## 1.7.4
 
+- Windows: installing an update no longer gets stuck on "Setup was unable to automatically close all applications" when ThoughtHolder is still running in the tray
 - Select several ideas at once: in a bucket, tap the tick-list button, choose ideas, then move them to another bucket or to Trash together. Undo puts them back
 - Today: when the day falls apart, "Too much? Keep the first, move the rest" keeps your first task and moves the others to tomorrow morning. Undo brings them back
 - Beta testing is real now: switch on Get beta versions to receive test builds before everyone else, and use Tell the team how it feels to say what you think. Your thoughts are never sent
