@@ -39,9 +39,11 @@ line if they want. Nothing from their thoughts is attached; only that note,
 the app version and the device type.
 
 Feedback goes to the address in `BetaFeedbackConfig.feedbackEmail`
-(`lib/services/beta_feedback.dart`). **Set it once** to a private inbox (not a
-public GitHub issue, which everyone could read). While it is empty the app
-copies the note so the tester can paste it wherever you ask.
+(`lib/services/beta_feedback.dart`). It is a private inbox (not a public GitHub
+issue, which everyone could read). Note the address is in the source code, so it
+is visible to anyone who reads the public repo. To change it, edit that one line
+and ship a new beta. If it is ever empty, the app copies the note so the tester
+can paste it wherever you ask.
 Every note is also kept on the tester's phone (last 50), so a failed send loses nothing.
 
 ## Promoting a beta to everyone

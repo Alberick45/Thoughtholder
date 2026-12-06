@@ -12,7 +12,7 @@ class BetaFeedbackConfig {
   /// then copies the message so the tester can paste it wherever you ask.
   /// A private inbox keeps feedback between testers and the team (a public
   /// GitHub issue would be visible to everyone).
-  static const String feedbackEmail = '';
+  static const String feedbackEmail = 'albertbaidenamissah@proton.me';
 
   static const String subjectPrefix = '[ThoughtHolder beta]';
 
