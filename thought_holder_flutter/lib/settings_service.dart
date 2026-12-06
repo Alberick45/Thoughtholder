@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'games/player_progress.dart';
 import 'services/gamification_service.dart';
 import 'dart:io';
@@ -943,6 +944,45 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
     await persistSnoozes(m);
   }
+
+  // --- Robot Missions: best score (lower is better) per level, and fitted parts ---
+  Map<String, double>? _arenaBest;
+  Map<String, double> get arenaBests {
+    if (_arenaBest != null) return _arenaBest!;
+    try {
+      final raw = jsonDecode(_box.get('arena_best_json', defaultValue: '{}') as String) as Map<String, dynamic>;
+      _arenaBest = {for (final e in raw.entries) e.key: (e.value as num).toDouble()};
+    } catch (_) {
+      _arenaBest = {};
+    }
+    return _arenaBest!;
+  }
+
+  double? arenaBest(String levelId) => arenaBests[levelId];
+  int get arenaClearedCount => arenaBests.length;
+
+  /// Keeps the lowest score for a level. Returns true when it is a new best.
+  Future<bool> recordArenaScore(String levelId, double score) async {
+    final best = arenaBest(levelId);
+    final isNew = best == null || score < best;
+    if (isNew) {
+      arenaBests[levelId] = score;
+      await _box.put('arena_best_json', jsonEncode(arenaBests));
+    }
+    await recordGameScore('robot_arena', arenaClearedCount);
+    notifyListeners();
+    return isNew;
+  }
+
+  List<String> get arenaParts => List<String>.from((_box.get('arena_parts', defaultValue: <String>[]) as List).map((e) => e.toString()));
+  Future<void> setArenaParts(List<String> parts) async {
+    await _box.put('arena_parts', parts);
+    notifyListeners();
+  }
+
+  /// The level the player was on, so they come back to it.
+  String get arenaLevelId => _box.get('arena_level', defaultValue: 'l1') as String;
+  Future<void> setArenaLevelId(String id) => _box.put('arena_level', id);
 
   // --- Best scores for the mind games (in memory first, disk in the background) ---
   final Map<String, int> _gameBest = {};

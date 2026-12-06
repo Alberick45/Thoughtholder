@@ -19,6 +19,7 @@ If it cannot, hide it behind Settings or remove it. Add new features to this tab
 | Reminders and nudges | Focus / Done | Bring the person back |
 | Daily goal, XP, coins, achievements | Done | Reward finishing |
 | Brain games, hearts | Reward for Sort | Hearts are earned by sorting; games rest the mind |
+| Robot Missions | Make it doable (practice) | Breaking a job into steps, loops and checks is the same skill as planning real work |
 | Task Sprint | Focus + reward | Real tasks as a game |
 | Process Lab | Make it doable | Practise breaking a process into steps |
 | Help (? / F1) | All | Anyone can ask "where am I, what now?" |

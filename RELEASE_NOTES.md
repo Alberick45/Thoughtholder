@@ -4,6 +4,12 @@ One section per version, newest first. The app shows only the section for the
 version being released, and only lines starting with "- ". Keep each one short,
 plain and true. Start a new section for each version; never add to an old one.
 
+## 1.7.5
+
+- New game: Robot Missions. Program a little vehicle to carry water, sort rubbish, push crates and build a wall. 111 levels in five groups (Training, Village, Building Yard, Town, Megacity), all open from the start
+- Program with blocks, Python or Arduino C. Use if, else and repeat until once you fit the Sensor in the Garage
+- Every run is scored: time plus 0.6 per block plus the cost of parts. Lower is better, and each level shows a reference run to beat. Scores are kept on your device
+
 ## 1.7.4
 
 - Windows: installing an update no longer gets stuck on "Setup was unable to automatically close all applications" when ThoughtHolder is still running in the tray

@@ -7,6 +7,8 @@ import '../services/trivia_progress_service.dart';
 import '../settings_service.dart';
 import 'algorithm_logic.dart' show algorithmLevelCount;
 import 'algorithm_quest_screen.dart';
+import 'arena/arena_campaign.dart' show arenaLevelCount;
+import 'arena/arena_screen.dart';
 import 'block_stack_game.dart';
 import 'game_widgets.dart';
 import 'progress_widgets.dart';
@@ -250,6 +252,12 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                     status: settings.gameBest('algorithm_quest') > 0
                         ? 'Level ${settings.gameBest('algorithm_quest')} of $algorithmLevelCount cleared'
                         : 'Not played yet',
+                    costsHeart: true),
+                tile(Icons.precision_manufacturing_rounded, 'Robot Missions', '111 jobs: carry, sort, push, build. Blocks, Python or C',
+                    const Color(0xFF42A5F5), const ArenaScreen(),
+                    status: settings.arenaClearedCount > 0
+                        ? '${settings.arenaClearedCount} of $arenaLevelCount cleared'
+                        : 'New  •  111 levels',
                     costsHeart: true),
                 tile(Icons.account_tree_rounded, 'Process Lab', 'Describe a process, see it, tweak it',
                     const Color(0xFFFF8A65), const ProcessLabScreen(),

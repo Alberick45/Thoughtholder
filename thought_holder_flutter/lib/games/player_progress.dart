@@ -21,6 +21,7 @@ const gameInfo = <String, ({String name, String unit})>{
   'fast_fingers': (name: 'Fast Fingers', unit: 'hits'),
   'odd_letter': (name: 'Odd Letter', unit: 'found'),
   'algorithm_quest': (name: 'Algorithm Quest', unit: 'levels cleared'),
+  'robot_arena': (name: 'Robot Missions', unit: 'levels cleared'),
   'empathy': (name: 'Walk in Their Shoes', unit: 'right'),
   'process_lab': (name: 'Process Lab', unit: 'steps designed'),
   'task_sprint': (name: 'Task Sprint', unit: 'tasks done'),
@@ -54,6 +55,8 @@ int xpFor(String gameId, int score) {
       return base + min(40, s * 3);
     case 'task_sprint':
       return base + min(40, s * 8);
+    case 'robot_arena':
+      return base + min(40, s ~/ 2); // score is how many levels are cleared
     case 'algorithm_quest':
       return base + min(40, s * 5); // score is the level just cleared
     default:

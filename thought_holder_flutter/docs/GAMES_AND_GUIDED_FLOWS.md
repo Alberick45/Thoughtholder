@@ -13,6 +13,12 @@ Source of truth is the code; this page says where to look.
 - Quiz games (`lib/games/quiz_game_screen.dart`): a round clears at 7 in 10 right (Quick Math: `12 + 3*(level-1)` right in 60s). Clearing unlocks the next level; missing it replays the same level. Builders in `lib/games/brain_logic.dart` take `{int level = 1}`; level moves a window along an easy-to-hard ordered bank (`_pickForLevel`).
 - Algorithm Quest (`lib/games/algorithm_logic.dart`): 8 hand-made levels, then `_generatedLevel(n)` makes a maze from the level number using breadth-first search, so every level is solvable (tested). `algorithmLevelCount` is 40.
 - Task Sprint (`lib/games/task_sprint_screen.dart`): `sprintGoal(level)` tasks to pick (2 up to 6). All done = level up.
+- Robot Missions (`lib/games/arena/`): program a vehicle on a grid. Pure logic is separate from screens so it is all tested.
+  - `arena_engine.dart`: the simulator. Actions, parts (Gripper +0.5, Plow +0.8, Sensor +1.0, Turbo +2.0), conditions, limits (150 blocks, depth 6, 9000 loop turns, 1800 actions). Score = time + 0.6 x blocks + parts, lower is better.
+  - `arena_campaign.dart`: 11 Training levels by hand, then 100 made-up levels in four districts of 25 (five stages of five; the number of jobs rises each stage). Built from the level number, so everyone sees the same level.
+  - `arena_planner.dart`: proves each level can be solved and makes its reference ("par") program. A test checks all 111 levels.
+  - `arena_lang.dart`: Python and Arduino C parsers. Typed text is never run; it becomes the same block tree, or an error with a line number and a suggestion.
+  - Scores are stored on the device only (`SettingsService.arenaBest`). There is no online leaderboard.
 
 ## Process Lab
 - Logic and the AI call: `lib/games/process_lab_logic.dart`. Screen: `lib/games/process_lab_screen.dart`.
