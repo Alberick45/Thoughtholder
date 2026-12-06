@@ -141,6 +141,8 @@ void main() {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
       tempDir = await Directory.systemTemp.createTemp('th_focus_test_');
+      // Own database folder: test files run side by side and must not share one database file.
+      await databaseFactory.setDatabasesPath(tempDir.path);
       Hive.init(tempDir.path);
       settings = _TestSettings();
       await settings.init();
