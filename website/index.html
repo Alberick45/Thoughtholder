@@ -99,7 +99,29 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 12px;
       padding: 18px 0;
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Phones: the wide spaced-out wordmark plus two buttons must fit one row. */
+    @media(max-width: 600px) {
+      .logo {
+        letter-spacing: .1em;
+        font-size: .95rem;
+        gap: 8px;
+      }
+
+      .nav-actions .btn {
+        padding: 8px 12px !important;
+        font-size: .8rem !important;
+      }
     }
 
     .logo {
@@ -934,7 +956,7 @@
         <img class="logo-icon" src="icon.png" alt="Thoughtholder logo" width="32" height="32">
         <span>THOUGHTHOLDER</span>
       </a>
-      <div style="display:flex;gap:10px;align-items:center">
+      <div class="nav-actions">
         <a class="btn ghost" href="#feedback" style="padding:8px 14px;font-size:0.85rem">Feedback</a>
         <a class="btn" href="#download" style="padding:8px 16px;font-size:0.85rem">Download</a>
       </div>
