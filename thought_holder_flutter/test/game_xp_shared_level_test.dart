@@ -55,8 +55,15 @@ void main() {
     expect(g.awardGameXp('quick_math', 30).xp, 0);
 
     // It is saved: a fresh read of the database holds the new total.
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    final rows = await db.query('gamification_meta', where: 'key = ?', whereArgs: ['total_xp']);
-    expect(rows.single['value'], '${700 + EconomyConfig.gameDailyXpCap}');
+    // The saves run in the background, so wait for them (a slow machine needs longer than 300 ms).
+    final want = '${700 + EconomyConfig.gameDailyXpCap}';
+    Object? saved;
+    for (var i = 0; i < 50; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final rows = await db.query('gamification_meta', where: 'key = ?', whereArgs: ['total_xp']);
+      saved = rows.single['value'];
+      if (saved == want) break;
+    }
+    expect(saved, want);
   });
 }
