@@ -77,7 +77,7 @@ jobs:
       - name: Name the failed tests
         if: failure()
         working-directory: ./thought_holder_flutter
-        run: grep -F -B14 "[E]" test.log | grep -Ev "google_fonts|fonts.gstatic" | head -60 | sed "s/^/::error::/" || true
+        run: (grep -E "^ *(Expected|Actual|Which):" test.log; grep -F -B14 "[E]" test.log) | grep -Ev "google_fonts|fonts.gstatic" | head -60 | sed "s/^/::error::/" || true
 
   build-android:
     name: Build Android APK

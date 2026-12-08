@@ -8,6 +8,7 @@ import '../services/thought_bonus.dart';
 import '../services/trivia_progress_service.dart';
 import 'sort_game_service.dart';
 import '../settings_service.dart';
+import '../thought_provider.dart';
 import 'algorithm_logic.dart' show algorithmLevelCount;
 import 'algorithm_quest_screen.dart';
 import 'arena/arena_campaign.dart' show arenaLevelCount;
@@ -74,10 +75,15 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
       final cost = EconomyConfig.heartCoinCost;
       // With nothing waiting to be sorted, "sort to earn" leads nowhere, so offer the honest routes.
       // If the look-up fails for any reason, fall back to the plain prompt rather than show nothing.
-      var nothingToSort = false;
+      // The database answer is exact (it knows about the cooldown); if it is slow or fails, use the
+      // thoughts already loaded in memory so the prompt always appears.
+      final provider = context.read<ThoughtProvider>();
+      bool nothingToSort;
       try {
-        nothingToSort = (await SortGameService.instance.pickBatch(size: 1)).isEmpty;
-      } catch (_) {}
+        nothingToSort = (await SortGameService.instance.pickBatch(size: 1).timeout(const Duration(seconds: 2))).isEmpty;
+      } catch (_) {
+        nothingToSort = provider.unsortedThoughts.isEmpty;
+      }
       if (!mounted) return;
       final bonusTaken = settings.thoughtBonusDay == bonusDayString(DateTime.now());
       final choice = await showDialog<String>(
