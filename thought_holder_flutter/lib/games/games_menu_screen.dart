@@ -73,7 +73,11 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
       final game = GamificationService.instance;
       final cost = EconomyConfig.heartCoinCost;
       // With nothing waiting to be sorted, "sort to earn" leads nowhere, so offer the honest routes.
-      final nothingToSort = (await SortGameService.instance.pickBatch(size: 1)).isEmpty;
+      // If the look-up fails for any reason, fall back to the plain prompt rather than show nothing.
+      var nothingToSort = false;
+      try {
+        nothingToSort = (await SortGameService.instance.pickBatch(size: 1)).isEmpty;
+      } catch (_) {}
       if (!mounted) return;
       final bonusTaken = settings.thoughtBonusDay == bonusDayString(DateTime.now());
       final choice = await showDialog<String>(

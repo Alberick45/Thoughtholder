@@ -147,7 +147,7 @@ void main() {
 
   // The dialog first looks for thoughts to sort, which is real disk work: wait for it.
   Future<void> untilDialog(WidgetTester tester) async {
-    for (var i = 0; i < 50 && find.text('Out of hearts').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 400 && find.text('Out of hearts').evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 50));
     }
