@@ -101,7 +101,10 @@ class _MusicSheetState extends State<MusicSheet> {
     setState(() {
       _tracks = merged;
       _scanning = false;
-      _status = found.isEmpty ? 'No songs found there.' : 'Found ${found.length} songs. ${merged.length} in your library.';
+      final where = roots.map((r) => r.replaceAll('\\', '/').split('/').last).toSet().join(', ');
+      _status = found.isEmpty
+          ? 'No songs in: $where. Use Add folder for another place.'
+          : 'Found ${found.length} in: $where. ${merged.length} in your library.';
     });
   }
 
@@ -112,7 +115,18 @@ class _MusicSheetState extends State<MusicSheet> {
       isAndroid: Platform.isAndroid,
       env: Platform.environment,
     );
-    return {...defaults, ...saved}.toList();
+    // A memory card shows up as its own folder under /storage, with its own Music folder.
+    final cards = <String>[];
+    if (Platform.isAndroid) {
+      try {
+        for (final e in Directory('/storage').listSync(followLinks: false)) {
+          final name = e.path.split('/').last;
+          if (name == 'emulated' || name == 'self') continue;
+          cards.add('${e.path}/Music');
+        }
+      } catch (_) {}
+    }
+    return {...defaults, ...cards, ...saved}.toList();
   }
 
   Future<void> _addFolder() async {

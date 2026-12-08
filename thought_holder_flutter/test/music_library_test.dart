@@ -76,6 +76,7 @@ void main() {
     expect(defaultMusicRoots(isWindows: true, isAndroid: false, env: {'USERPROFILE': r'C:\Users\A'}),
         [r'C:\Users\A\Music', r'C:\Users\A\Downloads']);
     expect(defaultMusicRoots(isWindows: false, isAndroid: true), contains('/storage/emulated/0/Music'));
+    expect(defaultMusicRoots(isWindows: false, isAndroid: true), containsAll(['/storage/emulated/0/Podcasts', '/storage/emulated/0/Audiobooks']));
     expect(defaultMusicRoots(isWindows: true, isAndroid: false), isEmpty);
   });
 

@@ -152,7 +152,15 @@ List<String> defaultMusicRoots({required bool isWindows, required bool isAndroid
     final home = env['USERPROFILE'];
     return home == null || home.isEmpty ? const [] : ['$home\\Music', '$home\\Downloads'];
   }
-  if (isAndroid) return const ['/storage/emulated/0/Music', '/storage/emulated/0/Download'];
+  if (isAndroid) {
+    return const [
+      '/storage/emulated/0/Music',
+      '/storage/emulated/0/Download',
+      '/storage/emulated/0/Podcasts',
+      '/storage/emulated/0/Audiobooks',
+      '/storage/emulated/0/Sounds',
+    ];
+  }
   final home = env['HOME'];
   return home == null || home.isEmpty ? const [] : ['$home/Music'];
 }

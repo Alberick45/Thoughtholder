@@ -6,6 +6,7 @@ plain and true. Start a new section for each version; never add to an old one.
 
 ## 1.7.6
 
+- Music: a song that cannot be played now says so (and moves to the next one) instead of showing "playing" in silence. The scan also looks in Podcasts, Audiobooks, Sounds and a memory card, and tells you which folders it searched
 - Today: the "Back again" label on a task whose snooze ended can now be tapped to clear it. Before, it stayed on the task until you finished it and tapping did nothing
 
 ## 1.7.5

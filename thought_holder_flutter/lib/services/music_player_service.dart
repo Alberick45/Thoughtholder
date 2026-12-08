@@ -26,14 +26,65 @@ class MusicPlayerService extends ChangeNotifier {
   bool get repeat => _repeat;
   String? get error => _error;
 
+  StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<String>? _logSub;
+  StreamSubscription<Duration>? _posSub;
+  Timer? _watchdog;
+  bool _heardSound = false; // the position moved: audio really started
+  int _failedInARow = 0;
+
+  /// How long a song may take to start before we say it cannot be played.
+  static const Duration startTimeout = Duration(seconds: 5);
+
   AudioPlayer _ensure() {
     var p = _player;
     if (p == null) {
       p = AudioPlayer();
       _player = p;
       _doneSub = p.onPlayerComplete.listen((_) => next());
+      // Follow what the engine really does, so "playing" is never just a hope.
+      _stateSub = p.onPlayerStateChanged.listen((s) {
+        final now = s == PlayerState.playing;
+        if (now != _playing && s != PlayerState.completed) {
+          _playing = now;
+          notifyListeners();
+        }
+      });
+      _posSub = p.onPositionChanged.listen((pos) {
+        if (pos > Duration.zero && !_heardSound) {
+          _heardSound = true;
+          _failedInARow = 0;
+          _watchdog?.cancel();
+        }
+      });
+      // Playback problems after the file opened (an unsupported codec, say) arrive here as errors.
+      _logSub = p.onLog.listen((_) {}, onError: (Object e) => _songFailed('${current?.title ?? 'This song'} could not be played: $e'));
     }
     return p;
+  }
+
+  /// A song did not play. Say so plainly, and move on to the next one rather than sit silent.
+  void _songFailed(String message) {
+    _watchdog?.cancel();
+    final t = current;
+    _error = t == null ? message : 'No sound from "${t.title}" (${_ext(t.path)}). This phone could not play it.';
+    _playing = false;
+    _failedInARow++;
+    notifyListeners();
+    if (_failedInARow < _queue.length) {
+      final n = nextIndex(_index, _queue.length, repeat: _repeat);
+      if (n != null) {
+        _index = n;
+        unawaited(_playCurrent(keepError: true));
+        return;
+      }
+    }
+    unawaited(_player?.stop());
+  }
+
+  static String _ext(String path) {
+    final dot = path.lastIndexOf('.');
+    return dot < 0 ? 'unknown type' : path.substring(dot + 1).toLowerCase();
   }
 
   /// Starts [tracks] from [start]. Missing files are skipped, never fatal.
@@ -44,10 +95,15 @@ class MusicPlayerService extends ChangeNotifier {
     await _playCurrent();
   }
 
-  Future<void> _playCurrent({int skipped = 0}) async {
+  Future<void> _playCurrent({int skipped = 0, bool keepError = false}) async {
     final t = current;
     if (t == null) return;
-    _error = null;
+    if (!keepError) {
+      _error = null;
+      _failedInARow = 0;
+    }
+    _heardSound = false;
+    _watchdog?.cancel();
     if (!File(t.path).existsSync()) {
       _error = '"${t.title}" is no longer on this device';
       notifyListeners();
@@ -67,10 +123,22 @@ class MusicPlayerService extends ChangeNotifier {
     }
     try {
       await _ensure().play(DeviceFileSource(t.path));
-      _playing = true;
+      // Asked to play is not the same as playing: if the position never moves, the song is silent.
+      _watchdog = Timer(startTimeout, () async {
+        if (_heardSound || !_playing) return;
+        Duration? pos;
+        try {
+          pos = await _player?.getCurrentPosition();
+        } catch (_) {}
+        if (pos != null && pos > Duration.zero) {
+          _heardSound = true; // the events were missed, but the song is moving
+          return;
+        }
+        if (!_heardSound && _playing) _songFailed('silent');
+      });
     } catch (_) {
-      _playing = false;
-      _error = 'Could not play "${t.title}"';
+      _songFailed('open failed');
+      return;
     }
     notifyListeners();
   }
@@ -111,6 +179,7 @@ class MusicPlayerService extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _watchdog?.cancel();
     await _player?.stop();
     _playing = false;
     notifyListeners();
@@ -118,6 +187,10 @@ class MusicPlayerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _watchdog?.cancel();
+    _stateSub?.cancel();
+    _logSub?.cancel();
+    _posSub?.cancel();
     _doneSub?.cancel();
     _player?.dispose();
     super.dispose();
