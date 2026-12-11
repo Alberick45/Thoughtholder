@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Thoughtholder · Admin</title>
+  <link rel="icon" type="image/png" href="../icon.png">
+  <style>
+    :root { --bg:#161618; --surface:#222126; --text:#F4F1E6; --muted:#A3A2AB; --line:#35343B; --gold:#E3B71E; --safe:#43D39A; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .wrap { max-width:1040px; margin:0 auto; padding:24px 16px 60px; }
+    h1 { font-size:1.4rem; margin:0; } h2 { font-size:1rem; margin:0 0 12px; color:var(--gold); }
+    .muted { color:var(--muted); font-size:.88rem; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; }
+    button, select { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text); padding:9px 14px; cursor:pointer; }
+    button.primary { background:var(--gold); color:#161618; border-color:var(--gold); font-weight:700; }
+    input { font:inherit; width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line); background:#161618; color:var(--text); }
+    #login { max-width:360px; margin:16vh auto 0; display:grid; gap:12px; }
+    #err { color:#ff7a7a; min-height:1.2em; font-size:.9rem; }
+    header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+    .kpi b { display:block; font-size:1.9rem; margin-top:4px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; margin-top:16px; }
+    .bars { display:flex; align-items:flex-end; gap:2px; height:140px; }
+    .bars div { flex:1; background:var(--gold); border-radius:3px 3px 0 0; min-height:2px; opacity:.9; }
+    .bars div:hover { opacity:1; }
+    .axis { display:flex; justify-content:space-between; margin-top:6px; }
+    .list { display:grid; gap:7px; }
+    .item { position:relative; display:flex; justify-content:space-between; gap:10px; padding:6px 8px; border-radius:8px; overflow:hidden; font-size:.92rem; }
+    .item i { position:absolute; inset:0 auto 0 0; background:rgba(227,183,30,.16); z-index:0; }
+    .item span { position:relative; z-index:1; overflow-wrap:anywhere; }
+    .hint { margin-top:16px; line-height:1.5; }
+    code { background:#161618; padding:1px 6px; border-radius:6px; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <form id="login" class="card" autocomplete="on">
+    <h1>Admin sign in</h1>
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+    <div id="err" role="alert"></div>
+    <button class="primary" type="submit">Sign in</button>
+    <a class="muted" href="../">← Back to the site</a>
+  </form>
+
+  <main id="dash" hidden>
+    <header>
+      <div><h1>Thoughtholder analytics</h1><div class="muted" id="updated"></div></div>
+      <div class="row">
+        <select id="range" aria-label="Time range">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="365">Last year</option>
+        </select>
+        <button id="refresh" type="button">Refresh</button>
+        <button id="out" type="button">Sign out</button>
+      </div>
+    </header>
+    <div id="msg" class="muted"></div>
+    <div class="kpis">
+      <div class="card kpi"><span class="muted">Visits</span><b id="k-visits">–</b></div>
+      <div class="card kpi"><span class="muted">Downloads</span><b id="k-dl">–</b></div>
+      <div class="card kpi"><span class="muted">Windows</span><b id="k-win">–</b></div>
+      <div class="card kpi"><span class="muted">Android</span><b id="k-apk">–</b></div>
+      <div class="card kpi"><span class="muted">Visit → download</span><b id="k-conv">–</b></div>
+    </div>
+    <div class="card"><h2>Visits per day</h2><div class="bars" id="bars"></div>
+      <div class="axis muted"><span id="ax1"></span><span id="ax2"></span></div></div>
+    <div class="grid">
+      <div class="card"><h2>Where visitors are from</h2><div class="list" id="countries"></div></div>
+      <div class="card"><h2>How they found you</h2><div class="list" id="sources"></div></div>
+      <div class="card"><h2>Pages</h2><div class="list" id="pages"></div></div>
+      <div class="card"><h2>Devices</h2><div class="list" id="systems"></div></div>
+      <div class="card"><h2>Browsers</h2><div class="list" id="browsers"></div></div>
+      <div class="card"><h2>Languages</h2><div class="list" id="languages"></div></div>
+    </div>
+    <p class="muted hint">To see which channel works, share links ending in <code>?ref=whatsapp</code>,
+      <code>?ref=linkedin</code>, <code>?ref=friend</code> and so on. They show up as <code>ref:whatsapp</code>
+      under “How they found you”. Numbers come from GoatCounter and can lag a few minutes.</p>
+  </main>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'th_admin_token';
+  var fmt = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+
+  function show(signedIn) { $('login').hidden = signedIn; $('dash').hidden = !signedIn; }
+  function signOut() { sessionStorage.removeItem(KEY); show(false); }
+
+  $('login').addEventListener('submit', function (e) {
+    e.preventDefault(); $('err').textContent = '';
+    fetch('../api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: $('pw').value }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) { $('err').textContent = x.j.error || 'Could not sign in.'; return; }
+        sessionStorage.setItem(KEY, x.j.token); $('pw').value = ''; show(true); load();
+      })
+      .catch(function () { $('err').textContent = 'Could not reach the server.'; });
+  });
+  $('out').onclick = signOut;
+  $('refresh').onclick = load;
+  $('range').onchange = load;
+
+  function list(id, items, empty) {
+    var box = $(id); box.textContent = '';
+    if (!items || !items.length) { var m = document.createElement('div'); m.className = 'muted'; m.textContent = empty || 'No data yet'; box.appendChild(m); return; }
+    var max = Math.max.apply(null, items.map(function (i) { return i.count; })) || 1;
+    items.slice(0, 10).forEach(function (it) {
+      var row = document.createElement('div'); row.className = 'item';
+      var bar = document.createElement('i'); bar.style.width = Math.max(3, it.count / max * 100) + '%';
+      var a = document.createElement('span'); a.textContent = it.name;
+      var b = document.createElement('span'); b.textContent = fmt(it.count);
+      row.append(bar, a, b); box.appendChild(row);   // textContent only: referrers are untrusted
+    });
+  }
+
+  function render(d) {
+    $('k-visits').textContent = fmt(d.visits);
+    $('k-dl').textContent = fmt(d.downloads.total);
+    $('k-win').textContent = fmt(d.downloads.Windows);
+    $('k-apk').textContent = fmt(d.downloads.Android);
+    $('k-conv').textContent = d.conversionPct + '%';
+    var bars = $('bars'); bars.textContent = '';
+    var max = Math.max.apply(null, d.daily.map(function (x) { return x.count; }).concat([1]));
+    d.daily.forEach(function (x) {
+      var b = document.createElement('div'); b.style.height = (x.count / max * 100) + '%';
+      b.title = x.day + ': ' + x.count; bars.appendChild(b);
+    });
+    $('ax1').textContent = d.daily.length ? d.daily[0].day : '';
+    $('ax2').textContent = d.daily.length ? d.daily[d.daily.length - 1].day : '';
+    list('countries', d.countries); list('sources', d.sources, 'No referrers yet');
+    list('pages', d.pages); list('systems', d.systems);
+    list('browsers', d.browsers); list('languages', d.languages);
+    $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  }
+
+  function load() {
+    $('msg').textContent = 'Loading…';
+    fetch('../api/stats?days=' + $('range').value, { headers: { Authorization: 'Bearer ' + sessionStorage.getItem(KEY) } })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (x.s === 401) { signOut(); $('err').textContent = 'Please sign in again.'; return; }
+        if (x.s !== 200) { $('msg').textContent = x.j.error || 'Something went wrong.'; return; }
+        $('msg').textContent = ''; render(x.j);
+      })
+      .catch(function () { $('msg').textContent = 'Could not reach the server.'; });
+  }
+
+  if (sessionStorage.getItem(KEY)) { show(true); load(); } else { show(false); }
+})();
+</script>
+</body>
+</html>
