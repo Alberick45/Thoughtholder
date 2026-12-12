@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Thoughtholder · Releases</title>
+  <link rel="icon" type="image/png" href="../../icon.png">
+  <style>
+    :root { --bg:#161618; --surface:#222126; --text:#F4F1E6; --muted:#A3A2AB; --line:#35343B; --gold:#E3B71E; --safe:#43D39A; --bad:#ff7a7a; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .wrap { max-width:860px; margin:0 auto; padding:24px 16px 60px; }
+    h1 { font-size:1.4rem; margin:0; } h2 { font-size:1rem; margin:22px 0 10px; color:var(--gold); }
+    .muted { color:var(--muted); font-size:.88rem; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:12px; }
+    button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text); padding:9px 14px; cursor:pointer; }
+    button.primary { background:var(--gold); color:#161618; border-color:var(--gold); font-weight:700; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    input { font:inherit; width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line); background:#161618; color:var(--text); }
+    a { color:var(--gold); }
+    #login { max-width:360px; margin:16vh auto 0; display:grid; gap:12px; }
+    #err, #pmsg { color:var(--bad); min-height:1.2em; font-size:.9rem; }
+    header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:8px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .badge { font-size:.78rem; font-weight:700; padding:3px 9px; border-radius:99px; }
+    .live { background:rgba(67,211,154,.16); color:var(--safe); }
+    .beta { background:rgba(227,183,30,.16); color:var(--gold); }
+    .ok { color:var(--safe); } .fail { color:var(--bad); }
+    .builds { margin:10px 0 0; padding:0; list-style:none; display:grid; gap:4px; font-size:.9rem; }
+    #confirm { position:fixed; inset:0; background:rgba(0,0,0,.7); display:grid; place-items:center; padding:16px; }
+    #confirm .card { max-width:420px; width:100%; display:grid; gap:12px; margin:0; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <form id="login" class="card" autocomplete="on">
+    <h1>Admin sign in</h1>
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+    <div id="err" role="alert"></div>
+    <button class="primary" type="submit">Sign in</button>
+    <a class="muted" href="../../">← Back to the site</a>
+  </form>
+
+  <main id="dash" hidden>
+    <header>
+      <div><h1>Thoughtholder releases</h1><div class="muted" id="updated"></div></div>
+      <div class="row">
+        <a href="../">Analytics</a>
+        <button id="refresh" type="button">Refresh</button>
+        <button id="out" type="button">Sign out</button>
+      </div>
+    </header>
+    <p class="muted">Every version goes out as a beta first. Testers who switched on "Get beta versions" get it. <b>Make live</b> sends the same code to everyone.</p>
+    <div id="msg" class="muted" role="status"></div>
+    <div id="versions"></div>
+    <h2>Recent builds</h2>
+    <div class="card"><ul class="builds" id="builds"></ul></div>
+  </main>
+</div>
+
+<div id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="ctitle">
+  <form class="card" id="cform" autocomplete="off">
+    <h1 id="ctitle"></h1>
+    <div class="muted" id="cbody"></div>
+    <input id="cconfirm" placeholder="" autocomplete="off" required>
+    <input id="cpw" type="password" placeholder="Admin password" autocomplete="current-password" required>
+    <div id="pmsg" role="alert"></div>
+    <div class="row">
+      <button class="primary" id="cgo" type="submit">Make live</button>
+      <button type="button" id="ccancel">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'th_admin_token';
+  var pending = null;
+  var canPromote = false;
+
+  function show(signedIn) { $('login').hidden = signedIn; $('dash').hidden = !signedIn; }
+  function signOut() { sessionStorage.removeItem(KEY); show(false); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function when(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
+  function auth() { return { Authorization: 'Bearer ' + sessionStorage.getItem(KEY) }; }
+
+  $('login').addEventListener('submit', function (e) {
+    e.preventDefault(); $('err').textContent = '';
+    fetch('../../api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) { $('err').textContent = x.j.error || 'Could not sign in.'; return; }
+        sessionStorage.setItem(KEY, x.j.token); $('pw').value = ''; show(true); load();
+      })
+      .catch(function () { $('err').textContent = 'Could not reach the server.'; });
+  });
+  $('out').onclick = signOut;
+  $('refresh').onclick = load;
+
+  function render(d) {
+    canPromote = d.canPromote;
+    var box = $('versions'); box.textContent = '';
+    if (!d.versions.length) box.appendChild(el('div', 'muted', 'No releases found yet.'));
+    d.versions.forEach(function (v) {
+      var card = el('div', 'card');
+      var top = el('div', 'top');
+      top.appendChild(el('h1', null, 'v' + v.version));
+      top.appendChild(el('span', 'badge ' + (v.status === 'live' ? 'live' : 'beta'), v.status === 'live' ? 'Live for everyone' : 'Beta only'));
+      card.appendChild(top);
+      if (v.live) card.appendChild(link('Live release ' + v.live.tag + '  ·  ' + when(v.live.date), v.live.url));
+      v.betas.forEach(function (b) {
+        card.appendChild(link('Beta ' + b.n + '  ·  ' + b.tag + '  ·  ' + when(b.date), b.url));
+      });
+      if (v.status !== 'live') {
+        var btn = el('button', 'primary', 'Make live');
+        btn.style.marginTop = '12px';
+        btn.disabled = !canPromote;
+        btn.title = canPromote ? '' : 'GITHUB_RELEASE_TOKEN is not set on the server';
+        btn.onclick = function () { ask(v); };
+        card.appendChild(btn);
+        if (!canPromote) card.appendChild(el('div', 'muted', 'Going live is switched off until GITHUB_RELEASE_TOKEN is set on Vercel.'));
+      }
+      box.appendChild(card);
+    });
+    var ul = $('builds'); ul.textContent = '';
+    if (!d.builds.length) ul.appendChild(el('li', 'muted', 'No builds found.'));
+    d.builds.forEach(function (b) {
+      var li = el('li');
+      var state = b.status !== 'completed' ? 'Building…' : (b.conclusion === 'success' ? 'Passed' : 'Failed (' + b.conclusion + ')');
+      li.appendChild(el('span', b.conclusion === 'success' ? 'ok' : (b.status === 'completed' ? 'fail' : 'muted'), state + '  '));
+      var a = el('a', null, b.tag || 'build'); a.href = safe(b.url); a.target = '_blank'; a.rel = 'noopener';
+      li.appendChild(a); li.appendChild(el('span', 'muted', '  ' + when(b.startedAt)));
+      ul.appendChild(li);
+    });
+    $('updated').textContent = d.repo + '  ·  updated ' + new Date().toLocaleTimeString();
+  }
+
+  // Only ever link to GitHub; anything else becomes a dead link.
+  function safe(u) { return /^https:\/\/github\.com\//.test(String(u)) ? u : '#'; }
+  function link(text, url) {
+    var a = el('a', null, text); a.href = safe(url); a.target = '_blank'; a.rel = 'noopener';
+    var d = el('div'); d.style.marginTop = '6px'; d.appendChild(a); return d;
+  }
+
+  function ask(v) {
+    pending = v.version;
+    $('ctitle').textContent = 'Make v' + v.version + ' live?';
+    $('cbody').textContent = 'Everyone will be offered v' + v.version + ' (built from beta ' + v.betas[0].n + '). It rebuilds from the same code, which takes several minutes. Type ' + v.version + ' and your password to go ahead.';
+    $('cconfirm').placeholder = 'Type ' + v.version; $('cconfirm').value = ''; $('cpw').value = ''; $('pmsg').textContent = '';
+    $('cgo').disabled = false; $('confirm').hidden = false; $('cconfirm').focus();
+  }
+  $('ccancel').onclick = function () { $('confirm').hidden = true; };
+  $('cform').addEventListener('submit', function (e) {
+    e.preventDefault(); $('pmsg').textContent = ''; $('cgo').disabled = true;
+    fetch('../../api/promote', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth()),
+      body: JSON.stringify({ version: pending, confirm: $('cconfirm').value.trim(), password: $('cpw').value }) })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (x.s === 401) { $('confirm').hidden = true; signOut(); $('err').textContent = 'Please sign in again.'; return; }
+        if (x.s !== 200) { $('pmsg').textContent = x.j.error || 'Something went wrong.'; $('cgo').disabled = false; return; }
+        $('confirm').hidden = true;
+        $('msg').textContent = 'Started: ' + x.j.tag + ' is building now. Watch "Recent builds" below; it shows live once the build passes.';
+        setTimeout(load, 4000);
+      })
+      .catch(function () { $('pmsg').textContent = 'Could not reach the server.'; $('cgo').disabled = false; });
+  });
+
+  function load() {
+    fetch('../../api/releases', { headers: auth() })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        if (x.s === 401) { signOut(); $('err').textContent = 'Please sign in again.'; return; }
+        if (x.s !== 200) { $('msg').textContent = x.j.error || 'Something went wrong.'; return; }
+        render(x.j);
+      })
+      .catch(function () { $('msg').textContent = 'Could not reach the server.'; });
+  }
+
+  if (sessionStorage.getItem(KEY)) { show(true); load(); } else { show(false); }
+})();
+</script>
+</body>
+</html>

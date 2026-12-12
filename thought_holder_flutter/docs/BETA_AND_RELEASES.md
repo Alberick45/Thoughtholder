@@ -77,3 +77,17 @@ the latest GitHub release (or mark that release as a draft); apps then see no up
 - Beta tags never touch the public release or `version.json`.
 
 These are also checked by `test/repo_safety_test.dart`, so weakening them fails a test.
+
+## The release page (admin site)
+
+`/admin/releases/` on the website (sign in through the footer "Admin login", then "Releases") lists every version
+with its beta builds and the latest pipeline runs. **Make live** does exactly the manual step above: it creates
+the public tag (`v1.7.4`) on the same commit as the newest beta, and the pipeline does the rest. It refuses a
+version that has no beta, or is already live, and asks for the version and the admin password again.
+
+Needs one more setting on the Vercel project that serves the site (never in the repo or in chat):
+- `GITHUB_RELEASE_TOKEN`: a fine-grained personal access token for **only this repository**, with
+  *Contents: read and write* and *Actions: read*. Without it the page still lists builds but Make live is off.
+
+Code: `api/releases.js`, `api/promote.js`, rules in `api/_releases.js`, tests in `tool/release_api.test.js`.
+A token that can create tags can publish to everyone, so keep it to this one repository and rotate it if it leaks.
