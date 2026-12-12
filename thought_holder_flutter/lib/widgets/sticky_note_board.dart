@@ -12,6 +12,7 @@ import '../utils/title_generator.dart';
 import '../utils/app_toast.dart';
 import '../utils/global_error_handler.dart';
 import 'sticky_note_bucket_picker.dart';
+import '../utils/repeat_rule.dart';
 
 /// 8 Pastel post-it colors matching the design in Image 2
 const List<Color> kStickyNoteColors = [
@@ -1631,11 +1632,8 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
         : null;
     String recurrence =
         (thought['recurrence'] as String?)?.trim().toLowerCase() ?? '';
-    if (recurrence.isEmpty &&
-        (selectedBucket.toLowerCase() == 'main' ||
-            selectedBucket.toLowerCase() == 'sides')) {
-      recurrence = 'daily';
-    }
+    // Repeat is only on when the person chose it; no hidden "Daily" default.
+    if (repeatOf(recurrence) == Repeat.none) recurrence = '';
 
     showDialog(
       context: context,
@@ -1745,7 +1743,7 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Repeats',
+                      'Repeats (comes back undone after you tick it)',
                       style: appFont(color: Colors.grey, fontSize: 12),
                     ),
                   ),

@@ -4,6 +4,7 @@ import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'sync_identity.dart';
 import 'utils/main_pin_selector.dart';
+import 'utils/repeat_rule.dart';
 import 'utils/title_generator.dart';
 import 'services/bulk_select.dart';
 import 'services/thought_bonus.dart';
@@ -191,9 +192,6 @@ class ThoughtProvider with ChangeNotifier {
   /// Automatic reset for Main and Sides items based on recurrence (daily/weekly).
   Future<int> checkAndResetRecurrence() async {
     final now = DateTime.now();
-    final startOfTodayMs = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    final startOfWeekMs = DateTime(monday.year, monday.month, monday.day).millisecondsSinceEpoch;
 
     int resetCount = 0;
     for (int i = 0; i < _thoughts.length; i++) {
@@ -201,24 +199,15 @@ class ThoughtProvider with ChangeNotifier {
       final isTaskDone = (t['done'] as num?)?.toInt() == 1 || t['status'] == 'completed';
       if (!isTaskDone) continue;
 
-      final recurrence = (t['recurrence'] as String?)?.toLowerCase();
-      final bucket = (t['bucket'] as String?)?.toLowerCase();
-      final effectiveRecurrence = recurrence ??
-          ((bucket == 'main' || bucket == 'sides') ? 'daily' : null);
-      if (effectiveRecurrence == null) continue;
+      // Only tasks the person set to repeat come back (see utils/repeat_rule.dart).
+      final repeat = repeatOf(t['recurrence'] as String?);
+      if (repeat == Repeat.none) continue;
 
       final lastCompleted = (t['last_completed_at'] as num?)?.toInt() ??
           (t['done_at'] as num?)?.toInt() ??
           0;
 
-      bool shouldReset = false;
-      if (effectiveRecurrence == 'daily' && lastCompleted < startOfTodayMs) {
-        shouldReset = true;
-      } else if (effectiveRecurrence == 'weekly' && lastCompleted < startOfWeekMs) {
-        shouldReset = true;
-      }
-
-      if (shouldReset) {
+      if (shouldResetRepeat(repeat, lastCompleted, now)) {
         await DatabaseHelper.instance.updateThoughtDone(t['id'] as String, false);
         _thoughts[i]['done'] = 0;
         _thoughts[i]['status'] = 'active';

@@ -14,6 +14,7 @@ import 'services/economy_config.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
+import 'utils/repeat_rule.dart';
 import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
@@ -314,6 +315,17 @@ class TodayScreen extends StatelessWidget {
                   height: 1.3,
                 ).copyWith(decoration: done ? TextDecoration.lineThrough : null),
               ),
+                // A repeating task says so, so it never comes back as a surprise.
+                if (repeatLabel(repeatOf(t['recurrence'] as String?)) case final String label)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.repeat, size: 13, color: colors.mute),
+                      const SizedBox(width: 4),
+                      Text(done ? '$label. Back ${repeatOf(t['recurrence'] as String?) == Repeat.weekly ? 'next week' : 'tomorrow'}' : label,
+                          style: appFont(color: colors.mute, fontSize: 12, height: 1.2)),
+                    ]),
+                  ),
                 if (steps.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),

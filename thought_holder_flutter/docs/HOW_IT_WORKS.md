@@ -86,3 +86,6 @@ ThoughtHolder keeps your data locally on your computer or phone so it works comp
 1. Two nearby devices connect directly over Bluetooth Low Energy (BLE) without needing the internet.
 2. They compare timestamps (Hybrid Logical Clocks) to see what changed on each side since the last sync.
 3. Newer edits win automatically. If an idea was edited on both devices while disconnected, a conflict copy is preserved in Unsorted so you never lose either version.
+
+## Repeating tasks
+- A task comes back undone only when its Repeats setting is Daily or Weekly (`lib/utils/repeat_rule.dart`, used by `ThoughtProvider.checkAndResetRecurrence`, the edit dialog and the Today rows). Nothing stored means it does not repeat. This used to be daily for every Main and Sides task.
