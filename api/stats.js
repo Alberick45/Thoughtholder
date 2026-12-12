@@ -31,7 +31,8 @@ function summarise({ total, hits, refs, locations, browsers, systems, languages 
     pages.push({ name: path || '/', count: h.count || 0 });
     for (const d of h.stats || []) perDay[d.day] = (perDay[d.day] || 0) + (d.daily || 0);
   }
-  const visits = (total && total.total) || 0;
+  // GoatCounter's `total` counts download clicks (events) as visitors too, so take them back out.
+  const visits = Math.max(0, ((total && total.total) || 0) - ((total && total.total_events) || 0));
   const downloadTotal = downloads.Windows + downloads.Android;
   return {
     visits,

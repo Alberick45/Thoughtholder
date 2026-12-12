@@ -63,7 +63,7 @@
     </header>
     <div id="msg" class="muted"></div>
     <div class="kpis">
-      <div class="card kpi"><span class="muted">Visits</span><b id="k-visits">–</b></div>
+      <div class="card kpi"><span class="muted">Visits (download clicks not included)</span><b id="k-visits">–</b></div>
       <div class="card kpi"><span class="muted">Downloads</span><b id="k-dl">–</b></div>
       <div class="card kpi"><span class="muted">Windows</span><b id="k-win">–</b></div>
       <div class="card kpi"><span class="muted">Android</span><b id="k-apk">–</b></div>
@@ -139,6 +139,9 @@
     list('pages', d.pages); list('systems', d.systems);
     list('browsers', d.browsers); list('languages', d.languages);
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    $('msg').textContent = (d.visits === 0 && d.downloads.total > 0)
+      ? 'Download clicks are recorded, but no page visits are showing yet. If you have been visiting the site, check that your browser is not blocking GoatCounter and that GoatCounter\'s "disable for this browser" link is not switched on for you.'
+      : '';
   }
 
   function load() {
