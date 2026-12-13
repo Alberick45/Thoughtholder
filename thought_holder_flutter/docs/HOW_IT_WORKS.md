@@ -89,3 +89,6 @@ ThoughtHolder keeps your data locally on your computer or phone so it works comp
 
 ## Repeating tasks
 - A task comes back undone only when its Repeats setting is Daily or Weekly (`lib/utils/repeat_rule.dart`, used by `ThoughtProvider.checkAndResetRecurrence`, the edit dialog and the Today rows). Nothing stored means it does not repeat. This used to be daily for every Main and Sides task.
+
+## Today shows five tasks
+- `planToday` (`lib/utils/today_plan.dart`, limit `todayFocusLimit` = 5) splits the open Main tasks into the first five and the rest. Pinned ("Start here") goes first. The rest sit under a folded "Also on Main" row on `today_screen.dart`. Nothing is removed from Main.

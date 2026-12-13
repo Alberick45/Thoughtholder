@@ -15,6 +15,7 @@ import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
 import 'utils/repeat_rule.dart';
+import 'utils/today_plan.dart';
 import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
@@ -60,6 +61,9 @@ class TodayScreen extends StatelessWidget {
     final pinned = settings.startHereTaskId;
     final pinIndex = pinned == null ? -1 : active.indexWhere((t) => t['id'] == pinned);
     if (pinIndex > 0) active.insert(0, active.removeAt(pinIndex));
+    // Only the first few are shown at once; the rest wait under "Also on Main".
+    final plan = planToday(active);
+    final focus = plan.focus;
     final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
     final done = all.where(_isDone).toList();
     final unsorted = provider.unsortedThoughts.length;
@@ -89,12 +93,12 @@ class TodayScreen extends StatelessWidget {
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => FocusScreen(taskIds: [for (final t in active) t['id'] as String]),
+                          builder: (_) => FocusScreen(taskIds: [for (final t in focus) t['id'] as String]),
                         ),
                       ),
                       icon: const Icon(Icons.center_focus_strong, size: 22),
                       label: Text(
-                        active.length == 1 ? 'Start focus' : 'Start focus (${active.length} tasks)',
+                        focus.length == 1 ? 'Start focus' : 'Start focus (${focus.length} tasks)',
                         style: appFont(fontSize: 17, fontWeight: FontWeight.w800, height: 1.1),
                       ),
                       style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
@@ -105,7 +109,7 @@ class TodayScreen extends StatelessWidget {
               if (all.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
-                SectionTitle('Next up', colors: colors, trailing: active.isEmpty ? null : '${active.length} left'),
+                SectionTitle('Next up', colors: colors, trailing: active.isEmpty ? null : (plan.rest.isEmpty ? '${active.length} left' : '${focus.length} of ${active.length}')),
                 if (active.isEmpty)
                   GameCard(
                     colors: colors,
@@ -123,11 +127,22 @@ class TodayScreen extends StatelessWidget {
                     ]),
                   )
                 else
-                  for (var i = 0; i < active.length; i++)
-                    _taskTile(context, provider, colors, active[i],
+                  for (var i = 0; i < focus.length; i++)
+                    _taskTile(context, provider, colors, focus[i],
                         highlight: i == 0,
-                        backAgain: settings.isBackAgain(active[i]['id']),
-                        onStartHere: i == 0 ? null : () => unawaited(settings.setStartHereTask(active[i]['id'] as String))),
+                        backAgain: settings.isBackAgain(focus[i]['id']),
+                        onStartHere: i == 0 ? null : () => unawaited(settings.setStartHereTask(focus[i]['id'] as String))),
+                if (plan.rest.isNotEmpty)
+                  _AlsoOnMain(
+                    colors: colors,
+                    count: plan.rest.length,
+                    children: [
+                      for (final t in plan.rest)
+                        _taskTile(context, provider, colors, t,
+                            backAgain: settings.isBackAgain(t['id']),
+                            onStartHere: () => unawaited(settings.setStartHereTask(t['id'] as String))),
+                    ],
+                  ),
                 Wrap(
                   alignment: WrapAlignment.start,
                   children: [
@@ -536,5 +551,44 @@ class _QuestsCard extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// The tasks past today's first few. Folded away until you want to look.
+class _AlsoOnMain extends StatefulWidget {
+  final AppColors colors;
+  final int count;
+  final List<Widget> children;
+  const _AlsoOnMain({required this.colors, required this.count, required this.children});
+  @override
+  State<_AlsoOnMain> createState() => _AlsoOnMainState();
+}
+
+class _AlsoOnMainState extends State<_AlsoOnMain> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          child: Row(children: [
+            Icon(_open ? Icons.expand_less : Icons.expand_more, color: c.mute, size: 22),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                _open ? 'Also on Main (${widget.count})' : 'Also on Main (${widget.count}). Tap to see',
+                style: appFont(color: c.mute, fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ]),
+        ),
+      ),
+      if (_open) ...widget.children,
+    ]);
   }
 }
