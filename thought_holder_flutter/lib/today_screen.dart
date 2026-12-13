@@ -21,6 +21,7 @@ import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
 import 'utils/title_generator.dart';
 import 'widgets/main_picker_sheet.dart';
+import 'widgets/plan_day_sheet.dart';
 
 /// Home. Answers one question: "what do I do next?"
 /// Shows today's Main tasks as a short checklist with measurable progress,
@@ -146,6 +147,11 @@ class TodayScreen extends StatelessWidget {
                 Wrap(
                   alignment: WrapAlignment.start,
                   children: [
+                    TextButton.icon(
+                      onPressed: () => unawaited(showPlanMyDay(context)),
+                      icon: const Icon(Icons.edit_note, size: 20),
+                      label: const Text('Plan my day'),
+                    ),
                     TextButton.icon(
                       onPressed: () => showMainPicker(context),
                       icon: const Icon(Icons.add, size: 18),
@@ -439,6 +445,12 @@ class TodayScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           FilledButton.icon(
+            onPressed: () => unawaited(showPlanMyDay(context)),
+            icon: const Icon(Icons.edit_note, size: 20),
+            label: const Text('Plan my day'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
             onPressed: () => showMainPicker(context),
             icon: const Icon(Icons.checklist, size: 18),
             label: const Text('Pick from my ideas'),

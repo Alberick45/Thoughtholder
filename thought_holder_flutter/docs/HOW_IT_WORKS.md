@@ -92,3 +92,6 @@ ThoughtHolder keeps your data locally on your computer or phone so it works comp
 
 ## Today shows five tasks
 - `planToday` (`lib/utils/today_plan.dart`, limit `todayFocusLimit` = 5) splits the open Main tasks into the first five and the rest. Pinned ("Start here") goes first. The rest sit under a folded "Also on Main" row on `today_screen.dart`. Nothing is removed from Main.
+
+## Plan my day
+- `lib/services/plan_matcher.dart` (pure, local, no AI): `matchPlan` compares each line you write with your open ideas by shared words (filler and plural endings dropped; Same at 0.75, Related at 0.34). One idea is never given to two lines. Screen: `lib/widgets/plan_day_sheet.dart`. Choosing puts matches on Main (`fileThought`), saves unmatched lines as new Main ideas, makes the first line "Start here", then `offerTidyUp` can move the other non-repeating Main tasks to Later using the normal snooze and its Undo.

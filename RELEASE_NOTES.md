@@ -7,6 +7,7 @@ plain and true. Start a new section for each version; never add to an old one.
 ## 1.7.6
 
 - Music: a song that cannot be played now says so (and moves to the next one) instead of showing "playing" in silence. The scan also looks in Podcasts, Audiobooks, Sounds and a memory card, and tells you which folders it searched
+- Today: new "Plan my day". Write what you want to do, one thing per line, and it finds the ideas you already have that match (Same or Related), or saves the line as a new idea. You choose, it puts them on Main, and offers to move your other Main tasks to Later (with Undo, nothing deleted)
 - Today: it now shows your first 5 tasks. Any others on Main wait under "Also on Main", folded away until you tap it. "Start focus" covers just those 5, and "Start here" on a waiting task moves it to the front
 - Repeating tasks: a task now comes back after you tick it only if you set it to repeat (Daily or Weekly in its edit screen). Before, every Main and Sides task quietly came back each day. Tasks that repeat show a "Daily" or "Weekly" line on Today. If one of your tasks used to come back and you want that, switch Repeats on when you edit it
 - Today: the "Back again" label on a task whose snooze ended can now be tapped to clear it. Before, it stayed on the task until you finished it and tapping did nothing
