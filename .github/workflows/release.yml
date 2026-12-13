@@ -167,6 +167,10 @@ jobs:
           echo "BUILD_NUM=$BUILD_NUM" >> $GITHUB_ENV
           echo "Building ThoughtHolder build: $BUILD_NUM"
 
+      - name: Install unzip (the Windows runner no longer has it)
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
