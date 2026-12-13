@@ -77,14 +77,16 @@ void main() {
     return errors;
   }
 
-  testWidgets('Games menu: Trivia first, mind games, Sort last', (tester) async {
+  testWidgets('Games menu: the game of the day first, then earning, then the folded rest', (tester) async {
     final errors = await show(tester, const GamesMenuScreen());
     restore();
     double y(String s) => tester.getTopLeft(find.text(s).first).dy;
-    expect(y('Trivia') < y('Memory Match'), isTrue);
-    expect(y('Memory Match') < y('Lane Racer'), isTrue);
-    expect(y('Lane Racer') < y('Sort Game'), isTrue);
-    expect(find.text('Play now'), findsOneWidget);
+    expect(find.text("Today's game"), findsOneWidget);
+    expect(y("Today's game") < y('Tidy up'), isTrue);
+    expect(y('Tidy up') < y('More games'), isTrue);
+    expect(find.text('Quick wins'), findsOneWidget);
+    expect(find.text('Sort Game'), findsNothing); // renamed: it is a chore, not a game
+    expect(find.text('Task Sprint'), findsNothing);
     // Stop the looping glow before the test ends.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -92,19 +94,19 @@ void main() {
     expect(errors.where((e) => !e.contains("overflowed")), isEmpty);
   });
 
-  testWidgets('Games menu lists every skill area, with Sort still last', (tester) async {
+  testWidgets('Games outside the daily rotation sit folded under More games', (tester) async {
     final errors = await show(tester, const GamesMenuScreen());
-    for (final t in [
-      'WORDS', 'Word Sprint', 'Spell Check', 'Unscramble',
-      'NUMBERS', 'Quick Math', 'Number Series',
-      'FOCUS AND SPEED', 'Fast Fingers', 'Odd Letter',
-      'THINK LIKE A CODER', 'Algorithm Quest',
-      'UNDERSTAND OTHERS', 'Walk in Their Shoes',
-    ]) {
+    expect(find.text('Fast Fingers'), findsNothing); // folded away
+    await tester.tap(find.text('More games'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    for (final t in ['Memory Match', 'Pattern Echo', 'Fast Fingers', 'Odd Letter', 'Algorithm Quest']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
-    double y(String s) => tester.getTopLeft(find.text(s).first).dy;
-    expect(y('Walk in Their Shoes') < y('Sort Game'), isTrue);
+    // Games in the daily rotation are only played on their day, not from this list.
+    for (final t in ['Word Sprint', 'Spell Check', 'Unscramble', 'Quick Math', 'Number Series', 'Walk in Their Shoes', 'Block Stack', 'Lane Racer']) {
+      expect(find.text(t).evaluate().length, lessThanOrEqualTo(1), reason: '$t may appear only as today\'s game');
+    }
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     restore();
@@ -113,7 +115,8 @@ void main() {
 
   testWidgets('Games menu works on a wide window too', (tester) async {
     final errors = await show(tester, const GamesMenuScreen(), w: 1100);
-    expect(find.text('Block Stack'), findsOneWidget);
+    expect(find.text("Today's game"), findsOneWidget);
+    expect(find.text('Tidy up'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     restore();
@@ -157,6 +160,9 @@ void main() {
   testWidgets('A mind game uses a heart, and with none left offers Sort', (tester) async {
     await settings.setTriviaLivesRemaining(1);
     final errors = await show(tester, const GamesMenuScreen());
+    await tester.tap(find.text('More games'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Memory Match'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(settings.hearts, 0);
@@ -165,12 +171,15 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     await show(tester, const GamesMenuScreen());
+    await tester.tap(find.text('More games'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Pattern Echo'));
     await untilDialog(tester);
     expect(find.text('Out of hearts'), findsOneWidget);
     // Nothing to sort yet: offer the honest ways to earn instead.
     expect(find.text('Sort to earn'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, 'Task Sprint'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Quick wins'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Add a thought'), findsOneWidget);
     expect(find.text('Use ${EconomyConfig.heartCoinCost} coins'), findsOneWidget); // coins from any game work too
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -183,6 +192,9 @@ void main() {
     await settings.setTriviaLivesRemaining(0);
     await tester.runAsync(() => ThoughtProvider().addThought('Call the dentist tomorrow morning', 'thought'));
     final errors = await show(tester, const GamesMenuScreen());
+    await tester.tap(find.text('More games'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Pattern Echo'));
     await untilDialog(tester);
     expect(find.text('Out of hearts'), findsOneWidget);

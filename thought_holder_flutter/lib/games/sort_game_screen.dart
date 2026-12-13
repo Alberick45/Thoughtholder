@@ -230,7 +230,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
       body = const Center(child: CircularProgressIndicator());
     } else if (_items.isEmpty) {
       body = _emptyState(colors, Icons.inbox_outlined, 'All caught up',
-          'No unsorted thoughts are ready right now. Add a thought today for coins and half a heart, or finish tasks in Task Sprint to earn hearts.',
+          'No unsorted thoughts are ready right now. Add a thought today for coins and half a heart, or finish tasks in Quick wins to earn hearts.',
           action: FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')));
     } else if (_index >= _items.length) {
       body = _emptyState(colors, Icons.check_circle_outline, 'Batch done', 'Nice sorting.');
@@ -272,7 +272,7 @@ class _SortGameScreenState extends State<SortGameScreen> {
     }
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(backgroundColor: colors.bg, elevation: 0, title: const Text('Sort Game')),
+      appBar: AppBar(backgroundColor: colors.bg, elevation: 0, title: const Text('Tidy up')),
       body: body,
     );
   }

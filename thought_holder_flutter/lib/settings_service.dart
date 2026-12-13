@@ -1200,6 +1200,18 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Paid revives used today (hearts are lives: two revives a day, then you are done until tomorrow).
+  int get revivesUsedToday => (_box.get('revives_day', defaultValue: '') as String) == _todayDateString()
+      ? (_box.get('revives_used', defaultValue: 0) as num).toInt()
+      : 0;
+
+  Future<void> recordRevive() async {
+    final used = revivesUsedToday + 1;
+    await _box.put('revives_day', _todayDateString());
+    await _box.put('revives_used', used);
+    notifyListeners();
+  }
+
   int get dailyGoalTarget => (_box.get('daily_goal_target', defaultValue: 4) as num).toInt().clamp(1, 20);
 
   Future<void> setDailyGoalTarget(int value) async {

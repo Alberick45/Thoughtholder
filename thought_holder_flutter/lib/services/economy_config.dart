@@ -22,6 +22,7 @@ class EconomyConfig {
   static const int reviveBaseCost = 30;
   static const int reviveMultiplier = 2;
   static const int reviveCostCap = 480;
+  static const int revivesPerDay = 2; // paid revives allowed in one day (hearts are lives)
   static const int triviaQuestionsPerLevel = 5;
   static const int triviaLevelCoinReward = 5;
   static const int triviaLevelXpReward = 10;

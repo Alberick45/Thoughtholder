@@ -24,7 +24,7 @@ const gameInfo = <String, ({String name, String unit})>{
   'robot_arena': (name: 'Robot Missions', unit: 'levels cleared'),
   'empathy': (name: 'Walk in Their Shoes', unit: 'right'),
   'process_lab': (name: 'Process Lab', unit: 'steps designed'),
-  'task_sprint': (name: 'Task Sprint', unit: 'tasks done'),
+  'task_sprint': (name: 'Quick wins', unit: 'tasks done'),
 };
 
 String gameName(String id) => gameInfo[id]?.name ?? id;

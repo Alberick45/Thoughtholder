@@ -26,6 +26,8 @@ import 'task_sprint_screen.dart';
 import 'profile_screen.dart';
 import 'sort_game_screen.dart';
 import 'trivia_screen.dart';
+import 'daily_game.dart';
+import 'revive_flow.dart';
 
 /// The Games tab. Order matters: the big card at the top is the first thing the
 /// eye lands on, then the mind games, and Sort (the one that earns coins) last.
@@ -97,7 +99,7 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
           ]),
           content: Text(
             nothingToSort
-                ? 'Every game uses hearts. You have no thoughts waiting to be sorted, so here are the ways to earn: finish tasks in Task Sprint (half to a whole heart), '
+                ? 'Every game uses hearts. You have no thoughts waiting to be sorted, so here are the ways to earn: finish tasks in Quick wins (half to a whole heart), '
                     '${bonusTaken ? 'and add a thought tomorrow (+${ThoughtBonusRules.dailyCoins} coins and half a heart, more every 7th day in a row)' : 'or add a thought today (+${ThoughtBonusRules.dailyCoins} coins and half a heart, more every 7th day in a row)'}. '
                     'Or spend $cost coins. A fresh set of hearts arrives tomorrow.\nYou have ${game.coinBalance} coins.'
                 : 'Every game uses hearts. Spend $cost coins (earned in any game) to play now, or sort ${EconomyConfig.sortedPerHeart} ideas to earn a heart. A fresh set arrives tomorrow.\nYou have ${game.coinBalance} coins.',
@@ -106,7 +108,7 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, 'no'), child: const Text('Not now')),
             if (nothingToSort) ...[
-              OutlinedButton(onPressed: () => Navigator.pop(ctx, 'sprint'), child: const Text('Task Sprint')),
+              OutlinedButton(onPressed: () => Navigator.pop(ctx, 'sprint'), child: const Text('Quick wins')),
               if (!bonusTaken) OutlinedButton(onPressed: () => Navigator.pop(ctx, 'add'), child: const Text('Add a thought')),
             ] else
               OutlinedButton(onPressed: () => Navigator.pop(ctx, 'sort'), child: const Text('Sort to earn')),
@@ -135,6 +137,43 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
     if (!mounted) return;
     await _open(screen);
   }
+
+  /// Today's game costs no heart to start: hearts are lives, spent when you lose. With none left you are done.
+  Future<void> _playToday(Widget screen) async {
+    final settings = context.read<SettingsService>();
+    await settings.ensureTriviaLivesForToday(
+        defaultLives: EconomyConfig.livesPerDay, defaultReviveCost: EconomyConfig.reviveBaseCost);
+    if (!mounted) return;
+    if (settings.hearts <= 0 && !await offerRevive(context, settings)) return;
+    if (!mounted) return;
+    await _open(screen);
+  }
+
+  _TodayMeta _metaFor(DailyGame g) {
+    switch (g) {
+      case DailyGame.trivia:
+        return _TodayMeta('trivia', 'Trivia', 'Answer questions, rank up and earn rewards.', Icons.quiz_rounded, const TriviaScreen());
+      case DailyGame.wordSprint:
+        return _quiz(QuizGames.wordSprint, 'word_sprint', 'Word Sprint', 'Learn the meaning');
+      case DailyGame.spellCheck:
+        return _quiz(QuizGames.spellCheck, 'spell_check', 'Spell Check', 'Spot the right spelling');
+      case DailyGame.unscramble:
+        return _quiz(QuizGames.unscramble, 'unscramble', 'Unscramble', 'Find the hidden word');
+      case DailyGame.quickMath:
+        return _quiz(QuizGames.quickMath, 'quick_math', 'Quick Math', '60 seconds, as many as you can');
+      case DailyGame.numberSeries:
+        return _quiz(QuizGames.numberSeries, 'number_series', 'Number Series', 'What comes next?');
+      case DailyGame.walkInTheirShoes:
+        return _quiz(QuizGames.walkInTheirShoes, 'empathy', 'Walk in Their Shoes', 'See it from their side');
+      case DailyGame.blockStack:
+        return _TodayMeta('block_stack', 'Block Stack', 'Fit falling blocks', Icons.view_module_rounded, const BlockStackGame());
+      case DailyGame.laneRacer:
+        return _TodayMeta('lane_racer', 'Lane Racer', 'Dodge the traffic', Icons.directions_car_filled_rounded, const LaneRacerGame());
+    }
+  }
+
+  _TodayMeta _quiz(QuizConfig c, String id, String title, String subtitle) =>
+      _TodayMeta(id, title, subtitle, c.icon, QuizGameScreen(config: c));
 
   Future<void> _open(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -176,6 +215,7 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
     }
     final todaySorted = settings.sortGameSortedToday();
     final lives = settings.hearts;
+    final today = _metaFor(dailyGameFor(DateTime.now()));
 
     Widget tile(IconData icon, String title, String subtitle, Color tint, Widget screen, {String? status, bool costsHeart = false}) =>
         _GameTile(
@@ -202,29 +242,51 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
-              // 1. The attention-grabber: big, glowing, first thing you see.
+              // 1. Today's game: one game a day, hearts are your lives.
               _HeroCard(
                 colors: colors,
                 pulse: _pulse,
                 reduce: reduce,
-                title: 'Trivia',
-                subtitle: 'Answer questions, rank up and earn rewards.',
-                status: 'Hearts $lives/${EconomyConfig.livesPerDay}  •  Rank L$_rank  •  ${TriviaProgressService.instance.tierTitleForLevel(_rank)}',
-                onTap: () => _open(const TriviaScreen()),
+                icon: today.icon,
+                tag: lives > 0 ? 'Today\'s game' : 'Done for today',
+                title: today.title,
+                subtitle: today.subtitle,
+                status: today.id == 'trivia'
+                    ? 'Hearts $lives/${EconomyConfig.livesPerDay}  •  Rank L$_rank  •  ${TriviaProgressService.instance.tierTitleForLevel(_rank)}'
+                    : 'Hearts $lives/${EconomyConfig.livesPerDay}  •  ${bestOf(today.id)}',
+                onTap: () => _playToday(today.screen),
               ),
               const SizedBox(height: 12),
               _statsRow(colors, game, lives),
               Padding(
                 padding: const EdgeInsets.only(top: 8, left: 4, right: 4),
                 child: Text(
-                  'How it works: a heart lets you play a game. Sort ${EconomyConfig.sortedPerHeart} ideas to earn one, '
-                  'finish tasks in Task Sprint, add a thought a day (+half a heart), or spend ${EconomyConfig.heartCoinCost} coins. Task Sprint is always free.',
+                  'Every day brings one game. Play as many levels as you like, but each time you lose it costs a heart. '
+                  'With no hearts left you are done for the day. You can pay coins for up to ${EconomyConfig.revivesPerDay} revives a day. Tomorrow is a different game.',
                   style: appFont(color: colors.mute, fontSize: 12, height: 1.35),
                 ),
               ),
               LevelStrip(colors: colors),
 
-              // 2. Mind games
+              // 2. Earning: not games. They pay coins (for revives) and hearts.
+              SectionTitle('Earn coins and hearts', colors: colors, trailing: 'Not games, just useful'),
+              _grid([
+                tile(Icons.swap_vert_circle_outlined, 'Tidy up', 'Sort loose thoughts into buckets. Unlimited, and it pays coins.', colors.gold,
+                    const SortGameScreen(),
+                    status: '$todaySorted sorted today  •  +${EconomyConfig.sortBatchReward} coins per ${EconomyConfig.sortBatchSize}'),
+                tile(Icons.bolt_rounded, 'Quick wins', 'Pick real tasks, finish them, level up', const Color(0xFF66BB6A),
+                    const TaskSprintScreen(),
+                    status: settings.gameLevel('task_sprint') > 1 ? 'Level ${settings.gameLevel('task_sprint')}' : 'Free, no heart needed'),
+              ]),
+
+              // 3. The rest, folded away. They are not in the daily rotation yet.
+              Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: Text('More games', style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w800)),
+                  subtitle: Text('Not in the daily rotation yet. 1 heart each', style: appFont(color: colors.mute, fontSize: 12)),
+                  children: [
               SectionTitle('Mind games', colors: colors, trailing: '1 heart each'),
               _grid([
                   tile(Icons.grid_view_rounded, 'Memory Match', 'Find the pairs', const Color(0xFF26A69A),
@@ -233,35 +295,6 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                   tile(Icons.graphic_eq, 'Pattern Echo', 'Repeat the lights', const Color(0xFF42A5F5),
                       const PatternEchoScreen(),
                       status: bestOf('pattern_echo'), costsHeart: true),
-                  tile(Icons.view_module_rounded, 'Block Stack', 'Fit falling blocks', const Color(0xFFAB47BC),
-                      const BlockStackGame(),
-                      status: bestOf('block_stack'), costsHeart: true),
-                  tile(Icons.directions_car_filled_rounded, 'Lane Racer', 'Dodge the traffic', const Color(0xFFEF5350),
-                      const LaneRacerGame(),
-                      status: bestOf('lane_racer'), costsHeart: true),
-              ]),
-
-              SectionTitle('Words', colors: colors, trailing: 'Vocabulary and spelling'),
-              _grid([
-                tile(QuizGames.wordSprint.icon, 'Word Sprint', 'Learn the meaning', QuizGames.wordSprint.tint,
-                    QuizGameScreen(config: QuizGames.wordSprint),
-                    status: bestOf('word_sprint'), costsHeart: true),
-                tile(QuizGames.spellCheck.icon, 'Spell Check', 'Spot the right spelling', QuizGames.spellCheck.tint,
-                    QuizGameScreen(config: QuizGames.spellCheck),
-                    status: bestOf('spell_check'), costsHeart: true),
-                tile(QuizGames.unscramble.icon, 'Unscramble', 'Find the hidden word', QuizGames.unscramble.tint,
-                    QuizGameScreen(config: QuizGames.unscramble),
-                    status: bestOf('unscramble'), costsHeart: true),
-              ]),
-
-              SectionTitle('Numbers', colors: colors, trailing: 'Mental maths and patterns'),
-              _grid([
-                tile(QuizGames.quickMath.icon, 'Quick Math', '60 seconds, as many as you can', QuizGames.quickMath.tint,
-                    QuizGameScreen(config: QuizGames.quickMath),
-                    status: bestOf('quick_math'), costsHeart: true),
-                tile(QuizGames.numberSeries.icon, 'Number Series', 'What comes next?', QuizGames.numberSeries.tint,
-                    QuizGameScreen(config: QuizGames.numberSeries),
-                    status: bestOf('number_series'), costsHeart: true),
               ]),
 
               SectionTitle('Focus and speed', colors: colors, trailing: 'Attention and reflexes'),
@@ -294,29 +327,8 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
                     costsHeart: true),
               ]),
 
-              SectionTitle('Get things done', colors: colors, trailing: 'Real tasks, real levels'),
-              _grid([
-                tile(Icons.bolt_rounded, 'Task Sprint', 'Pick tasks, finish them, level up',
-                    const Color(0xFF66BB6A), const TaskSprintScreen(),
-                    status: settings.gameLevel('task_sprint') > 1 ? 'Level ${settings.gameLevel('task_sprint')}' : 'Free, no heart needed'),
-              ]),
-
-              SectionTitle('Understand others', colors: colors, trailing: 'Empathy and viewpoints'),
-              _grid([
-                tile(QuizGames.walkInTheirShoes.icon, 'Walk in Their Shoes', 'See it from their side',
-                    QuizGames.walkInTheirShoes.tint, QuizGameScreen(config: QuizGames.walkInTheirShoes),
-                    status: bestOf('empathy'), costsHeart: true),
-              ]),
-
-              // 3. Earn coins (kept for last)
-              SectionTitle('Earn hearts and coins', colors: colors),
-              tile(
-                Icons.swap_vert_circle_outlined,
-                'Sort Game',
-                'Sort unsorted thoughts into buckets and earn coins.',
-                colors.gold,
-                const SortGameScreen(),
-                status: '$todaySorted sorted today  •  +1 heart per ${EconomyConfig.sortedPerHeart} sorted  •  +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}',
+                  ],
+                ),
               ),
             ]),
           ),
@@ -357,11 +369,23 @@ class _GamesMenuScreenState extends State<GamesMenuScreen> with SingleTickerProv
   }
 }
 
+/// What the Games tab needs to show and open today's game.
+class _TodayMeta {
+  final String id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Widget screen;
+  const _TodayMeta(this.id, this.title, this.subtitle, this.icon, this.screen);
+}
+
 /// The big card at the top. It breathes (a soft glow) so the eye goes here first.
 class _HeroCard extends StatefulWidget {
   final AppColors colors;
   final Animation<double> pulse;
   final bool reduce;
+  final IconData icon;
+  final String tag;
   final String title;
   final String subtitle;
   final String status;
@@ -370,6 +394,8 @@ class _HeroCard extends StatefulWidget {
     required this.colors,
     required this.pulse,
     required this.reduce,
+    required this.icon,
+    required this.tag,
     required this.title,
     required this.subtitle,
     required this.status,
@@ -419,12 +445,12 @@ class _HeroCardState extends State<_HeroCard> {
                       width: 72,
                       height: 72,
                       decoration: BoxDecoration(color: c.gold, shape: BoxShape.circle),
-                      child: const Icon(Icons.quiz_rounded, size: 40, color: Colors.black),
+                      child: Icon(widget.icon, size: 40, color: Colors.black),
                     ),
                     const SizedBox(width: 18),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Tag('Play now', color: c.gold),
+                        Tag(widget.tag, color: c.gold),
                         const SizedBox(height: 6),
                         Text(widget.title, style: appFont(color: c.text, fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
                         const SizedBox(height: 4),

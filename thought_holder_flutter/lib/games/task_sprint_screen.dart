@@ -71,7 +71,7 @@ class _TaskSprintScreenState extends State<TaskSprintScreen> {
     final goal = min(sprintGoal(level), max(1, tasks.length));
     final ready = _picked.length == goal;
     return Scaffold(
-      appBar: AppBar(title: const Text('Task Sprint')),
+      appBar: AppBar(title: const Text('Quick wins')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

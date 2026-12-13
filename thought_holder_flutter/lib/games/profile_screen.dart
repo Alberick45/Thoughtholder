@@ -49,7 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _reasonNames = {
     'daily_goal_complete': 'Daily goal',
     'level_up': 'Level up',
-    'sort_game': 'Sort game',
+    'sort_game': 'Tidy up',
     'trivia_answer': 'Trivia answers',
     'trivia_level': 'Trivia level',
     'trivia_revive': 'Revive',

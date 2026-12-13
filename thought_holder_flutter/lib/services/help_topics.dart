@@ -143,7 +143,7 @@ const List<HelpTopic> helpTopics = [
     actions: [
       'A heart lets you play a game. You get 5 a day.',
       'Out of hearts? Sort 5 ideas to earn one, or spend 20 coins.',
-      'Task Sprint is free and uses your real tasks.',
+      'Quick wins is free and uses your real tasks.',
     ],
     keywords: ['game', 'hearts', 'coins', 'play', 'level', 'process lab', 'sprint', 'quiz', 'out of hearts'],
     go: HelpGo.games,
