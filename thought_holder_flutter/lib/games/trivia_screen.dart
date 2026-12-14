@@ -12,6 +12,7 @@ import '../services/gamification_service.dart';
 import '../services/trivia_progress_service.dart';
 import '../settings_service.dart';
 import '../utils/app_logger.dart';
+import 'daily_game.dart';
 import 'sort_game_screen.dart';
 import 'trivia_repository.dart';
 
@@ -45,7 +46,7 @@ class _TriviaScreenState extends State<TriviaScreen> {
     await settings.ensureTriviaLivesForToday(defaultLives: EconomyConfig.livesPerDay, defaultReviveCost: EconomyConfig.reviveBaseCost);
     rankLevel = await TriviaProgressService.instance.getRankLevel();
     lives = settings.triviaLivesRemaining;
-    reviveCost = settings.triviaReviveCost;
+    reviveCost = ReviveRules.costFor(settings.revivesUsedToday) ?? EconomyConfig.reviveCostCap;
     questions = await TriviaRepository.questionsForLevel(rankLevel);
     qIndex = 0;
     correctInLevel = 0;
@@ -133,14 +134,19 @@ class _TriviaScreenState extends State<TriviaScreen> {
 
   Future<void> _revive() async {
     final settings = context.read<SettingsService>();
+    // Two paid revives a day, then you are done until tomorrow.
+    if (ReviveRules.costFor(settings.revivesUsedToday) == null) {
+      setState(() => message = 'No revives left today');
+      return;
+    }
     final ok = await GamificationService.instance.spendCoins(reviveCost, 'trivia_revive', refId: 'revive:$rankLevel:${DateTime.now().millisecondsSinceEpoch}');
     if (!ok) { setState(() => message = 'Not enough coins'); return; }
     lives = 1;
     _answeredCurrent = false;
     _picked = null;
-    reviveCost = (reviveCost * EconomyConfig.reviveMultiplier).clamp(EconomyConfig.reviveBaseCost, EconomyConfig.reviveCostCap).toInt();
+    await settings.recordRevive();
+    reviveCost = ReviveRules.costFor(settings.revivesUsedToday) ?? reviveCost;
     await settings.setTriviaLivesRemaining(lives);
-    await settings.setTriviaReviveCost(reviveCost);
     setState(() => message = 'Revived!');
   }
 
@@ -350,7 +356,8 @@ class _TriviaScreenState extends State<TriviaScreen> {
     final nextReset = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day).add(const Duration(days: 1));
     final hh = nextReset.hour.toString().padLeft(2, '0');
     final mm = nextReset.minute.toString().padLeft(2, '0');
-    final canRevive = missing == 0;
+    final revivesLeft = ReviveRules.costFor(context.read<SettingsService>().revivesUsedToday) != null;
+    final canRevive = revivesLeft && missing == 0;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: GameCard(
@@ -372,14 +379,16 @@ class _TriviaScreenState extends State<TriviaScreen> {
                 colors: colors,
                 icon: Icons.favorite,
                 value: '$reviveCost',
-                label: canRevive ? 'Revive cost' : '$missing short',
+                label: !revivesLeft ? 'No revives left' : (canRevive ? 'Revive cost' : '$missing short'),
                 tint: colors.bad,
               ),
             ),
           ]),
           const SizedBox(height: 12),
           Text(
-            'Each revive costs more than the last and resets tomorrow. Free lives return at $hh:$mm local time.',
+            revivesLeft
+                ? 'You can revive up to ${ReviveRules.perDay} times a day, and the second costs more. Fresh hearts return at $hh:$mm local time.'
+                : 'You are done with Trivia for today. Fresh hearts return at $hh:$mm local time.',
             style: appFont(color: colors.mute, fontSize: 12, height: 1.35),
           ),
           const SizedBox(height: 14),

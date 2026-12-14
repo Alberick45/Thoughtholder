@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:thought_holder_flutter/games/daily_game.dart';
 
 void main() {
+  afterLossTests();
   final start = DateTime(2026, 1, 1);
   DateTime day(int i) => DateTime(start.year, start.month, start.day + i);
 
@@ -65,5 +66,18 @@ void main() {
     expect(ReviveRules.costFor(2), isNull);
     expect(ReviveRules.costFor(5), isNull);
     expect(ReviveRules.perDay, 2);
+  });
+}
+
+void afterLossTests() {
+  test('after a loss: hearts left means play again', () {
+    expect(afterLoss(heartsLeft: 3, revivesUsedToday: 0), AfterLoss.playAgain);
+    expect(afterLoss(heartsLeft: 1, revivesUsedToday: 2), AfterLoss.playAgain);
+  });
+
+  test('after a loss: no hearts offers a revive until two are used, then done', () {
+    expect(afterLoss(heartsLeft: 0, revivesUsedToday: 0), AfterLoss.revive);
+    expect(afterLoss(heartsLeft: 0, revivesUsedToday: 1), AfterLoss.revive);
+    expect(afterLoss(heartsLeft: 0, revivesUsedToday: 2), AfterLoss.doneForToday);
   });
 }

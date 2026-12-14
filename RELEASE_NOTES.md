@@ -6,6 +6,8 @@ plain and true. Start a new section for each version; never add to an old one.
 
 ## 1.7.6
 
+- Games: one game a day. The Games tab shows today's game, and a different one comes up tomorrow. Every game plays once before any repeats
+- Games: hearts are your lives. Starting today's game costs no heart, losing a round costs one. With none left you can pay coins to revive (30, then 60, up to two a day), then you are done until tomorrow
 - Music: a song that cannot be played now says so (and moves to the next one) instead of showing "playing" in silence. The scan also looks in Podcasts, Audiobooks, Sounds and a memory card, and tells you which folders it searched
 - Today: new "Plan my day". Write what you want to do, one thing per line, and it finds the ideas you already have that match (Same or Related), or saves the line as a new idea. You choose, it puts them on Main, and offers to move your other Main tasks to Later (with Undo, nothing deleted)
 - Today: it now shows your first 5 tasks. Any others on Main wait under "Also on Main", folded away until you tap it. "Start focus" covers just those 5, and "Start here" on a waiting task moves it to the front

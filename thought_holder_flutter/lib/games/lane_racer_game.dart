@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../settings_service.dart';
 import 'arcade_widgets.dart';
+import 'daily_game.dart';
+import 'revive_flow.dart';
 import 'player_progress.dart';
 import 'progress_widgets.dart';
 import 'game_sounds.dart';
@@ -102,8 +104,44 @@ class _LaneRacerGameState extends State<LaneRacerGame>
 
   Future<void> _finish(SettingsService settings) async {
     final best = await settings.recordGameScore(_gameId, _game.score);
+    // Hearts are lives: losing costs one.
+    await settings.spendHeart();
     if (mounted) setState(() => _newBest = best);
   }
+
+  Future<void> _reviveThenRestart() async {
+    final settings = context.read<SettingsService>();
+    if (await offerRevive(context, settings) && mounted) _restart();
+  }
+
+  /// After a loss: play again while hearts last, then a paid revive, then done for today.
+  AfterLoss _step(BuildContext context) {
+    final s = context.read<SettingsService>();
+    return afterLoss(heartsLeft: s.hearts, revivesUsedToday: s.revivesUsedToday);
+  }
+
+  String _lossLabel(BuildContext context) {
+    switch (_step(context)) {
+      case AfterLoss.playAgain:
+        return 'Play again';
+      case AfterLoss.revive:
+        return 'Revive (${ReviveRules.costFor(context.read<SettingsService>().revivesUsedToday)} coins)';
+      case AfterLoss.doneForToday:
+        return 'Done for today';
+    }
+  }
+
+  void _lossAction(BuildContext context) {
+    switch (_step(context)) {
+      case AfterLoss.playAgain:
+        _restart();
+      case AfterLoss.revive:
+        _reviveThenRestart();
+      case AfterLoss.doneForToday:
+        Navigator.of(context).maybePop();
+    }
+  }
+
 
   bool get _playing => !_paused && !_game.gameOver;
 
@@ -274,11 +312,12 @@ class _LaneRacerGameState extends State<LaneRacerGame>
                   lines: [
                     'Score ${_game.score}',
                     if (_newBest) 'New best!',
+                    'Hearts left: ${context.read<SettingsService>().hearts}',
                     '+${context.read<SettingsService>().lastAward.xp} XP · Level ${standing().level}',
                   ],
                   shareText: shareResultText(_gameId, _game.score, standing().level, standing().title),
-                  primaryLabel: 'Play again',
-                  onPrimary: _restart,
+                  primaryLabel: _lossLabel(context),
+                  onPrimary: () => _lossAction(context),
                   secondaryLabel: 'Back',
                   onSecondary: () => Navigator.of(context).maybePop(),
                 ),

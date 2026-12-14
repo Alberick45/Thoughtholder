@@ -83,3 +83,20 @@ class ReviveRules {
     return c;
   }
 }
+
+/// What a game offers after you lose a round.
+enum AfterLoss {
+  /// Hearts left: play again.
+  playAgain,
+
+  /// No hearts, but a paid revive is still allowed today.
+  revive,
+
+  /// No hearts and no revives left: done until tomorrow.
+  doneForToday,
+}
+
+AfterLoss afterLoss({required int heartsLeft, required int revivesUsedToday}) {
+  if (heartsLeft > 0) return AfterLoss.playAgain;
+  return ReviveRules.costFor(revivesUsedToday) != null ? AfterLoss.revive : AfterLoss.doneForToday;
+}

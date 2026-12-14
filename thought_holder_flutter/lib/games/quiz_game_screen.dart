@@ -7,6 +7,8 @@ import '../app_theme.dart';
 import '../settings_service.dart';
 import '../utils/pointer_style.dart';
 import 'brain_logic.dart';
+import 'daily_game.dart';
+import 'revive_flow.dart';
 import 'game_widgets.dart';
 import 'mind_sfx.dart';
 import 'progress_widgets.dart';
@@ -168,6 +170,8 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
     final best = await settings.recordGameScore(cfg.id, s.correct);
     final passed = _clears(s);
     if (passed) await settings.setGameLevel(cfg.id, _level + 1);
+    // Hearts are lives: a round you do not clear costs one.
+    if (!passed) await settings.spendHeart();
     if (!mounted) return;
     setState(() {
       _phase = _Phase.over;
@@ -450,18 +454,44 @@ class _QuizGameScreenState extends State<QuizGameScreen> {
         Text('Best: ${settings.gameBest(cfg.id)}',
             textAlign: TextAlign.center, style: appFont(color: colors.gold, fontWeight: FontWeight.w700)),
       GameResultFooter(colors: colors, gameId: cfg.id, score: s.correct),
-      const SizedBox(height: 18),
-      SizedBox(
-        height: 52,
-        child: FilledButton(
-          onPressed: () {
-            if (_passed) _level++;
-            _start();
-          },
-          child: Text(_passed ? 'Next level (${_level + 1})' : 'Try level $_level again', style: appFont(fontSize: 17, fontWeight: FontWeight.w800)),
+      if (!_passed)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('Hearts left: ${settings.hearts}',
+              textAlign: TextAlign.center, style: appFont(color: colors.bad, fontSize: 14, fontWeight: FontWeight.w700)),
         ),
-      ),
+      const SizedBox(height: 18),
+      _nextButton(settings),
     ]);
+  }
+
+  /// Next level after a clear. After a loss: try again while hearts last, then a revive, then done for today.
+  Widget _nextButton(SettingsService settings) {
+    final step = _passed
+        ? AfterLoss.playAgain
+        : afterLoss(heartsLeft: settings.hearts, revivesUsedToday: settings.revivesUsedToday);
+    final String label;
+    final VoidCallback onTap;
+    switch (step) {
+      case AfterLoss.playAgain:
+        label = _passed ? 'Next level (${_level + 1})' : 'Try level $_level again';
+        onTap = () {
+          if (_passed) _level++;
+          _start();
+        };
+      case AfterLoss.revive:
+        label = 'Revive (${ReviveRules.costFor(settings.revivesUsedToday)} coins)';
+        onTap = () async {
+          if (await offerRevive(context, settings) && mounted) _start();
+        };
+      case AfterLoss.doneForToday:
+        label = 'Done for today';
+        onTap = () => Navigator.of(context).maybePop();
+    }
+    return SizedBox(
+      height: 52,
+      child: FilledButton(onPressed: onTap, child: Text(label, style: appFont(fontSize: 17, fontWeight: FontWeight.w800))),
+    );
   }
 
   String _message(QuizSession s) {
