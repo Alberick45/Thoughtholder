@@ -153,6 +153,10 @@ class DesktopManager with WindowListener, TrayListener {
             key: 'quick_record',
             label: 'Open Capture (Ctrl+Shift+B)',
           ),
+          MenuItem(
+            key: 'lost',
+            label: 'Lost? See what to do (Ctrl+Shift+H)',
+          ),
           MenuItem.separator(),
           MenuItem(
             key: 'show_app',
@@ -181,20 +185,35 @@ class DesktopManager with WindowListener, TrayListener {
     }
   }
 
+  VoidCallback? onLostHotKey;
+
   Future<void> _initGlobalHotKey() async {
     try {
       await hotKeyManager.unregisterAll();
-      final hotKey = HotKey(
+      final captureKey = HotKey(
         key: PhysicalKeyboardKey.keyB,
         modifiers: [HotKeyModifier.control, HotKeyModifier.shift],
         scope: HotKeyScope.system,
       );
-
       await hotKeyManager.register(
-        hotKey,
+        captureKey,
         keyDownHandler: (hotKey) {
           debugPrint('[DesktopManager] Global hotkey Ctrl+Shift+B triggered');
           popupAndRecord();
+        },
+      );
+
+      final lostKey = HotKey(
+        key: PhysicalKeyboardKey.keyH,
+        modifiers: [HotKeyModifier.control, HotKeyModifier.shift],
+        scope: HotKeyScope.system,
+      );
+      await hotKeyManager.register(
+        lostKey,
+        keyDownHandler: (hotKey) {
+          debugPrint('[DesktopManager] Global hotkey Ctrl+Shift+H triggered');
+          showAndFocus(reason: 'lost hotkey');
+          onLostHotKey?.call();
         },
       );
     } catch (e) {
@@ -311,6 +330,10 @@ class DesktopManager with WindowListener, TrayListener {
     switch (menuItem.key) {
       case 'quick_record':
         await popupAndRecord();
+        break;
+      case 'lost':
+        await showAndFocus(reason: 'tray lost');
+        onLostHotKey?.call();
         break;
       case 'show_app':
         await showAndFocus();

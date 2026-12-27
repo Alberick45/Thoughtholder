@@ -109,6 +109,20 @@ class _ComputerGroupContentState extends State<ComputerGroupContent> {
           },
           colors: colors,
         ),
+        SettingsSwitchRow(
+          title: 'Daily briefing',
+          subtitle: 'Once a morning, show one small next step (local notification).',
+          value: settings.dailyBriefingEnabled,
+          onChanged: (val) async { await settings.setDailyBriefingEnabled(val); if (mounted) setState(() {}); },
+          colors: colors,
+        ),
+        SettingsSwitchRow(
+          title: 'Midday check-in',
+          subtitle: 'Once a day, a gentle "still on track?" nudge (local notification).',
+          value: settings.middayCheckinEnabled,
+          onChanged: (val) async { await settings.setMiddayCheckinEnabled(val); if (mounted) setState(() {}); },
+          colors: colors,
+        ),
 
         // 3. Collapsible options (under "Show more options")
         if (isExpanded) ...[

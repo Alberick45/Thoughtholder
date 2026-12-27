@@ -26,6 +26,7 @@ import 'navigation_service.dart';
 import 'app_theme.dart';
 import 'package:home_widget/home_widget.dart';
 import 'desktop_manager.dart';
+import 'services/windows_companion_service.dart';
 
 import 'background_recording_service.dart';
 import 'notification_service.dart';
@@ -231,6 +232,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
 
       await _maybeOfferRawDefaultRecovery(provider, settings);
+
+      // Windows companion: opt-in daily briefing/check-in + lost hotkey nudge.
+      if (DesktopManager.isDesktop) {
+        DesktopManager.instance.onLostHotKey = () {
+          WindowsCompanionService.instance.showLostNudge(provider);
+        };
+        await WindowsCompanionService.instance.init();
+        await WindowsCompanionService.instance.maybeShowDailyNudges(settings, provider);
+      }
 
       // Startup self-check: fast, non-blocking, completely silent when everything is fine
       Future.delayed(const Duration(milliseconds: 300), () async {

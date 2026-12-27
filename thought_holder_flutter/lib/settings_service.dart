@@ -294,6 +294,21 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- Windows companion (local, opt-in) ---
+  bool get dailyBriefingEnabled => _box.get('daily_briefing_enabled', defaultValue: false) as bool;
+  Future<void> setDailyBriefingEnabled(bool value) async { await _box.put('daily_briefing_enabled', value); notifyListeners(); }
+  bool get middayCheckinEnabled => _box.get('midday_checkin_enabled', defaultValue: false) as bool;
+  Future<void> setMiddayCheckinEnabled(bool value) async { await _box.put('midday_checkin_enabled', value); notifyListeners(); }
+  String get lastDailyBriefingDate => (_box.get('last_daily_briefing_date', defaultValue: '') as String?) ?? '';
+  Future<void> setLastDailyBriefingDate(String v) async => _box.put('last_daily_briefing_date', v);
+  String get lastMiddayCheckinDate => (_box.get('last_midday_checkin_date', defaultValue: '') as String?) ?? '';
+  Future<void> setLastMiddayCheckinDate(String v) async => _box.put('last_midday_checkin_date', v);
+  int get ignoredBriefingCount => (_box.get('ignored_briefing_count', defaultValue: 0) as num).toInt();
+  Future<void> setIgnoredBriefingCount(int v) async => _box.put('ignored_briefing_count', v);
+  String get ignoredBriefingDate => (_box.get('ignored_briefing_date', defaultValue: '') as String?) ?? '';
+  Future<void> setIgnoredBriefingDate(String v) async => _box.put('ignored_briefing_date', v);
+
+
   /// Link to the person's own playlist (Spotify, YouTube Music, Apple Music, any web link).
   String get playlistUrl => (_box.get('playlist_url', defaultValue: '') as String?) ?? '';
 
