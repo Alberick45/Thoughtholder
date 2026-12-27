@@ -5,7 +5,18 @@ class NavigationNotifier extends ChangeNotifier {
   static const int tabToday = 0;
   static const int tabCapture = 1;
   static const int tabLibrary = 2; // board, sort, buckets, trash
-  static const int tabGames = 3;
+  static const int tabGames = 3; // hidden unless Labs is on
+
+  bool _labsEnabled = false;
+  bool get labsEnabled => _labsEnabled;
+  void setLabsEnabled(bool value) {
+    if (_labsEnabled == value) return;
+    _labsEnabled = value;
+    if (!_labsEnabled && _mainTabIndex == tabGames) {
+      _mainTabIndex = tabToday;
+    }
+    notifyListeners();
+  }
 
   int _mainTabIndex = tabToday; // Open app on Today
   String _streamSubTab = 'sorted'; // When switching to Stream, Sorted is active
@@ -66,6 +77,10 @@ class NavigationNotifier extends ChangeNotifier {
   }
 
   void goToGames() {
+    if (!_labsEnabled) {
+      goToToday();
+      return;
+    }
     _mainTabIndex = tabGames;
     notifyListeners();
   }

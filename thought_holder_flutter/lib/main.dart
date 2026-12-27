@@ -10,7 +10,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'thought_provider.dart';
-import 'stream_screen.dart';
 import 'capture_screen.dart';
 import 'today_screen.dart';
 import 'library_screen.dart';
@@ -196,6 +195,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final provider = context.read<ThoughtProvider>();
       final settings = context.read<SettingsService>();
       provider.updateSettings(settings);
+      nav.setLabsEnabled(settings.labsEnabled);
+      settings.addListener(() => nav.setLabsEnabled(settings.labsEnabled));
 
       context.read<NotificationService>().updateDependencies(
             navigation: nav,
@@ -536,7 +537,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  static const List<String> _tabTitles = ['TODAY', 'CAPTURE', 'LIBRARY', 'GAMES'];
+  static const List<String> _tabTitles = ['TODAY', 'CAPTURE', 'LIBRARY'];
+  static const List<String> _tabTitlesLabs = ['TODAY', 'CAPTURE', 'LIBRARY', 'GAMES'];
 
   BottomNavigationBarItem _tabItem(String label, int index, IconData icon, IconData activeIcon, int liveIndex) {
     return BottomNavigationBarItem(
@@ -563,13 +565,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final bool isBucketOpen = (inLibrary && nav.streamSubTab == 'sorted' && nav.selectedBucket != null);
     final bool isBoardFullscreen = (inLibrary && nav.isBoardExpanded && !nav.isTrashOpen && nav.selectedBucket == null);
 
-    final liveIndex = _liveMainPage.round().clamp(0, 3);
+    final labs = settings.labsEnabled && nav.labsEnabled;
+    final tabCount = labs ? 4 : 3;
+    final titles = labs ? _tabTitlesLabs : _tabTitles;
+    final clampedIndex = currentIndex >= tabCount ? (tabCount - 1) : currentIndex;
+    final liveIndex = _liveMainPage.round().clamp(0, tabCount - 1);
 
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.f1): () => HelpSheet.showForCurrentPlace(context, colors),
         const SingleActivator(LogicalKeyboardKey.pageDown, control: true): () {
-          if (nav.mainTabIndex < NavigationNotifier.tabGames) {
+          if (nav.mainTabIndex < (labs ? NavigationNotifier.tabGames : NavigationNotifier.tabLibrary)) {
             nav.setMainTab(nav.mainTabIndex + 1);
           }
         },
@@ -610,7 +616,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               : AppBar(
                   automaticallyImplyLeading: false,
                   title: Text(
-                    _tabTitles[currentIndex.clamp(0, 3)],
+                    titles[clampedIndex.clamp(0, tabCount - 1)],
                     style: TextStyle(
                       color: colors.gold,
                       fontWeight: FontWeight.bold,
@@ -643,8 +649,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
           body: Stack(children: [
             Positioned.fill(child: SwipeTabs(
-            currentIndex: currentIndex,
-            tabLabels: const ['Today', 'Capture', 'Library', 'Games'],
+            currentIndex: clampedIndex,
+            tabLabels: labs ? const ['Today', 'Capture', 'Library', 'Games'] : const ['Today', 'Capture', 'Library'],
             enabled: settings.swipeCaptureStream &&
                 !isBucketOpen &&
                 !nav.isTrashOpen &&
@@ -661,12 +667,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               setState(() => _liveMainPage = index.toDouble());
               nav.setMainTab(index);
             },
-            children: const [
-              TodayScreen(),
-              CaptureScreen(),
-              LibraryScreen(),
-              GamesMenuScreen(),
-            ],
+            children: labs
+                ? const [TodayScreen(), CaptureScreen(), LibraryScreen(), GamesMenuScreen()]
+                : const [TodayScreen(), CaptureScreen(), LibraryScreen()],
           )),
             // The full-screen Board has no top bar, so give help its own small button.
             if (isBoardFullscreen)
@@ -708,7 +711,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 _tabItem('Today', 0, Icons.today_outlined, Icons.today, liveIndex),
                 _tabItem('Capture', 1, Icons.mic_outlined, Icons.mic, liveIndex),
                 _tabItem('Library', 2, Icons.dashboard_outlined, Icons.dashboard, liveIndex),
-                _tabItem('Games', 3, Icons.sports_esports_outlined, Icons.sports_esports, liveIndex),
+                if (labs)
+                  _tabItem('Games', 3, Icons.sports_esports_outlined, Icons.sports_esports, liveIndex),
               ],
             ),
           ),

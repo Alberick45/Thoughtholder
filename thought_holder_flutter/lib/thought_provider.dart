@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import 'database_helper.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
@@ -476,6 +477,10 @@ class ThoughtProvider with ChangeNotifier {
       'goal_target': goalTarget,
       'goal_unit': goalUnit,
       'intent_confidence': intentConfidence ?? 0.0,
+      'project_id': null,
+      'sort_state': (bucket != null && bucket.trim().isNotEmpty) ? 'filed' : 'unsorted',
+      'blocked_by_project_id': null,
+      'subtasks_json': '[]',
     };
 
     _sessionSkippedIds.remove(thought['id']);
@@ -602,6 +607,42 @@ class ThoughtProvider with ChangeNotifier {
   Future<void> unfileThought(String id) async {
     _sessionSkippedIds.remove(id);
     await DatabaseHelper.instance.updateThoughtBucket(id, null);
+    await loadThoughts();
+  }
+
+  Future<void> setSortState(
+    String id, {
+    required String sortState,
+    String? blockedByProjectId,
+  }) async {
+    await DatabaseHelper.instance.updateThoughtSortState(
+      id,
+      sortState: sortState,
+      blockedByProjectId: blockedByProjectId,
+      clearBlockedBy: sortState != 'blocked',
+    );
+    await loadThoughts();
+  }
+
+  Future<void> setBlockedByProject(String id, String? projectId) async {
+    final blocked = projectId != null && projectId.trim().isNotEmpty;
+    await DatabaseHelper.instance.updateThoughtSortState(
+      id,
+      sortState: blocked ? 'blocked' : 'filed',
+      blockedByProjectId: blocked ? projectId.trim() : null,
+      clearBlockedBy: !blocked,
+    );
+    await loadThoughts();
+  }
+
+  Future<void> updateSubtasks(String id, List<Map<String, dynamic>> subtasks) async {
+    await DatabaseHelper.instance.updateThoughtSubtasks(id, jsonEncode(subtasks));
+    await loadThoughts();
+  }
+
+  Future<void> setProjectId(String id, String? projectId) async {
+    final normalized = (projectId == null || projectId.trim().isEmpty) ? null : projectId.trim();
+    await DatabaseHelper.instance.updateThoughtProject(id, normalized);
     await loadThoughts();
   }
 

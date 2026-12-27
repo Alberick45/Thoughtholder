@@ -6,6 +6,7 @@ import '../database_helper.dart';
 import '../services/doable_guide.dart';
 import '../services/intent_detection_service.dart';
 import '../thought_provider.dart';
+import '../utils/natural_date_parser.dart';
 
 /// Guided "Make it doable": a few plain questions that turn a vague idea into
 /// something a person can start. Every question can be skipped.
@@ -75,6 +76,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
   late DateTime? _due = (widget.thought['deadline_at'] as num?) != null
       ? DateTime.fromMillisecondsSinceEpoch((widget.thought['deadline_at'] as num).toInt())
       : _detected.deadline;
+  final TextEditingController _dueText = TextEditingController();
   late String _effort = (widget.thought['time_val'] as String?) ?? 'Medium';
   MeasureKind? _kind;
   int _percent = 30;
@@ -120,7 +122,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
 
   @override
   void dispose() {
-    for (final c in [_action, _state, _unit, _count, _cue, ..._steps]) {
+    for (final c in [_action, _state, _unit, _count, _cue, _dueText, ..._steps]) {
       c.dispose();
     }
     super.dispose();
@@ -199,7 +201,6 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
       );
 
-  String _two(int n) => n.toString().padLeft(2, '0');
 
   Widget _chips<T>(List<T> items, T? selected, String Function(T) label, void Function(T) onTap) => Wrap(
         spacing: 6,
@@ -339,14 +340,28 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
             Wrap(spacing: 6, runSpacing: 6, children: [
               ActionChip(label: const Text('Today'), onPressed: () => setState(() => _due = _at(0))),
               ActionChip(label: const Text('Tomorrow'), onPressed: () => setState(() => _due = _at(1))),
-              ActionChip(label: const Text('This week'), onPressed: () => setState(() => _due = _at(5))),
+              for (final d in _nextWeekdayChips())
+                ActionChip(label: Text(d.$1), onPressed: () => setState(() => _due = d.$2)),
               ActionChip(label: const Text('Next week'), onPressed: () => setState(() => _due = _at(7))),
-              ActionChip(label: const Text('No date'), onPressed: () => setState(() => _due = null)),
+              ActionChip(label: const Text('No date'), onPressed: () => setState(() { _due = null; _dueText.clear(); })),
             ]),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _dueText,
+              style: appFont(color: c.text),
+              decoration: _dec('Type a date (e.g. next tuesday, tomorrow, in 3 days)').copyWith(
+                suffixIcon: IconButton(
+                  tooltip: 'Apply date',
+                  icon: const Icon(Icons.check_circle_outline),
+                  onPressed: _applyDueText,
+                ),
+              ),
+              onSubmitted: (_) => _applyDueText(),
+            ),
             Row(children: [
               Expanded(
                 child: Text(
-                  _due == null ? 'No due date' : 'Due ${_due!.year}-${_two(_due!.month)}-${_two(_due!.day)} at ${_two(_due!.hour)}:${_two(_due!.minute)}',
+                  _due == null ? 'No due date' : 'Due ${NaturalDateParser.labelFor(_due!, now: DateTime.now())}',
                   style: appFont(color: c.mute),
                 ),
               ),
@@ -476,5 +491,25 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
   DateTime _at(int daysAhead) {
     final n = DateTime.now().add(Duration(days: daysAhead));
     return DateTime(n.year, n.month, n.day, _due?.hour ?? 9, _due?.minute ?? 0);
+  }
+
+  List<(String, DateTime)> _nextWeekdayChips() {
+    final now = DateTime.now();
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final out = <(String, DateTime)>[];
+    for (var i = 1; i <= 7; i++) {
+      final d = now.add(Duration(days: i));
+      out.add((names[d.weekday - 1], DateTime(d.year, d.month, d.day, _due?.hour ?? 9, _due?.minute ?? 0)));
+    }
+    return out;
+  }
+
+  void _applyDueText() {
+    final parsed = NaturalDateParser.parse(_dueText.text, now: DateTime.now(), defaultHour: _due?.hour ?? 9, defaultMinute: _due?.minute ?? 0);
+    if (parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't read that date. Try 'tomorrow' or 'next tue'.")));
+      return;
+    }
+    setState(() => _due = parsed);
   }
 }

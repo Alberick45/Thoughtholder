@@ -95,10 +95,10 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await _createDB(db, version);
-        await db.execute('PRAGMA user_version = 8');
+        await db.execute('PRAGMA user_version = 9');
       },
       onOpen: (db) async {
         await _onOpenDB(db);
@@ -155,7 +155,11 @@ CREATE TABLE thoughts (
   goal_target INTEGER,
   goal_unit TEXT,
   intent_confidence REAL DEFAULT 0,
-  sort_last_shown_at INTEGER
+  sort_last_shown_at INTEGER,
+  project_id TEXT,
+  sort_state TEXT DEFAULT 'unsorted',
+  blocked_by_project_id TEXT,
+  subtasks_json TEXT DEFAULT '[]'
 )
 ''');
 
@@ -294,6 +298,9 @@ CREATE TABLE coin_ledger (
     await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_status_done ON thoughts(status, done)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_created_at ON thoughts(created_at)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_trashed ON thoughts(trashed)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_project_id ON thoughts(project_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_sort_state ON thoughts(sort_state)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_blocked_by_project_id ON thoughts(blocked_by_project_id)');
   }
 
   Future<void> _onOpenDB(Database db) async {
@@ -388,6 +395,10 @@ CREATE TABLE coin_ledger (
       'goal_unit': 'ALTER TABLE thoughts ADD COLUMN goal_unit TEXT',
       'intent_confidence': 'ALTER TABLE thoughts ADD COLUMN intent_confidence REAL DEFAULT 0',
       'sort_last_shown_at': 'ALTER TABLE thoughts ADD COLUMN sort_last_shown_at INTEGER',
+      'project_id': 'ALTER TABLE thoughts ADD COLUMN project_id TEXT',
+      'sort_state': "ALTER TABLE thoughts ADD COLUMN sort_state TEXT DEFAULT 'unsorted'",
+      'blocked_by_project_id': 'ALTER TABLE thoughts ADD COLUMN blocked_by_project_id TEXT',
+      'subtasks_json': "ALTER TABLE thoughts ADD COLUMN subtasks_json TEXT DEFAULT '[]'",
     }.entries) {
       if (!existingTCols.contains(col.key)) await db.execute(col.value);
     }
@@ -622,6 +633,9 @@ CREATE TABLE IF NOT EXISTS coin_ledger (
     await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_status_done ON thoughts(status, done)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_created_at ON thoughts(created_at)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_trashed ON thoughts(trashed)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_project_id ON thoughts(project_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_sort_state ON thoughts(sort_state)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_blocked_by_project_id ON thoughts(blocked_by_project_id)');
   }
 
   // --- Thought Operations ---
@@ -680,6 +694,8 @@ CREATE TABLE IF NOT EXISTS coin_ledger (
 UPDATE thoughts SET
   bucket = NULL,
   bucket_id = NULL,
+  sort_state = 'unsorted',
+  blocked_by_project_id = NULL,
   updated_at = ?,
   updated_by = ?,
   revision = revision + 1
@@ -823,15 +839,18 @@ WHERE id = ?
       }
     }
 
+    final filed = bucket != null && bucket.trim().isNotEmpty;
     await db.rawUpdate('''
 UPDATE thoughts SET
   bucket = ?,
   bucket_id = ?,
+  sort_state = ?,
+  blocked_by_project_id = CASE WHEN ? = 1 THEN blocked_by_project_id ELSE NULL END,
   updated_at = ?,
   updated_by = ?,
   revision = revision + 1
 WHERE id = ?
-''', [bucket, resolvedBucketId, Hlc.now(node).toString(), node, id]);
+''', [bucket, resolvedBucketId, filed ? 'filed' : 'unsorted', filed ? 1 : 0, Hlc.now(node).toString(), node, id]);
   }
 
   Future<void> updateThoughtRanking(
@@ -900,6 +919,60 @@ WHERE id = ?
         id,
       ]);
     }
+  }
+
+  Future<void> updateThoughtSortState(
+    String id, {
+    required String sortState,
+    String? blockedByProjectId,
+    bool clearBlockedBy = false,
+    String? deviceId,
+  }) async {
+    final db = await instance.database;
+    final node = deviceId ?? currentDeviceId;
+    await db.rawUpdate('''
+UPDATE thoughts SET
+  sort_state = ?,
+  blocked_by_project_id = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE id = ?
+''', [
+      sortState,
+      clearBlockedBy ? null : blockedByProjectId,
+      Hlc.now(node).toString(),
+      node,
+      id,
+    ]);
+  }
+
+  Future<void> updateThoughtSubtasks(String id, String subtasksJson,
+      {String? deviceId}) async {
+    final db = await instance.database;
+    final node = deviceId ?? currentDeviceId;
+    await db.rawUpdate('''
+UPDATE thoughts SET
+  subtasks_json = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE id = ?
+''', [subtasksJson, Hlc.now(node).toString(), node, id]);
+  }
+
+  Future<void> updateThoughtProject(String id, String? projectId,
+      {String? deviceId}) async {
+    final db = await instance.database;
+    final node = deviceId ?? currentDeviceId;
+    await db.rawUpdate('''
+UPDATE thoughts SET
+  project_id = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE id = ?
+''', [projectId, Hlc.now(node).toString(), node, id]);
   }
 
   Future<void> updateThoughtRecurrence(String id, String? recurrence, {String? deviceId}) async {

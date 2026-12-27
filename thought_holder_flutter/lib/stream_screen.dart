@@ -2,22 +2,22 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'games/sort_game_screen.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'thought_provider.dart';
-import 'database_helper.dart';
 import 'navigation_service.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'sound_service.dart';
 import 'services/reward_feedback_service.dart';
-import 'services/intent_detection_service.dart';
-import 'dart:convert';
 import 'app_theme.dart';
 import 'idea_detail_screen.dart';
 import 'utils/title_generator.dart';
+import 'utils/project_grouping.dart';
 import 'widgets/keyboard_safe_sheet.dart';
 import 'widgets/make_doable_sheet.dart';
 import 'widgets/pinned_stamp.dart';
@@ -25,7 +25,6 @@ import 'widgets/sticky_note_board.dart';
 import 'widgets/suggest_buckets_sheet.dart';
 import 'services/bucket_suggester.dart';
 import 'games/game_widgets.dart' show GameCard;
-import 'games/sort_game_screen.dart';
 import 'widgets/swipe_tabs.dart';
 import 'services/bulk_select.dart';
 import 'widgets/bulk_select_widgets.dart';
@@ -41,6 +40,7 @@ class StreamScreen extends StatefulWidget {
 }
 
 class _StreamScreenState extends State<StreamScreen> {
+  bool _groupByProject = false;
   bool _isModalOpen = false;
   bool _splitPromptChecked = false;
   int _visibleBucketIdeasCount = 20;
@@ -2360,14 +2360,23 @@ class _StreamScreenState extends State<StreamScreen> {
 
         // Result line: "Showing 20 of 48" or "12 ideas match"
         const SizedBox(height: 12),
-        Text(
-          resultLine,
-          style: appFont(
-            color: colors.mute,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+        Row(children: [
+          Expanded(
+            child: Text(
+              resultLine,
+              style: appFont(
+                color: colors.mute,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-        ),
+          TextButton.icon(
+            onPressed: () => setState(() => _groupByProject = !_groupByProject),
+            icon: Icon(_groupByProject ? Icons.view_agenda_outlined : Icons.folder_copy_outlined, size: 18),
+            label: Text(_groupByProject ? 'List' : 'By project'),
+          ),
+        ]),
         const SizedBox(height: 12),
 
         // Ideas or Empty result
@@ -2418,29 +2427,72 @@ class _StreamScreenState extends State<StreamScreen> {
             ),
           )
         else ...[
-          ...visibleIdeas.asMap().entries.map((entry) {
-            final int index = entry.key;
-            final Map<String, dynamic> idea = entry.value;
-            final bool isFirst =
-                (index == 0 && _bucketFilterSort == 'Best first');
+          if (_groupByProject)
+            ...() {
+              final byId = {for (final t in provider.thoughts) t['id'].toString(): t};
+              final groups = ProjectGrouping.groupByProject(visibleIdeas);
+              final widgets = <Widget>[];
+              var globalIndex = 0;
+              for (final g in groups) {
+                widgets.add(Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
+                  child: Text(
+                    '${ProjectGrouping.projectLabel(g.key)} (${g.value.length})',
+                    style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w800),
+                  ),
+                ));
+                for (final idea in g.value) {
+                  final isFirst = (globalIndex == 0 && _bucketFilterSort == 'Best first');
+                  final waiting = ProjectGrouping.waitingOnLabel(idea, byId);
+                  final card = _buildRankedIdeaCard(
+                    idea: idea,
+                    isFirst: isFirst,
+                    provider: provider,
+                    colors: colors,
+                    settings: settings,
+                    isDesktop: isDesktop,
+                    waitingLabel: waiting,
+                  );
+                  widgets.add(_bulkMode
+                      ? BulkSelectable(
+                          selected: _bulk.contains(idea['id'].toString()),
+                          colors: colors,
+                          onToggle: () => setState(() => _bulk = _bulk.toggle(idea['id'].toString())),
+                          child: card,
+                        )
+                      : card);
+                  globalIndex++;
+                }
+              }
+              return widgets;
+            }()
+          else
+            ...visibleIdeas.asMap().entries.map((entry) {
+              final int index = entry.key;
+              final Map<String, dynamic> idea = entry.value;
+              final bool isFirst =
+                  (index == 0 && _bucketFilterSort == 'Best first');
+              final byId = {for (final t in provider.thoughts) t['id'].toString(): t};
+              final waiting = ProjectGrouping.waitingOnLabel(idea, byId);
 
-            final card = _buildRankedIdeaCard(
-              idea: idea,
-              isFirst: isFirst,
-              provider: provider,
-              colors: colors,
-              settings: settings,
-              isDesktop: isDesktop,
-            );
-            if (!_bulkMode) return card;
-            final id = idea['id'].toString();
-            return BulkSelectable(
-              selected: _bulk.contains(id),
-              colors: colors,
-              onToggle: () => setState(() => _bulk = _bulk.toggle(id)),
-              child: card,
-            );
-          }),
+              final card = _buildRankedIdeaCard(
+                idea: idea,
+                isFirst: isFirst,
+                provider: provider,
+                colors: colors,
+                settings: settings,
+                isDesktop: isDesktop,
+                waitingLabel: waiting,
+              );
+              if (!_bulkMode) return card;
+              final id = idea['id'].toString();
+              return BulkSelectable(
+                selected: _bulk.contains(id),
+                colors: colors,
+                onToggle: () => setState(() => _bulk = _bulk.toggle(id)),
+                child: card,
+              );
+            }),
           // Pagination: "Show more" button if more ideas exist
           if (filteredIdeas.length > visibleCount) ...[
             const SizedBox(height: 16),
@@ -2583,6 +2635,7 @@ class _StreamScreenState extends State<StreamScreen> {
     required AppColors colors,
     required SettingsService settings,
     required bool isDesktop,
+    String? waitingLabel,
   }) {
     final ideaName = TitleGenerator.getIdeaName(idea);
 
@@ -2593,6 +2646,7 @@ class _StreamScreenState extends State<StreamScreen> {
       settings: settings,
       isStartHere: isFirst,
       isDesktop: isDesktop,
+      waitingLabel: waitingLabel,
       onReadMore: () => _showReadMorePopup(
         context: context,
         idea: idea,
@@ -3574,7 +3628,8 @@ class _StreamScreenState extends State<StreamScreen> {
                         SoundService.instance.play(SoundEvent.save, settings: settings);
                         if (fileThoughtId != null) {
                           await provider.fileThought(fileThoughtId, name);
-                          _showUndoSnackBar('Filed to $name', () {
+                          final left = provider.unsortedCount;
+                          _showUndoSnackBar('Sorted. $left left.', () {
                             provider.unfileThought(fileThoughtId);
                           });
                           setState(() {});
@@ -4456,6 +4511,9 @@ class _StreamScreenState extends State<StreamScreen> {
 
   /// A big backlog is paralysing. Shrink the goal to something finishable.
   Widget _bigPileCard(AppColors colors) {
+    if (!Provider.of<SettingsService>(context, listen: false).labsEnabled) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GameCard(
@@ -4471,7 +4529,9 @@ class _StreamScreenState extends State<StreamScreen> {
             ),
           ),
           TextButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen())),
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SortGameScreen()));
+            },
             child: Text('Sort 5', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w800)),
           ),
         ]),
@@ -5483,6 +5543,7 @@ class SortedIdeaCard extends StatelessWidget {
   final SettingsService settings;
   final bool isStartHere;
   final bool isDesktop;
+  final String? waitingLabel;
   final VoidCallback onReadMore;
   final VoidCallback onMoreOptions;
   final VoidCallback onMarkDone;
@@ -5495,6 +5556,7 @@ class SortedIdeaCard extends StatelessWidget {
     required this.settings,
     this.isStartHere = false,
     required this.isDesktop,
+    this.waitingLabel,
     required this.onReadMore,
     required this.onMoreOptions,
     required this.onMarkDone,
@@ -5708,6 +5770,16 @@ class SortedIdeaCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
 
+                  if (waitingLabel != null && waitingLabel!.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        waitingLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: appFont(color: colors.gold, fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   // Plain reason line ("Quick to finish · due soon")
                   Text(
                     reason,

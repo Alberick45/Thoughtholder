@@ -102,7 +102,7 @@ class NotificationService extends ChangeNotifier {
       stepCount: stepCount,
       unsorted: provider.unsortedThoughts.length,
       hearts: settings.hearts,
-      allowGames: settings.nudgeGames,
+      allowGames: settings.labsEnabled && settings.nudgeGames,
       seed: seed,
     );
   }
@@ -166,7 +166,11 @@ class NotificationService extends ChangeNotifier {
     } else if (route.startsWith('thoughtholder://unsorted')) {
       _navigation?.goToStream(subTab: 'unsorted');
     } else if (route.startsWith('thoughtholder://games')) {
-      _navigation?.goToGames();
+      if (_settings?.labsEnabled == true) {
+        _navigation?.goToGames();
+      } else {
+        _navigation?.goToToday();
+      }
     } else if (route.startsWith('thoughtholder://snooze_1h')) {
       final again = _lastShown;
       _snoozeTimer?.cancel();
@@ -381,7 +385,7 @@ class NotificationService extends ChangeNotifier {
         await triggerCaptureReminder(isTest: true);
         sentList.add('Capture reminder');
       }
-      if (settings.nudgeGames) {
+      if (settings.labsEnabled && settings.nudgeGames) {
         await triggerGameNudge();
         sentList.add('Brain break');
       }
@@ -389,7 +393,7 @@ class NotificationService extends ChangeNotifier {
     } else {
       await triggerStartHereNudge(isTest: true);
       await triggerCaptureReminder(isTest: true);
-      if (settings.nudgeGames) await triggerGameNudge();
+      if (settings.labsEnabled && settings.nudgeGames) await triggerGameNudge();
       return 'Sent demo samples. Turn on options above to schedule them!';
     }
   }

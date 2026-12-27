@@ -18,7 +18,7 @@ class DatabaseMigrationService {
   DatabaseMigrationService._();
   static final DatabaseMigrationService instance = DatabaseMigrationService._();
 
-  static const int currentSchemaVersion = 8;
+  static const int currentSchemaVersion = 9;
   String? lastSafeBackupPath;
   String? migrationError;
 
@@ -351,6 +351,24 @@ class DatabaseMigrationService {
         ''');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_question_reports_qid ON question_reports(question_id)');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_achievements_unlocked ON achievements(unlocked_at)');
+        break;
+
+      case 9:
+        // v9: project/sort-state fields for M1 (additive, idempotent).
+        final thoughtColsV9 = <String, String>{
+          'project_id': 'ALTER TABLE thoughts ADD COLUMN project_id TEXT',
+          'sort_state': "ALTER TABLE thoughts ADD COLUMN sort_state TEXT DEFAULT 'unsorted'",
+          'blocked_by_project_id': 'ALTER TABLE thoughts ADD COLUMN blocked_by_project_id TEXT',
+          'subtasks_json': "ALTER TABLE thoughts ADD COLUMN subtasks_json TEXT DEFAULT '[]'",
+        };
+        for (final col in thoughtColsV9.entries) {
+          if (!await _hasColumn(db, 'thoughts', col.key)) {
+            await db.execute(col.value);
+          }
+        }
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_project_id ON thoughts(project_id)');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_sort_state ON thoughts(sort_state)');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_blocked_by_project_id ON thoughts(blocked_by_project_id)');
         break;
 
       default:

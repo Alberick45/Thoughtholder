@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../navigation_service.dart';
+import '../settings_service.dart';
 import '../services/help_topics.dart';
 
 /// "I'm lost" help. Shows where you are, what you can do here, and a search box
@@ -69,7 +70,9 @@ class _HelpSheetState extends State<HelpSheet> {
         nav.setMainTab(NavigationNotifier.tabLibrary);
         if (!nav.isTrashOpen) nav.toggleTrash();
       case HelpGo.games:
-        nav.goToGames();
+        if (SettingsService().labsEnabled) {
+          nav.goToGames();
+        }
       case HelpGo.none:
         break;
     }

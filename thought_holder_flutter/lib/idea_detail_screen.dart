@@ -1,7 +1,8 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'dart:math' as math;
 import 'thought_provider.dart';
 import 'utils/nlp_engine.dart';
 import 'utils/title_generator.dart';
@@ -155,6 +156,12 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeroHeader(context, currentThought),
+              const SizedBox(height: 20),
+              _buildSortStateSection(context, provider, currentThought),
+              const SizedBox(height: 20),
+              _buildProjectSection(context, provider, currentThought),
+              const SizedBox(height: 20),
+              _buildSubtasksSection(context, provider, currentThought),
               const SizedBox(height: 30),
               if (similarThoughts.isNotEmpty) ...[
                 _buildSectionTitle('NEURAL GRAPH'),
@@ -245,6 +252,266 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  bool _isFiled(Map<String, dynamic> t) {
+    final b = t['bucket'];
+    return b != null && b.toString().trim().isNotEmpty;
+  }
+
+  List<Map<String, dynamic>> _subtasksOf(Map<String, dynamic> t) {
+    final raw = t['subtasks_json'];
+    if (raw is! String || raw.trim().isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<void> _pickBlockedBy(
+    BuildContext context,
+    ThoughtProvider provider,
+    Map<String, dynamic> thought,
+  ) async {
+    final candidates = provider.thoughts
+        .where((t) =>
+            t['id'] != thought['id'] &&
+            !provider.isDone(t) &&
+            !provider.isTrashed(t) &&
+            _isFiled(t))
+        .toList();
+    final selected = await showDialog<String?>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Waiting on which item?'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, '__none__'),
+            child: const Text('None (not blocked)'),
+          ),
+          for (final c in candidates.take(50))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, c['id']?.toString()),
+              child: Text(
+                TitleGenerator.getIdeaName(c),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      ),
+    );
+    if (selected == null) return;
+    if (selected == '__none__') {
+      await provider.setBlockedByProject(thought['id'].toString(), null);
+    } else {
+      await provider.setBlockedByProject(thought['id'].toString(), selected);
+    }
+  }
+
+  Widget _buildSortStateSection(
+    BuildContext context,
+    ThoughtProvider provider,
+    Map<String, dynamic> thought,
+  ) {
+    final filed = _isFiled(thought);
+    final sortState = (thought['sort_state'] as String?) ?? (filed ? 'filed' : 'unsorted');
+    final blockedBy = thought['blocked_by_project_id']?.toString();
+    Map<String, dynamic>? blocker;
+    if (blockedBy != null && blockedBy.isNotEmpty) {
+      for (final t in provider.thoughts) {
+        if (t['id']?.toString() == blockedBy) {
+          blocker = t;
+          break;
+        }
+      }
+    }
+    final statusLabel = !filed
+        ? 'Unsorted'
+        : (sortState == 'blocked' ? 'Blocked (waiting on?)' : 'Filed');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _buildSectionTitle('STATUS'),
+        Text(statusLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        if (filed && sortState == 'blocked')
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              blocker == null
+                  ? 'Waiting on: (selected item not found)'
+                  : 'Waiting on: ${TitleGenerator.getIdeaName(blocker)}',
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ),
+        if (filed) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton(
+              onPressed: () => _pickBlockedBy(context, provider, thought),
+              child: Text(sortState == 'blocked' ? 'Change blocker' : 'Mark blocked'),
+            ),
+            if (sortState == 'blocked')
+              TextButton(
+                onPressed: () => provider.setBlockedByProject(thought['id'].toString(), null),
+                child: const Text('Clear blocked'),
+              ),
+          ]),
+        ] else
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text('File this idea to set blocked status or subtasks.',
+                style: TextStyle(color: Colors.white54, fontSize: 12)),
+          ),
+      ]),
+    );
+  }
+
+  Widget _buildProjectSection(
+    BuildContext context,
+    ThoughtProvider provider,
+    Map<String, dynamic> thought,
+  ) {
+    final controller = TextEditingController(text: (thought['project_id'] as String?) ?? '');
+    final current = (thought['project_id'] as String?)?.trim() ?? '';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _buildSectionTitle('PROJECT'),
+        Text(current.isEmpty ? 'No project' : current,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                hintText: 'Project name (optional)',
+                hintStyle: TextStyle(color: Colors.white38),
+                isDense: true,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () async {
+              await provider.setProjectId(thought['id'].toString(), controller.text);
+              if (context.mounted) FocusScope.of(context).unfocus();
+            },
+            child: const Text('Save'),
+          ),
+        ]),
+        if (current.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => provider.setProjectId(thought['id'].toString(), null),
+              child: const Text('Clear project'),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _buildSubtasksSection(
+    BuildContext context,
+    ThoughtProvider provider,
+    Map<String, dynamic> thought,
+  ) {
+    if (!_isFiled(thought)) return const SizedBox.shrink();
+    final subtasks = _subtasksOf(thought);
+    final controller = TextEditingController();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _buildSectionTitle('SUBTASKS'),
+        for (int i = 0; i < subtasks.length; i++)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: subtasks[i]['done'] == true,
+            onChanged: (v) async {
+              final next = subtasks.map((e) => Map<String, dynamic>.from(e)).toList();
+              next[i]['done'] = v == true;
+              await provider.updateSubtasks(thought['id'].toString(), next);
+            },
+            title: Text(
+              (subtasks[i]['text'] ?? '').toString(),
+              style: TextStyle(
+                color: Colors.white,
+                decoration: subtasks[i]['done'] == true ? TextDecoration.lineThrough : null,
+              ),
+            ),
+            controlAffinity: ListTileControlAffinity.leading,
+            secondary: IconButton(
+              icon: const Icon(Icons.close, size: 18, color: Colors.white54),
+              tooltip: 'Remove subtask',
+              onPressed: () async {
+                final next = subtasks.map((e) => Map<String, dynamic>.from(e)).toList()..removeAt(i);
+                await provider.updateSubtasks(thought['id'].toString(), next);
+              },
+            ),
+          ),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                hintText: 'Add a subtask...',
+                hintStyle: TextStyle(color: Colors.white38),
+                isDense: true,
+              ),
+              onSubmitted: (_) async {
+                final text = controller.text.trim();
+                if (text.isEmpty) return;
+                final next = subtasks.map((e) => Map<String, dynamic>.from(e)).toList();
+                next.add({'id': DateTime.now().microsecondsSinceEpoch.toString(), 'text': text, 'done': false});
+                await provider.updateSubtasks(thought['id'].toString(), next);
+                controller.clear();
+              },
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline, color: Colors.white70),
+            tooltip: 'Add subtask',
+            onPressed: () async {
+              final text = controller.text.trim();
+              if (text.isEmpty) return;
+              final next = subtasks.map((e) => Map<String, dynamic>.from(e)).toList();
+              next.add({'id': DateTime.now().microsecondsSinceEpoch.toString(), 'text': text, 'done': false});
+              await provider.updateSubtasks(thought['id'].toString(), next);
+              controller.clear();
+            },
+          ),
+        ]),
+      ]),
     );
   }
 

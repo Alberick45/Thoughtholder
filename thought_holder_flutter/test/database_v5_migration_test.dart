@@ -70,7 +70,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     var versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 8);
+    expect(versionRows.first.values.first, 9);
 
     final thoughtCols = (await db.rawQuery('PRAGMA table_info(thoughts)'))
         .map((r) => r['name'])
@@ -79,10 +79,19 @@ void main() {
     expect(thoughtCols, contains('action_text'));
     expect(thoughtCols, contains('sub_steps'));
     expect(thoughtCols, contains('intent_type'));
+    // v9 (M1) additive fields with safe defaults / nullability.
+    expect(thoughtCols, contains('project_id'));
+    expect(thoughtCols, contains('sort_state'));
+    expect(thoughtCols, contains('blocked_by_project_id'));
+    expect(thoughtCols, contains('subtasks_json'));
 
     final rows = await db.query('thoughts', where: 'id = ?', whereArgs: ['keep-me']);
     expect(rows, hasLength(1));
     expect(rows.first['content'], 'Preserve this row');
+    expect(rows.first['project_id'], isNull);
+    expect(rows.first['sort_state'], 'unsorted');
+    expect(rows.first['blocked_by_project_id'], isNull);
+    expect(rows.first['subtasks_json'], '[]');
 
     final buckets = await db.query('buckets');
     final names = buckets.map((b) => (b['name'] as String).toLowerCase()).toSet();
@@ -99,7 +108,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 8);
+    expect(versionRows.first.values.first, 9);
 
     await db.close();
     await tempDir.delete(recursive: true);

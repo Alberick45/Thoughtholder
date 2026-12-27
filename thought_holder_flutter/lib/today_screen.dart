@@ -5,8 +5,8 @@ import 'package:provider/provider.dart';
 import 'app_theme.dart';
 import 'games/game_widgets.dart';
 import 'focus_screen.dart';
-import 'games/sort_game_screen.dart';
-import 'games/trivia_screen.dart';
+
+
 import 'services/achievement_service.dart';
 import 'services/daily_quests.dart';
 import 'navigation_service.dart';
@@ -16,6 +16,7 @@ import 'settings_service.dart';
 import 'thought_provider.dart';
 import 'utils/repeat_rule.dart';
 import 'utils/today_plan.dart';
+import 'utils/do_next_picker.dart';
 import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
@@ -66,7 +67,8 @@ class TodayScreen extends StatelessWidget {
     final plan = planToday(active);
     final focus = plan.focus;
     final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
-    final done = all.where(_isDone).toList();
+    // Keep recurring completed items visible (they reset); hide one-off completed items so Today stays clear.
+    final done = all.where((t) => _isDone(t) && repeatOf(t['recurrence'] as String?) != Repeat.none).toList();
     final unsorted = provider.unsortedThoughts.length;
 
     return SafeArea(
@@ -106,44 +108,22 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              const _QuestsCard(),
+              if (settings.labsEnabled) const _QuestsCard(),
               if (all.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
-                SectionTitle('Next up', colors: colors, trailing: active.isEmpty ? null : (plan.rest.isEmpty ? '${active.length} left' : '${focus.length} of ${active.length}')),
-                if (active.isEmpty)
-                  GameCard(
-                    colors: colors,
-                    accent: colors.ok,
-                    child: Row(children: [
-                      Icon(Icons.celebration, color: colors.ok, size: 30),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                            open.isEmpty
-                                ? 'Main is clear. Capture a new thought or sort a few to keep the momentum.'
-                                : 'The rest is set for later. Nothing needed right now. Capture something or sort a few.',
-                            style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w600)),
-                      ),
-                    ]),
-                  )
-                else
-                  for (var i = 0; i < focus.length; i++)
-                    _taskTile(context, provider, colors, focus[i],
-                        highlight: i == 0,
-                        backAgain: settings.isBackAgain(focus[i]['id']),
-                        onStartHere: i == 0 ? null : () => unawaited(settings.setStartHereTask(focus[i]['id'] as String))),
-                if (plan.rest.isNotEmpty)
-                  _AlsoOnMain(
-                    colors: colors,
-                    count: plan.rest.length,
-                    children: [
-                      for (final t in plan.rest)
-                        _taskTile(context, provider, colors, t,
-                            backAgain: settings.isBackAgain(t['id']),
-                            onStartHere: () => unawaited(settings.setStartHereTask(t['id'] as String))),
-                    ],
-                  ),
+                _DoNextSection(
+                  colors: colors,
+                  active: active,
+                  focus: focus,
+                  rest: plan.rest,
+                  openEmpty: open.isEmpty,
+                  isBackAgain: (id) => settings.isBackAgain(id),
+                  onStartHere: (id) => unawaited(settings.setStartHereTask(id)),
+                  buildTask: (t, {required bool highlight, required bool backAgain, VoidCallback? onStartHere}) =>
+                      _taskTile(context, provider, colors, t,
+                          highlight: highlight, backAgain: backAgain, onStartHere: onStartHere),
+                ),
                 Wrap(
                   alignment: WrapAlignment.start,
                   children: [
@@ -170,7 +150,7 @@ class TodayScreen extends StatelessWidget {
                   for (final t in later) _laterTile(context, settings, colors, t),
                 ],
                 if (done.isNotEmpty) ...[
-                  SectionTitle('Done today', colors: colors, trailing: '${done.length}'),
+                  SectionTitle('Done (repeats)', colors: colors, trailing: '${done.length}'),
                   for (final t in done) _taskTile(context, provider, colors, t, done: true),
                 ],
               ],
@@ -194,10 +174,18 @@ class TodayScreen extends StatelessWidget {
                     subtitle: unsorted == 0
                         ? 'Nothing waiting'
                         : 'Earn +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen())),
+                    onTap: () => nav.goToStream(subTab: 'unsorted'),
                   ),
                 ),
               ]),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () { nav.setMainTab(NavigationNotifier.tabLibrary); nav.goToStream(subTab: 'done'); },
+                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                  label: const Text('See completed'),
+                ),
+              ),
             ],
           ),
         ),
@@ -535,9 +523,9 @@ class _QuestsCard extends StatelessWidget {
     VoidCallback? go;
     if (!q.done) {
       if (q.id == 'sort') {
-        go = () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SortGameScreen()));
+        go = () => context.read<NavigationNotifier>().goToStream(subTab: 'unsorted');
       } else if (q.id == 'trivia') {
-        go = () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TriviaScreen()));
+        go = () { /* labs game hidden */ };
       }
     }
     return InkWell(
@@ -567,6 +555,112 @@ class _QuestsCard extends StatelessWidget {
 }
 
 /// The tasks past today's first few. Folded away until you want to look.
+class _DoNextSection extends StatefulWidget {
+  final AppColors colors;
+  final List<Map<String, dynamic>> active;
+  final List<Map<String, dynamic>> focus;
+  final List<Map<String, dynamic>> rest;
+  final bool openEmpty;
+  final bool Function(String? id) isBackAgain;
+  final void Function(String id) onStartHere;
+  final Widget Function(Map<String, dynamic> t, {required bool highlight, required bool backAgain, VoidCallback? onStartHere}) buildTask;
+  const _DoNextSection({
+    required this.colors,
+    required this.active,
+    required this.focus,
+    required this.rest,
+    required this.openEmpty,
+    required this.isBackAgain,
+    required this.onStartHere,
+    required this.buildTask,
+  });
+  @override
+  State<_DoNextSection> createState() => _DoNextSectionState();
+}
+
+class _DoNextSectionState extends State<_DoNextSection> {
+  String? _filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = widget.colors;
+    final filtered = DoNextPicker.apply(widget.active, filter: _filter);
+    final focus = filtered.take(todayFocusLimit).toList();
+    final rest = filtered.length > focus.length ? filtered.sublist(focus.length) : const <Map<String, dynamic>>[];
+    final suggestion = focus.isEmpty ? null : focus.first;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SectionTitle('Next up', colors: colors,
+          trailing: widget.active.isEmpty ? null : (rest.isEmpty ? '${filtered.length} left' : '${focus.length} of ${filtered.length}')),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final f in const <String?>[null, DoNextPicker.filterQuick, DoNextPicker.filterLowEnergy, DoNextPicker.filterWaiting])
+          ChoiceChip(
+            label: Text(f ?? 'All'),
+            selected: _filter == f,
+            onSelected: (_) => setState(() => _filter = f),
+            visualDensity: VisualDensity.compact,
+          ),
+      ]),
+      const SizedBox(height: 8),
+      if (suggestion != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            DoNextPicker.reason(suggestion, filter: _filter),
+            style: appFont(color: colors.mute, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      if (widget.active.isEmpty)
+        GameCard(
+          colors: colors,
+          accent: colors.ok,
+          child: Row(children: [
+            Icon(Icons.celebration, color: colors.ok, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                  widget.openEmpty
+                      ? 'Main is clear. Capture a new thought or sort a few to keep the momentum.'
+                      : 'The rest is set for later. Nothing needed right now. Capture something or sort a few.',
+                  style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        )
+      else if (focus.isEmpty)
+        GameCard(
+          colors: colors,
+          child: Text(
+            _filter == DoNextPicker.filterWaiting
+                ? 'Nothing is waiting on something else.'
+                : 'No tasks match this filter.',
+            style: appFont(color: colors.mute, fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        )
+      else
+        for (var i = 0; i < focus.length; i++)
+          widget.buildTask(
+            focus[i],
+            highlight: i == 0,
+            backAgain: widget.isBackAgain(focus[i]['id']?.toString()),
+            onStartHere: i == 0 ? null : () => widget.onStartHere(focus[i]['id'] as String),
+          ),
+      if (rest.isNotEmpty)
+        _AlsoOnMain(
+          colors: colors,
+          count: rest.length,
+          children: [
+            for (final t in rest)
+              widget.buildTask(
+                t,
+                highlight: false,
+                backAgain: widget.isBackAgain(t['id']?.toString()),
+                onStartHere: () => widget.onStartHere(t['id'] as String),
+              ),
+          ],
+        ),
+    ]);
+  }
+}
+
 class _AlsoOnMain extends StatefulWidget {
   final AppColors colors;
   final int count;

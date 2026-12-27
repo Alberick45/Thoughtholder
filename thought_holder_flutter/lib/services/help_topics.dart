@@ -146,7 +146,7 @@ const List<HelpTopic> helpTopics = [
       'Quick wins is free and uses your real tasks.',
     ],
     keywords: ['game', 'hearts', 'coins', 'play', 'level', 'process lab', 'sprint', 'quiz', 'out of hearts'],
-    go: HelpGo.games,
+    go: HelpGo.none,
   ),
   HelpTopic(
     id: 'process_lab',
@@ -158,7 +158,7 @@ const List<HelpTopic> helpTopics = [
       'Previous and Next move between challenges. Your work is kept.',
     ],
     keywords: ['process', 'lab', 'sandwich', 'drag', 'blocks', 'steps game'],
-    go: HelpGo.games,
+    go: HelpGo.none,
   ),
   HelpTopic(
     id: 'settings',

@@ -582,6 +582,13 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Labs: hidden experiments (games, hearts/levels UI). Default OFF.
+  bool get labsEnabled => _box.get('labs_enabled', defaultValue: false) as bool;
+
+  Future<void> setLabsEnabled(bool value) async {
+    await _box.put('labs_enabled', value);
+    notifyListeners();
+  }
   // Let a nudge now and then suggest a quick brain game (default on).
   bool get nudgeGames => _box.get('nudge_games', defaultValue: true) as bool;
 
