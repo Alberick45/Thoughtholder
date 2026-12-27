@@ -70,7 +70,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     var versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 9);
+    expect(versionRows.first.values.first, 10);
 
     final thoughtCols = (await db.rawQuery('PRAGMA table_info(thoughts)'))
         .map((r) => r['name'])
@@ -84,6 +84,7 @@ void main() {
     expect(thoughtCols, contains('sort_state'));
     expect(thoughtCols, contains('blocked_by_project_id'));
     expect(thoughtCols, contains('subtasks_json'));
+    expect(thoughtCols, contains('where_val'));
 
     final rows = await db.query('thoughts', where: 'id = ?', whereArgs: ['keep-me']);
     expect(rows, hasLength(1));
@@ -92,6 +93,7 @@ void main() {
     expect(rows.first['sort_state'], 'unsorted');
     expect(rows.first['blocked_by_project_id'], isNull);
     expect(rows.first['subtasks_json'], '[]');
+    expect(rows.first['where_val'], 'unset');
 
     final buckets = await db.query('buckets');
     final names = buckets.map((b) => (b['name'] as String).toLowerCase()).toSet();
@@ -108,7 +110,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 9);
+    expect(versionRows.first.values.first, 10);
 
     await db.close();
     await tempDir.delete(recursive: true);

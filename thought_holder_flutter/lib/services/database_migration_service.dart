@@ -18,7 +18,7 @@ class DatabaseMigrationService {
   DatabaseMigrationService._();
   static final DatabaseMigrationService instance = DatabaseMigrationService._();
 
-  static const int currentSchemaVersion = 9;
+  static const int currentSchemaVersion = 10;
   String? lastSafeBackupPath;
   String? migrationError;
 
@@ -369,6 +369,14 @@ class DatabaseMigrationService {
         await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_project_id ON thoughts(project_id)');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_sort_state ON thoughts(sort_state)');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_blocked_by_project_id ON thoughts(blocked_by_project_id)');
+        break;
+
+      case 10:
+        // v10: where/context tag for Now list (additive, idempotent).
+        if (!await _hasColumn(db, 'thoughts', 'where_val')) {
+          await db.execute("ALTER TABLE thoughts ADD COLUMN where_val TEXT DEFAULT 'unset'");
+        }
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_where_val ON thoughts(where_val)');
         break;
 
       default:

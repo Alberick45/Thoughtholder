@@ -18,6 +18,7 @@ import 'app_theme.dart';
 import 'idea_detail_screen.dart';
 import 'utils/title_generator.dart';
 import 'utils/project_grouping.dart';
+import 'utils/where_suggester.dart';
 import 'widgets/keyboard_safe_sheet.dart';
 import 'widgets/make_doable_sheet.dart';
 import 'widgets/pinned_stamp.dart';
@@ -1103,7 +1104,9 @@ class _StreamScreenState extends State<StreamScreen> {
               onPressed: () => _showMakeItDoableSheet(context, provider, thought, colors),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          _whereChipRow(context, provider, settings, thought, colors),
+          const SizedBox(height: 10),
 
           // One-tap path: when one bucket is clearly right, offer it directly.
           Builder(builder: (ctx) {
@@ -4459,6 +4462,53 @@ class _StreamScreenState extends State<StreamScreen> {
   int _sugCount = -1;
   String _sugRecent = '';
   List<BucketSuggestion> _sugCache = const [];
+
+  Widget _whereChipRow(BuildContext context, ThoughtProvider provider, SettingsService settings, Map<String, dynamic> thought, AppColors colors) {
+    final current = (thought['where_val'] as String?)?.trim();
+    final whereVal = (current == null || current.isEmpty) ? 'unset' : current;
+    final suggestion = WhereSuggester.suggest((thought['content'] as String?) ?? '');
+    const labels = {'laptop': 'Laptop', 'anywhere': 'Anywhere', 'out': 'Out'};
+    Widget chip(String value) {
+      final selected = whereVal == value;
+      return ChoiceChip(
+        label: Text(labels[value] ?? value),
+        selected: selected,
+        onSelected: (_) async {
+          final prev = whereVal;
+          await provider.setWhereVal(thought['id'].toString(), value);
+          if (suggestion != 'unset' && prev != value) {
+            await settings.recordWhereSuggestion(accepted: suggestion == value);
+          }
+        },
+        visualDensity: VisualDensity.compact,
+        labelStyle: TextStyle(fontSize: 12, color: selected ? Colors.black : colors.text),
+        selectedColor: colors.gold,
+        backgroundColor: colors.card,
+        side: BorderSide(color: selected ? colors.gold : colors.line),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text('Where can I do this?', style: appFont(color: colors.mute, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        if (suggestion != 'unset' && whereVal == 'unset') ...[
+          const SizedBox(width: 8),
+          Text('Suggested: ', style: appFont(color: colors.gold, fontSize: 12)),
+        ],
+      ]),
+      const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        chip('laptop'),
+        chip('anywhere'),
+        chip('out'),
+        if (whereVal != 'unset')
+          ActionChip(
+            label: const Text('Clear'),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => provider.setWhereVal(thought['id'].toString(), 'unset'),
+          ),
+      ]),
+    ]);
+  }
 
   List<BucketSuggestion> _suggestFor(ThoughtProvider provider, Map<String, dynamic> thought, {String? excludeBucket}) {
     final settings = context.read<SettingsService>();

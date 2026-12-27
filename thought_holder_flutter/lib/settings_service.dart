@@ -589,6 +589,15 @@ class SettingsService extends ChangeNotifier {
     await _box.put('labs_enabled', value);
     notifyListeners();
   }
+
+  // --- Where-tag suggestion acceptance (local only) ---
+  int get whereAcceptCount => (_box.get('where_accept_count', defaultValue: 0) as num).toInt();
+  int get whereChangeCount => (_box.get('where_change_count', defaultValue: 0) as num).toInt();
+  Future<void> recordWhereSuggestion({required bool accepted}) async {
+    final key = accepted ? 'where_accept_count' : 'where_change_count';
+    final cur = (_box.get(key, defaultValue: 0) as num).toInt();
+    await _box.put(key, cur + 1);
+  }
   // Let a nudge now and then suggest a quick brain game (default on).
   bool get nudgeGames => _box.get('nudge_games', defaultValue: true) as bool;
 

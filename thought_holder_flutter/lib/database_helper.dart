@@ -98,7 +98,7 @@ class DatabaseHelper {
       version: 9,
       onCreate: (db, version) async {
         await _createDB(db, version);
-        await db.execute('PRAGMA user_version = 9');
+        await db.execute('PRAGMA user_version = 10');
       },
       onOpen: (db) async {
         await _onOpenDB(db);
@@ -159,7 +159,8 @@ CREATE TABLE thoughts (
   project_id TEXT,
   sort_state TEXT DEFAULT 'unsorted',
   blocked_by_project_id TEXT,
-  subtasks_json TEXT DEFAULT '[]'
+  subtasks_json TEXT DEFAULT '[]',
+  where_val TEXT DEFAULT 'unset'
 )
 ''');
 
@@ -973,6 +974,19 @@ UPDATE thoughts SET
   revision = revision + 1
 WHERE id = ?
 ''', [projectId, Hlc.now(node).toString(), node, id]);
+  }
+
+  Future<void> updateThoughtWhere(String id, String whereVal, {String? deviceId}) async {
+    final db = await instance.database;
+    final node = deviceId ?? currentDeviceId;
+    await db.rawUpdate('''
+UPDATE thoughts SET
+  where_val = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE id = ?
+''', [whereVal, Hlc.now(node).toString(), node, id]);
   }
 
   Future<void> updateThoughtRecurrence(String id, String? recurrence, {String? deviceId}) async {

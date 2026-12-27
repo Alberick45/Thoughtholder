@@ -646,6 +646,11 @@ class ThoughtProvider with ChangeNotifier {
     await loadThoughts();
   }
 
+  Future<void> setWhereVal(String id, String whereVal) async {
+    await DatabaseHelper.instance.updateThoughtWhere(id, whereVal);
+    await loadThoughts();
+  }
+
   Future<List<Map<String, dynamic>>> fetchRawDefaultRecoveryCandidates(
     int sinceCreatedAtMs,
   ) async {
