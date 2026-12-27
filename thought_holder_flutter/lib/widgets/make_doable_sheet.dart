@@ -78,6 +78,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
       : _detected.deadline;
   final TextEditingController _dueText = TextEditingController();
   late String _effort = (widget.thought['time_val'] as String?) ?? 'Medium';
+  late String _where = ((widget.thought['where_val'] as String?)?.trim().isNotEmpty == true) ? (widget.thought['where_val'] as String).trim() : 'unset';
   MeasureKind? _kind;
   int _percent = 30;
   int _minutes = 25;
@@ -142,7 +143,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
-    final steps = _steps.map((e) => e.text.trim()).where((t) => t.isNotEmpty).toList();
+    final steps = _steps.map((e) => e.text.trim()).where((t) => t.isNotEmpty).take(3).toList();
     final target = _kind == MeasureKind.count ? int.tryParse(_count.text.trim()) : null;
     final unit = _kind == MeasureKind.count ? _unit.text.trim() : '';
     await widget.provider.updateActionPlan(
@@ -166,6 +167,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
       timeVal: _effort,
       whenVal: _due == null ? null : whenLabelFor(_due, DateTime.now()),
     );
+    await widget.provider.setWhereVal(_id, _where);
     await widget.provider.loadThoughts();
   }
 
@@ -387,10 +389,14 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
                   child: const Text('Pick time'),
                 ),
             ]),
-            const SizedBox(height: 4),
+                        const SizedBox(height: 4),
             Text('How long will it take?', style: appFont(color: c.mute, fontSize: 12.5)),
             const SizedBox(height: 4),
-            _chips<String>(const ['Quick', 'Medium', 'Long'], _effort, (e) => '$e · ${effortHelp[e]}', (e) => _effort = e),
+            _chips<String>(const ['Quick', 'Medium', 'Long'], _effort, (e) => ' - ', (e) => _effort = e),
+            const SizedBox(height: 10),
+            Text('Where?', style: appFont(color: c.mute, fontSize: 12.5)),
+            const SizedBox(height: 4),
+            _chips<String>(const ['laptop', 'anywhere', 'out'], _where == 'unset' ? '' : _where, (w) => w == 'laptop' ? 'Laptop' : (w == 'out' ? 'Out' : 'Anywhere'), (w) => _where = w),
           ],
 
           if (needsCue) ...[
@@ -401,6 +407,11 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
               for (final s in cueSuggestions)
                 ActionChip(label: Text(s, style: appFont(color: c.text, fontSize: 12.5)), onPressed: () => setState(() => _cue.text = s)),
             ]),
+            const SizedBox(height: 8),
+            Text('If-then plan (optional)', style: appFont(color: c.mute, fontSize: 12.5)),
+            const SizedBox(height: 2),
+            Text('Example: "If I sit at my desk after breakfast, then I open the doc."',
+                style: appFont(color: c.mute, fontSize: 12)),
           ],
 
           if (!isIdea) ...[
@@ -415,7 +426,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
                   final empty = _steps.indexWhere((e) => e.text.trim().isEmpty);
                   if (empty >= 0) {
                     _steps[empty].text = step;
-                  } else if (_steps.length < 8) {
+                  } else if (_steps.length < 3) {
                     _steps.add(TextEditingController(text: step));
                   }
                 } else {
@@ -437,11 +448,12 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
                 ]),
               ),
             Row(children: [
-              TextButton.icon(
-                onPressed: () => setState(() => _steps.add(TextEditingController())),
-                icon: const Icon(Icons.add),
-                label: const Text('Add a step'),
-              ),
+              if (_steps.length < 3)
+                TextButton.icon(
+                  onPressed: () => setState(() => _steps.add(TextEditingController())),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add next action'),
+                ),
               TextButton.icon(
                 onPressed: () => setState(() {
                   for (final s in _steps) {
@@ -449,7 +461,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
                   }
                   _steps
                     ..clear()
-                    ..addAll(IntentDetectionService.defaultSubSteps(_intent, _action.text).map((t) => TextEditingController(text: t)));
+                    ..addAll(IntentDetectionService.defaultSubSteps(_intent, _action.text).take(3).map((t) => TextEditingController(text: t)));
                 }),
                 icon: const Icon(Icons.refresh),
                 label: const Text('Suggest steps'),
