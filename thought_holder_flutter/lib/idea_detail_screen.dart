@@ -387,6 +387,8 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
   ) {
     final controller = TextEditingController(text: (thought['project_id'] as String?) ?? '');
     final current = (thought['project_id'] as String?)?.trim() ?? '';
+    final whereVal = ((thought['where_val'] as String?) ?? 'unset').trim();
+    const whereLabels = {'laptop': 'Laptop', 'anywhere': 'Anywhere', 'out': 'Out', 'unset': 'Not set'};
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -396,7 +398,7 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
         border: Border.all(color: Colors.white10),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _buildSectionTitle('PROJECT'),
+        _buildSectionTitle('PROJECT / WHERE'),
         Text(current.isEmpty ? 'No project' : current,
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
@@ -429,6 +431,19 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
               child: const Text('Clear project'),
             ),
           ),
+        const SizedBox(height: 10),
+        Text('Where', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final v in const ['laptop', 'anywhere', 'out'])
+            ChoiceChip(
+              label: Text(whereLabels[v]!),
+              selected: whereVal == v,
+              onSelected: (_) => provider.setWhereVal(thought['id'].toString(), v),
+            ),
+          if (whereVal != 'unset')
+            TextButton(onPressed: () => provider.setWhereVal(thought['id'].toString(), 'unset'), child: const Text('Clear')),
+        ]),
       ]),
     );
   }
