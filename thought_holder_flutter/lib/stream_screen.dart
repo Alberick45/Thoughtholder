@@ -5848,6 +5848,15 @@ class SortedIdeaCard extends StatelessWidget {
                         style: appFont(color: colors.gold, fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                     ),
+                  Builder(builder: (_) {
+                    final w = ((idea['where_val'] as String?) ?? 'unset').toLowerCase();
+                    final label = w == 'laptop' ? 'Laptop' : w == 'anywhere' ? 'Anywhere' : w == 'out' ? 'Out' : null;
+                    if (label == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(label, style: appFont(color: colors.mute, fontSize: 12, fontWeight: FontWeight.w600)),
+                    );
+                  }),
                   // Plain reason line ("Quick to finish · due soon")
                   Text(
                     reason,
