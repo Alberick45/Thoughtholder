@@ -18,7 +18,7 @@ class DatabaseMigrationService {
   DatabaseMigrationService._();
   static final DatabaseMigrationService instance = DatabaseMigrationService._();
 
-  static const int currentSchemaVersion = 10;
+  static const int currentSchemaVersion = 11;
   String? lastSafeBackupPath;
   String? migrationError;
 
@@ -377,6 +377,36 @@ class DatabaseMigrationService {
           await db.execute("ALTER TABLE thoughts ADD COLUMN where_val TEXT DEFAULT 'unset'");
         }
         await db.execute('CREATE INDEX IF NOT EXISTS idx_thoughts_where_val ON thoughts(where_val)');
+        break;
+
+      case 11:
+        // v11: bucket kind/status for PARA-style Library (additive, idempotent).
+        if (!await _hasColumn(db, 'buckets', 'kind')) {
+          await db.execute("ALTER TABLE buckets ADD COLUMN kind TEXT DEFAULT 'everyday'");
+        }
+        if (!await _hasColumn(db, 'buckets', 'status')) {
+          await db.execute("ALTER TABLE buckets ADD COLUMN status TEXT DEFAULT 'active'");
+        }
+        // Default existing buckets to everyday, except those a rule marks as project.
+        final rows = await db.query('buckets', columns: ['id', 'name', 'kind', 'type']);
+        for (final r in rows) {
+          final name = (r['name'] as String?) ?? '';
+          final type = ((r['type'] as String?) ?? '').toLowerCase();
+          if (type == 'raw' || type == 'main' || type == 'sides') continue;
+          final kind = ((r['kind'] as String?) ?? '').trim().toLowerCase();
+          if (kind.isNotEmpty && kind != 'everyday') continue;
+          final n = name.trim().toLowerCase();
+          const projectHints = ['project', 'app', 'build', 'launch', 'thesis', 'final year', 'final-year', 'client', 'startup', 'business', 'website', 'coursework', 'assignment'];
+          final isProject = projectHints.any((h) => n == h || n.contains(h));
+          if (isProject) {
+            final id = r['id'];
+            if (id == null) {
+              await db.update('buckets', {'kind': 'project'}, where: 'LOWER(TRIM(name)) = ?', whereArgs: [n]);
+            } else {
+              await db.update('buckets', {'kind': 'project'}, where: 'id = ?', whereArgs: [id]);
+            }
+          }
+        }
         break;
 
       default:

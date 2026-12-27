@@ -797,7 +797,7 @@ class ThoughtProvider with ChangeNotifier {
     await loadThoughts();
   }
 
-  Future<String> addBucket(String name, {String icon = 'folder'}) async {
+  Future<String> addBucket(String name, {String icon = 'folder', String kind = 'everyday'}) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return '';
     final existing = _buckets.firstWhere(
@@ -808,7 +808,7 @@ class ThoughtProvider with ChangeNotifier {
     if (existing.isNotEmpty) {
       return existing['name'] as String;
     }
-    await DatabaseHelper.instance.insertBucket(trimmed, icon: icon);
+    await DatabaseHelper.instance.insertBucket(trimmed, icon: icon, kind: kind);
     await loadBuckets();
     return trimmed;
   }
@@ -847,6 +847,8 @@ class ThoughtProvider with ChangeNotifier {
     if (match.isEmpty) return null;
     final storedName = match.first['name'] as String;
     final icon = (match.first['icon'] as String?) ?? 'folder';
+    final kind = (match.first['kind'] as String?) ?? 'everyday';
+    final status = (match.first['status'] as String?) ?? 'active';
     final db = await DatabaseHelper.instance.database;
     final rows = await db.query('thoughts',
         columns: ['id'], where: 'LOWER(TRIM(bucket)) = ?', whereArgs: [lower]);
@@ -854,12 +856,22 @@ class ThoughtProvider with ChangeNotifier {
     await DatabaseHelper.instance.deleteBucket(storedName);
     await loadAll();
     return () async {
-      await DatabaseHelper.instance.insertBucket(storedName, icon: icon);
+      await DatabaseHelper.instance.insertBucket(storedName, icon: icon, kind: kind, status: status);
       for (final id in ids) {
         await DatabaseHelper.instance.updateThoughtBucket(id, storedName);
       }
       await loadAll();
     };
+  }
+
+  Future<void> setBucketKind(String name, String kind) async {
+    await DatabaseHelper.instance.updateBucketKind(name, kind);
+    await loadBuckets();
+  }
+
+  Future<void> setBucketStatus(String name, String status) async {
+    await DatabaseHelper.instance.updateBucketStatus(name, status);
+    await loadBuckets();
   }
 
   Future<void> updateBucketIcon(String name, String icon) async {

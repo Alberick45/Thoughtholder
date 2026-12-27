@@ -98,7 +98,7 @@ class DatabaseHelper {
       version: 9,
       onCreate: (db, version) async {
         await _createDB(db, version);
-        await db.execute('PRAGMA user_version = 10');
+        await db.execute('PRAGMA user_version = 11');
       },
       onOpen: (db) async {
         await _onOpenDB(db);
@@ -170,6 +170,8 @@ CREATE TABLE buckets (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   type TEXT DEFAULT 'normal',
+  kind TEXT DEFAULT 'everyday',
+  status TEXT DEFAULT 'active',
   icon TEXT DEFAULT 'folder',
   created_at INTEGER NOT NULL,
   updated_at TEXT,
@@ -191,6 +193,8 @@ CREATE TABLE buckets (
         'id': id,
         'name': sys['name'],
         'type': sys['type'],
+        'kind': 'everyday',
+        'status': 'active',
         'icon': sys['icon'],
         'created_at': nowMs,
         'updated_at': DateTime.now().toIso8601String(),
@@ -466,6 +470,13 @@ CREATE TABLE IF NOT EXISTS buckets (
     }
     if (!existingBCols.contains('type')) {
       await db.execute("ALTER TABLE buckets ADD COLUMN type TEXT DEFAULT 'normal'");
+    }
+
+    if (!existingBCols.contains('kind')) {
+      await db.execute("ALTER TABLE buckets ADD COLUMN kind TEXT DEFAULT 'everyday'");
+    }
+    if (!existingBCols.contains('status')) {
+      await db.execute("ALTER TABLE buckets ADD COLUMN status TEXT DEFAULT 'active'");
     }
 
     // Seed Raw, Main, Sides system buckets if not present
@@ -1136,7 +1147,7 @@ WHERE id = ?
   }
 
   Future<String> insertBucket(String name,
-      {String icon = 'folder', String type = 'normal', String? id, String? deviceId}) async {
+      {String icon = 'folder', String type = 'normal', String kind = 'everyday', String status = 'active', String? id, String? deviceId}) async {
     final db = await instance.database;
     final node = deviceId ?? currentDeviceId;
     final trimmed = name.trim();
@@ -1151,6 +1162,8 @@ WHERE id = ?
         'id': bucketId,
         'name': trimmed,
         'type': type,
+        'kind': kind,
+        'status': status,
         'icon': icon,
         'created_at': now,
         'updated_at': Hlc.now(node).toString(),
@@ -1222,6 +1235,32 @@ UPDATE buckets SET
   revision = revision + 1
 WHERE LOWER(TRIM(name)) = ?
 ''', [icon, Hlc.now(node).toString(), node, name.trim().toLowerCase()]);
+  }
+
+  Future<void> updateBucketKind(String name, String kind, {String? deviceId}) async {
+    final db = await instance.database;
+    final node = deviceId ?? currentDeviceId;
+    await db.rawUpdate('''
+UPDATE buckets SET
+  kind = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE LOWER(TRIM(name)) = ?
+''', [kind, Hlc.now(node).toString(), node, name.trim().toLowerCase()]);
+  }
+
+  Future<void> updateBucketStatus(String name, String status, {String? deviceId}) async {
+    final db = await instance.database;
+    final node = deviceId ?? currentDeviceId;
+    await db.rawUpdate('''
+UPDATE buckets SET
+  status = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE LOWER(TRIM(name)) = ?
+''', [status, Hlc.now(node).toString(), node, name.trim().toLowerCase()]);
   }
 
   /// Deleting a bucket creates a tombstone and returns its thoughts to Unsorted (Section 4 & 6)

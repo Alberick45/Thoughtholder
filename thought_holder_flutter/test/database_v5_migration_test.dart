@@ -56,6 +56,14 @@ void main() {
           'created_at': 1700000000000,
           'bucket': 'Work',
         });
+        await db.insert('buckets', {
+          'name': 'final year project',
+          'icon': 'folder',
+          'created_at': 1700000000000,
+          'updated_at': '2026-01-01T00:00:00Z',
+          'updated_by': 'test',
+          'revision': 1,
+        });
       },
     );
 
@@ -70,7 +78,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     var versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 10);
+    expect(versionRows.first.values.first, 11);
 
     final thoughtCols = (await db.rawQuery('PRAGMA table_info(thoughts)'))
         .map((r) => r['name'])
@@ -98,6 +106,17 @@ void main() {
     final buckets = await db.query('buckets');
     final names = buckets.map((b) => (b['name'] as String).toLowerCase()).toSet();
     expect(names, containsAll(<String>['raw', 'main', 'sides']));
+    final bucketCols = (await db.rawQuery('PRAGMA table_info(buckets)')).map((r) => r['name']).toSet();
+    expect(bucketCols, contains('kind'));
+    expect(bucketCols, contains('status'));
+    // existing bucket defaults to everyday; project-named bucket gets rule-based project kind
+    Map<String, Object?> byName(String n) =>
+        buckets.firstWhere((b) => (b['name'] as String).toLowerCase() == n.toLowerCase(), orElse: () => <String, Object?>{});
+    final fyp = byName('final year project');
+    if (fyp.isNotEmpty) {
+      expect(fyp['kind'], 'project');
+      expect(fyp['status'], 'active');
+    }
 
     final coinCols = (await db.rawQuery("PRAGMA table_info(coin_ledger)"))
         .map((r) => r['name'])
@@ -110,7 +129,7 @@ void main() {
         .runMigrations(db, dbPath, backupDirectoryPath: backupDir);
 
     versionRows = await db.rawQuery('PRAGMA user_version');
-    expect(versionRows.first.values.first, 10);
+    expect(versionRows.first.values.first, 11);
 
     await db.close();
     await tempDir.delete(recursive: true);
