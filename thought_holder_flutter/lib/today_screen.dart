@@ -11,6 +11,7 @@ import 'services/achievement_service.dart';
 import 'services/daily_quests.dart';
 import 'navigation_service.dart';
 import 'services/economy_config.dart';
+import 'now_screen.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
@@ -159,13 +160,25 @@ class TodayScreen extends StatelessWidget {
                 Expanded(
                   child: _move(
                     colors,
+                    icon: Icons.bolt_outlined,
+                    title: 'Now',
+                    subtitle: 'What fits this moment',
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NowScreen())),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _move(
+                    colors,
                     icon: Icons.mic,
                     title: 'Capture',
                     subtitle: 'Get it out of your head',
                     onTap: nav.goToCapture,
                   ),
                 ),
-                const SizedBox(width: 10),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
                 Expanded(
                   child: _move(
                     colors,
@@ -177,6 +190,8 @@ class TodayScreen extends StatelessWidget {
                     onTap: () => nav.goToStream(subTab: 'unsorted'),
                   ),
                 ),
+                const SizedBox(width: 10),
+                const Expanded(child: SizedBox()),
               ]),
               Align(
                 alignment: Alignment.centerLeft,
