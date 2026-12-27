@@ -19,6 +19,7 @@ import 'diagnostics_screen.dart';
 import 'settings_registry.dart';
 import 'updates_group.dart';
 import 'labs_group.dart';
+import '../weekly_checkin_screen.dart';
 
 class SettingsMenuScreen extends StatefulWidget {
   const SettingsMenuScreen({super.key});
@@ -330,6 +331,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
         _sectionLabel('Everyday', colors, first: true),
         row(Icons.palette_outlined, 'Look and feel', lookSummary, const LookGroupScreen()),
         row(Icons.science_outlined, 'Labs', 'Show or hide optional experiments', const LabsGroupScreen()),
+        row(Icons.insights_outlined, 'Weekly check-in', 'A gentle look at your last 7 days', const WeeklyCheckinScreen()),
         row(Icons.notifications_none_outlined, 'Notifications', notificationsSummary,
             const NotificationsGroupScreen()),
         row(Icons.volume_up_outlined, 'Sounds', soundsSummary, const SoundsGroupScreen()),

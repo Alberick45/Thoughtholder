@@ -75,6 +75,7 @@ class _StreamScreenState extends State<StreamScreen> {
   String _bucketFilterSort = 'Best first'; // 'Best first', 'Newest first', 'Oldest first'
   String _bucketFilterWhen = 'Any'; // 'Any', 'Today', 'Soon', 'Later'
   String _bucketFilterTime = 'Any'; // 'Any', 'Quick', 'Medium', 'Long'
+  String _bucketFilterWhere = 'Any'; // 'Any', 'Laptop', 'Anywhere', 'Out'
 
   void _resetBucketFiltersAndSearch() {
     _bucketIdeaSearchDebounce?.cancel();
@@ -87,6 +88,7 @@ class _StreamScreenState extends State<StreamScreen> {
     _bucketFilterSort = 'Best first';
     _bucketFilterWhen = 'Any';
     _bucketFilterTime = 'Any';
+    _bucketFilterWhere = 'Any';
     _visibleBucketIdeasCount = 20;
     _bulkMode = false;
     _bulk = BulkSelection.none;
@@ -1844,6 +1846,7 @@ class _StreamScreenState extends State<StreamScreen> {
     required String sort,
     required String when,
     required String time,
+    required String where,
   }) {
     var list = List<Map<String, dynamic>>.from(allIdeas);
 
@@ -1940,6 +1943,14 @@ class _StreamScreenState extends State<StreamScreen> {
       }).toList();
     }
 
+    // 5. Where Filter
+    if (where != 'Any') {
+      list = list.where((idea) {
+        final val = (idea['where_val'] as String? ?? 'unset').toLowerCase();
+        return val == where.toLowerCase();
+      }).toList();
+    }
+
     // 5. Sort
     if (sort == 'Best first') {
       list.sort(RankingEngine.compareRanked);
@@ -1987,6 +1998,7 @@ class _StreamScreenState extends State<StreamScreen> {
       sort: _bucketFilterSort,
       when: _bucketFilterWhen,
       time: _bucketFilterTime,
+      where: _bucketFilterWhere,
     );
 
     final int visibleCount =
@@ -1998,6 +2010,7 @@ class _StreamScreenState extends State<StreamScreen> {
     if (_bucketFilterSort != 'Best first') activeFilterCount++;
     if (_bucketFilterWhen != 'Any') activeFilterCount++;
     if (_bucketFilterTime != 'Any') activeFilterCount++;
+    if (_bucketFilterWhere != 'Any') activeFilterCount++;
 
     final activeChips = <Widget>[];
 
@@ -2555,6 +2568,7 @@ class _StreamScreenState extends State<StreamScreen> {
               initialSort: _bucketFilterSort,
               initialWhen: _bucketFilterWhen,
               initialTime: _bucketFilterTime,
+              initialWhere: _bucketFilterWhere,
               colors: colors,
               onApply: ({
                 required String date,
@@ -2564,6 +2578,7 @@ class _StreamScreenState extends State<StreamScreen> {
                 required String sort,
                 required String when,
                 required String time,
+                required String where,
               }) {
                 setState(() {
                   _bucketFilterDate = date;
@@ -2573,6 +2588,7 @@ class _StreamScreenState extends State<StreamScreen> {
                   _bucketFilterSort = sort;
                   _bucketFilterWhen = when;
                   _bucketFilterTime = time;
+                  _bucketFilterWhere = where;
                   _visibleBucketIdeasCount = 20;
                 });
               },
@@ -2602,6 +2618,7 @@ class _StreamScreenState extends State<StreamScreen> {
             initialSort: _bucketFilterSort,
             initialWhen: _bucketFilterWhen,
             initialTime: _bucketFilterTime,
+            initialWhere: _bucketFilterWhere,
             colors: colors,
             onApply: ({
               required String date,
@@ -2611,6 +2628,7 @@ class _StreamScreenState extends State<StreamScreen> {
               required String sort,
               required String when,
               required String time,
+              required String where,
             }) {
               setState(() {
                 _bucketFilterDate = date;
@@ -6287,6 +6305,7 @@ class _BucketFilterContent extends StatefulWidget {
   final String initialSort;
   final String initialWhen;
   final String initialTime;
+  final String initialWhere;
   final AppColors colors;
   final void Function({
     required String date,
@@ -6296,6 +6315,7 @@ class _BucketFilterContent extends StatefulWidget {
     required String sort,
     required String when,
     required String time,
+    required String where,
   }) onApply;
 
   const _BucketFilterContent({
@@ -6308,6 +6328,7 @@ class _BucketFilterContent extends StatefulWidget {
     required this.initialSort,
     required this.initialWhen,
     required this.initialTime,
+    required this.initialWhere,
     required this.colors,
     required this.onApply,
   });
@@ -6324,6 +6345,7 @@ class _BucketFilterContentState extends State<_BucketFilterContent> {
   late String _sort;
   late String _when;
   late String _time;
+  late String _where;
 
   late final int _unknownCount;
   late final Map<int, Set<int>> _yearMonths;
@@ -6340,6 +6362,7 @@ class _BucketFilterContentState extends State<_BucketFilterContent> {
     _sort = widget.initialSort;
     _when = widget.initialWhen;
     _time = widget.initialTime;
+    _where = widget.initialWhere;
 
     int unknown = 0;
     final ym = <int, Set<int>>{};
@@ -6411,6 +6434,7 @@ class _BucketFilterContentState extends State<_BucketFilterContent> {
       sort: _sort,
       when: _when,
       time: _time,
+      where: _where,
     );
     final int matchingCount = matchingIdeas.length;
 
@@ -6749,6 +6773,26 @@ class _BucketFilterContentState extends State<_BucketFilterContent> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Where',
+                    style: appFont(
+                      color: colors.gold,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildChip(label: 'Any', isSelected: _where == 'Any', onTap: () => setState(() => _where = 'Any')),
+                      _buildChip(label: 'Laptop', isSelected: _where == 'Laptop', onTap: () => setState(() => _where = 'Laptop')),
+                      _buildChip(label: 'Anywhere', isSelected: _where == 'Anywhere', onTap: () => setState(() => _where = 'Anywhere')),
+                      _buildChip(label: 'Out', isSelected: _where == 'Out', onTap: () => setState(() => _where = 'Out')),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -6771,6 +6815,7 @@ class _BucketFilterContentState extends State<_BucketFilterContent> {
                       _sort = 'Best first';
                       _when = 'Any';
                       _time = 'Any';
+                      _where = 'Any';
                     });
                   },
                   style: TextButton.styleFrom(
@@ -6800,6 +6845,7 @@ class _BucketFilterContentState extends State<_BucketFilterContent> {
                           sort: _sort,
                           when: _when,
                           time: _time,
+                          where: _where,
                         );
                         Navigator.of(context).pop();
                       },
@@ -6844,6 +6890,7 @@ class StreamScreenTestHelper {
     required String sort,
     required String when,
     required String time,
+    String where = 'Any',
   }) {
     return _StreamScreenState._applyBucketFilters(
       allIdeas: allIdeas,
@@ -6855,6 +6902,7 @@ class StreamScreenTestHelper {
       sort: sort,
       when: when,
       time: time,
+      where: where,
     );
   }
 
