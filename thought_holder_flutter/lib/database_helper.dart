@@ -29,8 +29,21 @@ class DatabaseHelper {
     return _database!;
   }
 
+  static String? debugDbDirOverride;
+  static const String dbDirEnvVar = 'THOUGHTHOLDER_DB_DIR';
+
   /// Returns the resolved absolute file path of the database.
+  /// Set THOUGHTHOLDER_DB_DIR (or debugDbDirOverride in tests) to use a safe
+  /// development copy without touching real AppData data.
   Future<String> getDatabasePath([String filePath = 'thoughts.db']) async {
+    final overrideDir = debugDbDirOverride ?? Platform.environment[dbDirEnvVar];
+    if (overrideDir != null && overrideDir.trim().isNotEmpty) {
+      final targetDir = Directory(overrideDir.trim());
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+      return join(targetDir.path, filePath);
+    }
     if (!kIsWeb && Platform.isWindows) {
       final appSupportDir = await getApplicationSupportDirectory();
       final targetDir = Directory(join(appSupportDir.path, 'databases'));
@@ -60,15 +73,9 @@ class DatabaseHelper {
       databaseFactory = databaseFactoryFfi;
     }
 
-    String path;
-    if (!kIsWeb && Platform.isWindows) {
-      final appSupportDir = await getApplicationSupportDirectory();
-      final targetDir = Directory(join(appSupportDir.path, 'databases'));
-      if (!await targetDir.exists()) {
-        await targetDir.create(recursive: true);
-      }
-      path = join(targetDir.path, filePath);
+    final path = await getDatabasePath(filePath);
 
+    if (!kIsWeb && Platform.isWindows && (debugDbDirOverride ?? Platform.environment[dbDirEnvVar]) == null) {
       final targetFile = File(path);
       if (!await targetFile.exists() || await targetFile.length() < 1000) {
         final candidatePaths = [
@@ -88,9 +95,6 @@ class DatabaseHelper {
           }
         }
       }
-    } else {
-      final dbPath = await getDatabasesPath();
-      path = join(dbPath, filePath);
     }
 
     return await openDatabase(

@@ -22,3 +22,10 @@ Capture -> Sort -> Make it doable -> Focus -> Done.
 From `thought_holder_flutter/`:
 - `flutter test`
 - `dart analyze lib test`
+
+## Developing safely
+- To avoid touching your real AppData database during development, point the app at a throwaway folder:
+  - PowerShell: `='C:\temp\th-dev-db'; flutter run -d windows`
+  - The folder is created if missing; only that folder's 	houghts.db is used.
+- Default behavior is unchanged when THOUGHTHOLDER_DB_DIR is not set.
+- Before testing migrations on real data, work on a copy (never the original live DB).
