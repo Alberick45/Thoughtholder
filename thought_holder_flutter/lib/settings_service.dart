@@ -338,6 +338,14 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Feature flag for the new Library (Board/Inbox/Browse + Tidy). Default OFF.
+  bool get newLibrary => _box.get('new_library', defaultValue: false);
+
+  Future<void> setNewLibrary(bool value) async {
+    await _box.put('new_library', value);
+    notifyListeners();
+  }
+
   /// Continuous speech dictation (auto-restarts session on silence/short pauses).
   bool get speechContinuous => _box.get('speech_continuous', defaultValue: true);
 
