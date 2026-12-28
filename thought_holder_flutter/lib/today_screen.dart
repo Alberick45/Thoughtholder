@@ -68,8 +68,7 @@ class TodayScreen extends StatelessWidget {
     final plan = planToday(active);
     final focus = plan.focus;
     final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
-    // Keep recurring completed items visible (they reset); hide one-off completed items so Today stays clear.
-    final done = all.where((t) => _isDone(t) && repeatOf(t['recurrence'] as String?) != Repeat.none).toList();
+    final done = all.where(_isDone).toList();
     final unsorted = provider.unsortedThoughts.length;
 
     return SafeArea(
@@ -151,7 +150,7 @@ class TodayScreen extends StatelessWidget {
                   for (final t in later) _laterTile(context, settings, colors, t),
                 ],
                 if (done.isNotEmpty) ...[
-                  SectionTitle('Done (repeats)', colors: colors, trailing: '${done.length}'),
+                  SectionTitle('Done today', colors: colors, trailing: '${done.length}'),
                   for (final t in done) _taskTile(context, provider, colors, t, done: true),
                 ],
               ],
