@@ -387,7 +387,8 @@ class DatabaseMigrationService {
         if (!await _hasColumn(db, 'buckets', 'status')) {
           await db.execute("ALTER TABLE buckets ADD COLUMN status TEXT DEFAULT 'active'");
         }
-        // Default existing buckets to everyday, except those a rule marks as project.
+        // Default existing buckets to everyday. Only mark as project when the name
+        // clearly contains "project"; ambiguous cases are resolved by the Tidy screen.
         final hasId = await _hasColumn(db, 'buckets', 'id');
         final hasType = await _hasColumn(db, 'buckets', 'type');
         final rows = await db.query('buckets', columns: [if (hasId) 'id', 'name', 'kind', if (hasType) 'type']);
@@ -398,8 +399,7 @@ class DatabaseMigrationService {
           final kind = ((r['kind'] as String?) ?? '').trim().toLowerCase();
           if (kind.isNotEmpty && kind != 'everyday') continue;
           final n = name.trim().toLowerCase();
-          const projectHints = ['project', 'app', 'build', 'launch', 'thesis', 'final year', 'final-year', 'client', 'startup', 'business', 'website', 'coursework', 'assignment'];
-          final isProject = projectHints.any((h) => n == h || n.contains(h));
+          final isProject = n.contains('project');
           if (isProject) {
             final id = r['id'];
             if (id == null) {

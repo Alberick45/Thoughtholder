@@ -64,6 +64,14 @@ void main() {
           'updated_by': 'test',
           'revision': 1,
         });
+        await db.insert('buckets', {
+          'name': 'church',
+          'icon': 'folder',
+          'created_at': 1700000000000,
+          'updated_at': '2026-01-01T00:00:00Z',
+          'updated_by': 'test',
+          'revision': 1,
+        });
       },
     );
 
@@ -109,13 +117,18 @@ void main() {
     final bucketCols = (await db.rawQuery('PRAGMA table_info(buckets)')).map((r) => r['name']).toSet();
     expect(bucketCols, contains('kind'));
     expect(bucketCols, contains('status'));
-    // existing bucket defaults to everyday; project-named bucket gets rule-based project kind
+    // existing buckets default to everyday; only names containing "project" are pre-marked project
     Map<String, Object?> byName(String n) =>
         buckets.firstWhere((b) => (b['name'] as String).toLowerCase() == n.toLowerCase(), orElse: () => <String, Object?>{});
     final fyp = byName('final year project');
     if (fyp.isNotEmpty) {
       expect(fyp['kind'], 'project');
       expect(fyp['status'], 'active');
+    }
+    final church = byName('church');
+    if (church.isNotEmpty) {
+      expect(church['kind'], 'everyday');
+      expect(church['status'], 'active');
     }
 
     final coinCols = (await db.rawQuery("PRAGMA table_info(coin_ledger)"))
