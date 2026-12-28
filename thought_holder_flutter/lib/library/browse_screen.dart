@@ -31,17 +31,31 @@ class _BrowseScreenState extends State<BrowseScreen> {
       ..showSnackBar(SnackBar(content: Text(message), action: SnackBarAction(label: 'Undo', onPressed: () => undo())));
   }
 
+  /// Ticking asks first. Unticking (under Finished) just puts the idea back.
   Future<void> _toggleDone(Map<String, dynamic> t) async {
     final provider = context.read<ThoughtProvider>();
-    final messenger = ScaffoldMessenger.of(context);
     final id = t['id'] as String;
-    final wasDone = isThoughtDone(t);
-    final wasPinned = provider.isPinned(t);
-    await provider.markDone(id, !wasDone);
-    _say(messenger, wasDone ? 'Back on the list.' : 'Done.', () async {
-      await provider.markDone(id, wasDone);
-      if (wasPinned) await provider.pinToBoard(id);
-    });
+    if (isThoughtDone(t)) {
+      await provider.markDone(id, false);
+      return;
+    }
+    final title = (t['title'] ?? t['content'] ?? '').toString();
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Mark as done?'),
+        content: Text([
+          title,
+          if (provider.isPinned(t)) 'It will also come off the Board.',
+          'You can find it later under Show: Finished.',
+        ].join('\n\n'), maxLines: 8, overflow: TextOverflow.ellipsis),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Done')),
+        ],
+      ),
+    );
+    if (yes == true) await provider.markDone(id, true);
   }
 
   Future<void> _backToInbox(Map<String, dynamic> t) async {

@@ -51,6 +51,14 @@ class _Fake extends ThoughtProvider {
   @override
   Future<void> setDueDate(String id, DateTime? due) async => _set(id, {'due_at': due?.millisecondsSinceEpoch});
   @override
+  bool isPinned(Map<String, dynamic> t) => false;
+  @override
+  Future<int> markDone(String id, bool done) async {
+    _set(id, {'done': done ? 1 : 0});
+    return 0;
+  }
+
+  @override
   void unskipThought(String id) {
     skipped.remove(id);
     notifyListeners();
@@ -173,6 +181,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(provider.skipped, isEmpty);
     expect(find.text('first'), findsOneWidget);
+  });
+
+  testWidgets('Browse: ticking asks first, with no undo message', (tester) async {
+    final provider = _Fake([_t('1', 'fix login', bucket: 'Thesis')]);
+    await show(tester, provider, const BrowseScreen());
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.single['done'], 0);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.single['done'], 1);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   for (final width in [400.0, 700.0, 1100.0]) {

@@ -90,7 +90,7 @@ const List<HelpTopic> helpTopics = [
     summary: 'Every idea you sorted, in one list you can search and filter.',
     actions: [
       'Filter by Kind, Where, or To do and Finished. Choose Archive to see what you put away.',
-      'Tick the box to finish an idea. Tap the idea to open it.',
+      'Tick the box to finish an idea; it asks first. Untick it under Finished to bring it back. Tap the idea to open it.',
       'Use ⋮ on an idea to move it, send it back to the Inbox or trash it.',
       'Old buckets: in the Library ⋮ menu choose "Re-sort old buckets". Give a whole bucket a kind, or sort its ideas one by one.',
     ],
