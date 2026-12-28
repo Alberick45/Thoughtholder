@@ -15,33 +15,53 @@ class TidyBucketsScreen extends StatefulWidget {
 }
 
 class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
+  /// Kinds as they were when the screen opened, for Undo.
   final Map<String, String> _original = {};
+
+  /// Buckets the user chose a kind for here; "the rest" leaves these alone.
+  final Set<String> _chosen = {};
+
+  /// System buckets and the automatic "Unfiled ..." ones are not for tidying.
+  static List<Map<String, dynamic>> _tidyable(List<Map<String, dynamic>> buckets) {
+    final unfiled = {for (final k in LibraryKinds.all) LibraryKinds.defaultBucketName(k).toLowerCase()};
+    return buckets.where((b) {
+      final type = (b['type'] ?? '').toString().toLowerCase();
+      final name = (b['name'] ?? '').toString().trim().toLowerCase();
+      return name.isNotEmpty && type != 'raw' && type != 'main' && type != 'sides' && !unfiled.contains(name);
+    }).toList();
+  }
+
+  static String _kindOf(Map<String, dynamic> b) => BucketKinds.normalize((b['kind'] ?? '').toString());
 
   @override
   void initState() {
     super.initState();
-    final provider = context.read<ThoughtProvider>();
-    for (final b in provider.buckets) {
-      final name = (b['name'] ?? '').toString();
-      if (name.trim().isEmpty) continue;
-      _original[name] = BucketKinds.normalize((b['kind'] ?? '').toString());
+    for (final b in _tidyable(context.read<ThoughtProvider>().buckets)) {
+      _original[(b['name'] ?? '').toString()] = _kindOf(b);
     }
+  }
+
+  Future<void> _setKind(String name, String kind) async {
+    _chosen.add(name);
+    await context.read<ThoughtProvider>().setBucketKind(name, kind);
   }
 
   Future<void> _undo(AppColors colors) async {
     final provider = context.read<ThoughtProvider>();
+    final current = {for (final b in _tidyable(provider.buckets)) (b['name'] ?? '').toString(): _kindOf(b)};
     for (final e in _original.entries) {
-      await provider.setBucketKind(e.key, e.value);
+      if (current[e.key] != null && current[e.key] != e.value) await provider.setBucketKind(e.key, e.value);
     }
+    _chosen.clear();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Undid bucket changes.', style: appFont(color: colors.text))));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Undid bucket changes.')));
   }
 
-  Future<void> _setAllEveryday() async {
+  Future<void> _setRestEveryday() async {
     final provider = context.read<ThoughtProvider>();
-    for (final b in provider.buckets) {
+    for (final b in _tidyable(provider.buckets)) {
       final name = (b['name'] ?? '').toString();
-      if (name.trim().isEmpty) continue;
+      if (_chosen.contains(name) || _kindOf(b) == LibraryKinds.everyday) continue;
       await provider.setBucketKind(name, LibraryKinds.everyday);
     }
   }
@@ -50,10 +70,7 @@ class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ThoughtProvider>();
     final colors = AppColors.of(context.watch<SettingsService>().theme);
-    final buckets = provider.buckets.where((b) {
-      final type = ((b['type'] ?? '') as String).toLowerCase();
-      return type != 'raw' && type != 'main' && type != 'sides';
-    }).toList();
+    final buckets = _tidyable(provider.buckets);
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
@@ -66,16 +83,16 @@ class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Give each bucket a kind. This only changes labels; no ideas are deleted.',
+          Text('Give each bucket a kind. ${buckets.length} buckets. This only changes labels; no ideas are deleted.',
               style: appFont(color: colors.mute, fontSize: 13, height: 1.4)),
           const SizedBox(height: 10),
           OutlinedButton(
-            onPressed: _setAllEveryday,
+            onPressed: _setRestEveryday,
             child: Text('Set the rest to Everyday', style: appFont(color: colors.text, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(height: 12),
           for (final b in buckets) ...[
-            _bucketRow(context, colors, (b['name'] ?? '').toString(), BucketKinds.normalize((b['kind'] ?? '').toString())),
+            _bucketRow(context, colors, (b['name'] ?? '').toString(), _kindOf(b)),
             const SizedBox(height: 10),
           ],
         ],
@@ -96,7 +113,7 @@ class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
               label: Text(LibraryKinds.singular(k)),
               selected: kind == k,
               onSelected: (_) async {
-                await context.read<ThoughtProvider>().setBucketKind(name, k);
+                await _setKind(name, k);
               },
             ),
         ]),

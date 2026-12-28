@@ -66,4 +66,28 @@ void main() {
     await tester.pumpAndSettle();
     expect((provider.buckets[1]['kind']), 'everyday');
   });
+
+  testWidgets('"Set the rest to Everyday" keeps the kinds chosen on this screen', (tester) async {
+    final provider = _Fake([
+      {'name': 'church', 'kind': 'project', 'type': 'normal'},
+      {'name': 'Groceries', 'kind': 'everyday', 'type': 'normal'},
+      {'name': 'Unfiled Idea', 'kind': 'idea', 'type': 'normal'},
+    ]);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
+        ChangeNotifierProvider<SettingsService>.value(value: settings),
+      ],
+      child: const MaterialApp(home: TidyBucketsScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Unfiled Idea'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Project').last); // Groceries
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set the rest to Everyday'));
+    await tester.pumpAndSettle();
+
+    expect(provider.buckets.map((b) => b['kind']), ['everyday', 'project', 'idea']);
+  });
 }
