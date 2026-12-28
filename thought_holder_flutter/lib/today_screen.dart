@@ -34,6 +34,11 @@ class TodayScreen extends StatelessWidget {
   bool _isDone(Map<String, dynamic> t) =>
       (t['done'] as num?)?.toInt() == 1 || t['status'] == 'completed';
 
+  bool _finishedToday(Map<String, dynamic> t) {
+    final at = (t['done_at'] as num?)?.toInt();
+    return at != null && DateUtils.isSameDay(DateTime.fromMillisecondsSinceEpoch(at), DateTime.now());
+  }
+
   String _greeting() {
     final h = DateTime.now().hour;
     if (h < 5) return 'Still up?';
@@ -68,7 +73,8 @@ class TodayScreen extends StatelessWidget {
     final plan = planToday(active);
     final focus = plan.focus;
     final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
-    final done = all.where(_isDone).toList();
+    // Only today's: older finished tasks stay under Library > Browse > Finished.
+    final done = all.where((t) => _isDone(t) && _finishedToday(t)).toList();
     final unsorted = provider.unsortedThoughts.length;
 
     return SafeArea(
@@ -86,7 +92,7 @@ class TodayScreen extends StatelessWidget {
                   Text(_date(), style: appFont(color: colors.mute, fontSize: 14)),
                 ]),
               ),
-              _progressCard(colors, game, all.length, done.length, open),
+              _progressCard(colors, game, open.length + done.length, done.length, open),
               if (active.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -109,7 +115,7 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ),
               if (settings.labsEnabled) const _QuestsCard(),
-              if (all.isEmpty)
+              if (open.isEmpty && done.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
                 _DoNextSection(
@@ -149,10 +155,16 @@ class TodayScreen extends StatelessWidget {
                   SectionTitle('Later', colors: colors, trailing: '${later.length}'),
                   for (final t in later) _laterTile(context, settings, colors, t),
                 ],
-                if (done.isNotEmpty) ...[
-                  SectionTitle('Done today', colors: colors, trailing: '${done.length}'),
-                  for (final t in done) _taskTile(context, provider, colors, t, done: true),
-                ],
+                if (done.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                    childrenPadding: EdgeInsets.zero,
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    title: Text('Done today (${done.length})',
+                        style: appFont(color: colors.mute, fontSize: 14, fontWeight: FontWeight.w700)),
+                    children: [for (final t in done) _taskTile(context, provider, colors, t, done: true)],
+                  ),
               ],
               SectionTitle('Quick moves', colors: colors),
               Row(children: [

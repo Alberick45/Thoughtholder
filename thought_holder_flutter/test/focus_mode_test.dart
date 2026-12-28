@@ -260,7 +260,8 @@ void main() {
       final provider = _FakeProvider([
         _task('a', 'Write report', steps: ['Open the doc', 'Write one paragraph'], idx: 1),
         _task('b', 'Call the bank'),
-        {..._task('c', 'Pay rent'), 'done': 1},
+        {..._task('c', 'Pay rent'), 'done': 1, 'done_at': DateTime.now().millisecondsSinceEpoch},
+        {..._task('d', 'Old chore'), 'done': 1, 'done_at': DateTime(2020).millisecondsSinceEpoch},
       ]);
       tester.view.physicalSize = const Size(420, 1000);
       tester.view.devicePixelRatio = 1;
@@ -280,7 +281,11 @@ void main() {
       expect(find.text('Start focus (2 tasks)'), findsOneWidget);
       expect(find.text('Start here'), findsNWidgets(2)); // the tag on the first task, a button on the other
       expect(find.text('Step 2 of 2'), findsOneWidget); // step counter on the task that has steps
-      expect(find.text('Pay rent'), findsOneWidget); // listed under Done today
+      expect(find.text('Pay rent'), findsNothing); // folded away until asked for
+      await tester.tap(find.text('Done today (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pay rent'), findsOneWidget);
+      expect(find.text('Old chore'), findsNothing); // finished long ago
     });
 
     testWidgets('Today lets you choose which task to start with', (tester) async {
