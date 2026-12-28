@@ -234,6 +234,12 @@ class BleMergeEngine {
         final canId = canonical['id'] as String;
         final secId = secondary['id'] as String;
 
+        // Keep the kind and status from whichever copy the user last changed.
+        final edited = _lastEdited(existing, b);
+        for (final field in const ['kind', 'status']) {
+          if (edited[field] != null) canonical[field] = edited[field];
+        }
+
         aliasMap[secId] = canId;
         newAliases.add({
           'alias_id': secId,
@@ -319,8 +325,13 @@ class BleMergeEngine {
         final a = localMap[id]!;
         final b = remoteMap[id]!;
 
-        final merged = Map<String, dynamic>.from(a);
-        bool hasChanges = false;
+        // Start from the newer row so every field travels (bucket, where, pins,
+        // project, steps, dates...), including columns added later. The older
+        // row only fills in columns the newer one does not have.
+        final newer = Hlc.compare(a['updated_at']?.toString(), b['updated_at']?.toString());
+        final bool aIsNewer = newer > 0 || (newer == 0 && coordinatorDeviceId == a['updated_by']);
+        final merged = <String, dynamic>{...(aIsNewer ? b : a), ...(aIsNewer ? a : b)};
+        bool hasChanges = a.keys.any((k) => merged[k] != a[k] && k != 'updated_at' && k != 'updated_by' && k != 'revision');
 
         // Content (text) & conflict copy detection
         final hlcA = a['updated_at']?.toString();
@@ -433,6 +444,12 @@ class BleMergeEngine {
       if (rawBucketId != null) {
         rawBucketId = resolveAlias(rawBucketId);
       }
+      // Rows that only carry the bucket's name are matched by name.
+      if (rawBucketId == null || !validBucketIds.contains(rawBucketId)) {
+        final name = (t['bucket'] as String?)?.trim().toLowerCase();
+        final match = normalizedNameToBucket[name];
+        if (match != null) rawBucketId = match['id'] as String;
+      }
       if (rawBucketId != null && validBucketIds.contains(rawBucketId)) {
         t['bucket_id'] = rawBucketId;
         t['bucket'] = bucketMapById[rawBucketId]?['name'];
@@ -483,6 +500,15 @@ class BleMergeEngine {
       trashedCount: trashed,
       mergedBucketNames: mergedBucketNames,
     );
+  }
+
+  /// The bucket row the user touched most recently. One that was never edited
+  /// (revision 1) does not override one that was.
+  static Map<String, dynamic> _lastEdited(Map<String, dynamic> x, Map<String, dynamic> y) {
+    final xEdited = ((x['revision'] as num?)?.toInt() ?? 1) > 1;
+    final yEdited = ((y['revision'] as num?)?.toInt() ?? 1) > 1;
+    if (xEdited != yEdited) return xEdited ? x : y;
+    return Hlc.compare(x['updated_at']?.toString(), y['updated_at']?.toString()) >= 0 ? x : y;
   }
 
   /// Scans for exact-text duplicate ideas created within the database
