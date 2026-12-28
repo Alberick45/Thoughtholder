@@ -47,13 +47,10 @@
   }
 
   /// Rule-based kind guess for an existing bucket name (used by Tidy prefill).
+  /// Conservative: only explicit "project" names become project; ambiguous names stay everyday.
   static String guessForName(String name) {
     final n = name.trim().toLowerCase();
     if (n.isEmpty) return everyday;
-    const projectHints = [
-      'project', 'app', 'build', 'launch', 'thesis', 'final year', 'final-year',
-      'client', 'startup', 'business', 'website', 'coursework', 'assignment'
-    ];
     const referenceHints = ['reference', 'snippet', 'snippets', 'command', 'commands', 'quote', 'quotes', 'lookup', 'links', 'resources'];
     const ideaHints = ['idea', 'ideas', 'someday', 'maybe', 'inbox ideas'];
     const archiveHints = ['archive', 'done', 'old', 'finished'];
@@ -61,7 +58,7 @@
     if (has(archiveHints)) return archive;
     if (has(referenceHints)) return reference;
     if (has(ideaHints)) return idea;
-    if (has(projectHints)) return project;
+    if (n.contains('project')) return project;
     return everyday;
   }
 }
