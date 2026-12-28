@@ -149,7 +149,7 @@ void main() {
     expect(provider.ideas.single['due_at'], 99);
     expect(find.text('Inbox is clear.'), findsOneWidget);
 
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.byKey(const Key('inbox_previous')));
     await tester.pumpAndSettle();
     expect(provider.ideas.single['bucket'], isNull);
   });
@@ -217,6 +217,26 @@ void main() {
     expect(provider.ideas.single['tags'], 'text-entry,#personal,#school');
     expect(browseThoughts(provider.ideas, const {}, const BrowseFilter(tag: 'school')), hasLength(1));
     expect(browseThoughts(provider.ideas, const {}, const BrowseFilter(tag: 'work')), isEmpty);
+  });
+
+  testWidgets('Inbox: a tag stays after Skip and Previous, and a short phone fits', (tester) async {
+    final provider = _Fake([_t('1', 'a fairly long thought ' * 12), _t('2', 'second')]);
+    await show(tester, provider, const InboxScreen());
+    tester.view.physicalSize = const Size(360, 600);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.scrollUntilVisible(find.byKey(const Key('inbox_tag_work')), 100, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byKey(const Key('inbox_tag_work')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox_previous')));
+    await tester.pumpAndSettle();
+
+    expect(provider.ideas.first['bucket'], isNull); // a tag alone does not file it
+    await tester.scrollUntilVisible(find.byKey(const Key('inbox_tag_work')), 100, scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<FilterChip>(find.byKey(const Key('inbox_tag_work'))).selected, isTrue);
   });
 
   for (final width in [400.0, 700.0, 1100.0]) {

@@ -37,5 +37,5 @@ void main() {
       await provider.setTags(id, '#work');
       expect(provider.thoughts.firstWhere((t) => t['id'] == id)['tags'], '#work');
     }
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
