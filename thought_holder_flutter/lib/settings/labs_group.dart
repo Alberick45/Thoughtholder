@@ -40,9 +40,23 @@ class LabsGroupScreen extends StatelessWidget {
                   activeThumbColor: colors.gold,
                   onChanged: (v) => settings.setLabsEnabled(v),
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('New Library (preview)', style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w700)),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Board, Inbox and Browse, with five kinds of bucket. Switch off any time; your ideas stay as they are.',
+                      style: appFont(color: colors.mute, fontSize: 13, height: 1.35),
+                    ),
+                  ),
+                  value: settings.newLibrary,
+                  activeThumbColor: colors.gold,
+                  onChanged: (v) => settings.setNewLibrary(v),
+                ),
                 const SizedBox(height: 10),
                 Text(
-                  'When off: no games tab, no hearts/levels prompts. Sorting still works the same.',
+                  'When Labs is off: no games tab, no hearts/levels prompts. Sorting still works the same.',
                   style: appFont(color: colors.mute, fontSize: 13, height: 1.35),
                 ),
               ],

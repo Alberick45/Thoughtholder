@@ -4,6 +4,12 @@ One section per version, newest first. The app shows only the section for the
 version being released, and only lines starting with "- ". Keep each one short,
 plain and true. Start a new section for each version; never add to an old one.
 
+## 1.7.7
+
+- Preview: a simpler Library. Turn it on in Settings, then Labs, then "New Library (preview)". Inbox shows one idea at a time with five buttons (Project, Everyday, Idea, Reference, Archive), and Browse lists everything sorted, with filters. Switch it off any time
+- Sync: moving, pinning, tagging or adding steps to an idea on one device now reaches the other, instead of being overwritten by the older copy
+- Tidy buckets: "Set the rest to Everyday" no longer undoes the kinds you had just chosen
+
 ## 1.7.6
 
 - Games: one game a day. The Games tab shows today's game, and a different one comes up tomorrow. Every game plays once before any repeats

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_theme.dart';
+import 'library/library_home.dart';
 import 'navigation_service.dart';
 import 'settings_service.dart';
 import 'stream_screen.dart';
@@ -13,7 +14,9 @@ class LibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.watch<NavigationNotifier>();
-    final colors = AppColors.of(context.watch<SettingsService>().theme);
+    final settings = context.watch<SettingsService>();
+    if (settings.newLibrary) return const LibraryHome();
+    final colors = AppColors.of(settings.theme);
     // While a bucket is open it has its own back button; keep the switch out of the way.
     final showSwitch = nav.selectedBucket == null;
     return Column(children: [

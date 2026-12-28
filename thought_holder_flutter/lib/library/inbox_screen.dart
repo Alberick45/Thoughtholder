@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../app_theme.dart';
+import '../settings_service.dart';
+import '../thought_provider.dart';
+import '../utils/where_suggester.dart';
+import 'browse_rules.dart';
+import 'kinds.dart';
+
+const whereLabels = {'laptop': 'Laptop', 'anywhere': 'Anywhere', 'out': 'Out'};
+
+/// The unsorted ideas, one at a time: tap a kind and the next one appears.
+/// Keys 1-5 pick a kind and S skips.
+class InboxScreen extends StatefulWidget {
+  /// Only the visible screen may take keyboard focus.
+  final bool active;
+  final VoidCallback? onBrowse;
+  const InboxScreen({super.key, this.active = true, this.onBrowse});
+
+  @override
+  State<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends State<InboxScreen> {
+  final FocusNode _focus = FocusNode(debugLabel: 'inbox');
+  String? _shownId;
+  String _where = 'unset';
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _takeFocus();
+  }
+
+  @override
+  void didUpdateWidget(InboxScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _takeFocus();
+    if (!widget.active && old.active) _focus.unfocus();
+  }
+
+  void _takeFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.active) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _file(Map<String, dynamic> thought, String kind) async {
+    if (_busy) return;
+    _busy = true;
+    final provider = context.read<ThoughtProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final id = thought['id'] as String;
+    final due = (thought['due_at'] as num?)?.toInt();
+    final dueDate = due == null ? null : DateTime.fromMillisecondsSinceEpoch(due);
+    final repeat = thought['recurrence'] as String?;
+    final oldWhere = (thought['where_val'] ?? 'unset').toString();
+    final where = _where;
+    try {
+      final bucket = await LibraryKinds.ensureUnfiledBucket(provider, kind);
+      if (where != oldWhere) await provider.setWhereVal(id, where);
+      await provider.fileThought(id, bucket);
+      // Filing clears the due date; sorting must not lose it.
+      if (dueDate != null) await provider.setDueDate(id, dueDate);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('Filed under ${LibraryKinds.singular(kind)}.'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await provider.unfileThought(id);
+              if (dueDate != null) await provider.setDueDate(id, dueDate);
+              if (repeat != null) await provider.setRecurrence(id, repeat);
+              if (where != oldWhere) await provider.setWhereVal(id, oldWhere);
+            },
+          ),
+        ));
+    } catch (e) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not file that idea. Nothing was lost.')));
+    } finally {
+      _busy = false;
+      if (mounted && widget.active) _focus.requestFocus();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ThoughtProvider>();
+    final colors = AppColors.of(context.watch<SettingsService>().theme);
+    final waiting = provider.unsortedThoughts;
+
+    if (waiting.isEmpty) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Inbox is clear.', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w700)),
+          if (widget.onBrowse != null) ...[
+            const SizedBox(height: 12),
+            FilledButton(onPressed: widget.onBrowse, child: const Text('Browse ideas')),
+          ],
+        ]),
+      );
+    }
+
+    final thought = waiting.first;
+    final id = thought['id'] as String;
+    final text = (thought['content'] ?? '').toString();
+    if (id != _shownId) {
+      _shownId = id;
+      final saved = (thought['where_val'] ?? 'unset').toString();
+      _where = saved != 'unset' ? saved : WhereSuggester.suggest(text);
+    }
+    final suggested = suggestKind(text: text, buckets: provider.buckets, thoughts: provider.thoughts);
+
+    const digits = [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5];
+    const numpad = [LogicalKeyboardKey.numpad1, LogicalKeyboardKey.numpad2, LogicalKeyboardKey.numpad3, LogicalKeyboardKey.numpad4, LogicalKeyboardKey.numpad5];
+
+    return CallbackShortcuts(
+      bindings: {
+        for (var i = 0; i < LibraryKinds.all.length; i++) ...{
+          SingleActivator(digits[i], includeRepeats: false): () => _file(thought, LibraryKinds.all[i]),
+          SingleActivator(numpad[i], includeRepeats: false): () => _file(thought, LibraryKinds.all[i]),
+        },
+        const SingleActivator(LogicalKeyboardKey.keyS, includeRepeats: false): () => provider.skipThoughtForSession(id),
+      },
+      child: Focus(
+        focusNode: _focus,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('${waiting.length} left', style: appFont(color: colors.mute, fontSize: 13)),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.line)),
+                  child: Text(text, style: appFont(color: colors.text, fontSize: 17, height: 1.4)),
+                ),
+                const SizedBox(height: 16),
+                Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                  for (final kind in LibraryKinds.all)
+                    kind == suggested
+                        ? FilledButton(
+                            key: Key('inbox_kind_$kind'),
+                            onPressed: () => _file(thought, kind),
+                            child: Text(LibraryKinds.singular(kind)),
+                          )
+                        : OutlinedButton(
+                            key: Key('inbox_kind_$kind'),
+                            onPressed: () => _file(thought, kind),
+                            child: Text(LibraryKinds.singular(kind)),
+                          ),
+                ]),
+                const SizedBox(height: 16),
+                Text('Where can you do it? (optional)', textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                  for (final w in whereLabels.entries)
+                    ChoiceChip(
+                      label: Text(w.value),
+                      selected: _where == w.key,
+                      onSelected: (on) => setState(() => _where = on ? w.key : 'unset'),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                TextButton(onPressed: () => provider.skipThoughtForSession(id), child: const Text('Skip')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -95,3 +95,15 @@ ThoughtHolder keeps your data locally on your computer or phone so it works comp
 
 ## Plan my day
 - `lib/services/plan_matcher.dart` (pure, local, no AI): `matchPlan` compares each line you write with your open ideas by shared words (filler and plural endings dropped; Same at 0.75, Related at 0.34). One idea is never given to two lines. Screen: `lib/widgets/plan_day_sheet.dart`. Choosing puts matches on Main (`fileThought`), saves unmatched lines as new Main ideas, makes the first line "Start here", then `offerTidyUp` can move the other non-repeating Main tasks to Later using the normal snooze and its Undo.
+
+## New Library (preview)
+
+Off by default (Settings > Labs). Code is in `lib/library/`; the old screens are unchanged when it is off.
+
+- Every bucket has one kind: project, everyday, idea, reference or archive.
+- Inbox files an idea into that kind's "Unfiled" bucket. Browse lists sorted ideas; Archive shows only when chosen.
+- The kinds do not yet change what Today or Now show.
+
+## Sync: which change wins
+
+For an idea edited on both devices, the newer copy wins as a whole (text clashes also keep a "Conflict copy"). It is not merged field by field.
