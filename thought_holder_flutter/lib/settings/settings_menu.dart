@@ -333,7 +333,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
         row(Icons.palette_outlined, 'Look and feel', lookSummary, const LookGroupScreen()),
         row(Icons.science_outlined, 'Labs', 'Show or hide optional experiments', const LabsGroupScreen()),
         row(Icons.insights_outlined, 'Weekly check-in', 'A gentle look at your last 7 days', const WeeklyCheckinScreen()),
-        row(Icons.auto_fix_high_outlined, 'Tidy buckets', 'Give each bucket a kind', const TidyBucketsScreen()),
+        row(Icons.auto_fix_high_outlined, 'Re-sort old buckets', 'Give each one a kind, or sort again', const TidyBucketsScreen()),
         row(Icons.notifications_none_outlined, 'Notifications', notificationsSummary,
             const NotificationsGroupScreen()),
         row(Icons.volume_up_outlined, 'Sounds', soundsSummary, const SoundsGroupScreen()),

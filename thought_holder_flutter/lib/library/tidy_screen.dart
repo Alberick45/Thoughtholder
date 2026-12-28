@@ -46,6 +46,19 @@ class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
     await context.read<ThoughtProvider>().setBucketKind(name, kind);
   }
 
+  Future<void> _resort(String name) async {
+    final provider = context.read<ThoughtProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ids = [for (final t in provider.getThoughtsForBucket(name)) t['id'] as String];
+    final undo = await provider.returnToInbox(ids);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${ids.length} sent to Inbox.'),
+        action: SnackBarAction(label: 'Undo', onPressed: () => undo()),
+      ));
+  }
+
   Future<void> _undo(AppColors colors) async {
     final provider = context.read<ThoughtProvider>();
     final current = {for (final b in _tidyable(provider.buckets)) (b['name'] ?? '').toString(): _kindOf(b)};
@@ -75,7 +88,7 @@ class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
       backgroundColor: colors.bg,
       appBar: AppBar(
         backgroundColor: colors.bg,
-        title: Text('Tidy buckets', style: appFont(color: colors.text, fontWeight: FontWeight.w800)),
+        title: Text('Re-sort old buckets', style: appFont(color: colors.text, fontWeight: FontWeight.w800)),
         actions: [
           TextButton(onPressed: () => _undo(colors), child: Text('Undo', style: appFont(color: colors.gold, fontWeight: FontWeight.w700))),
         ],
@@ -117,6 +130,11 @@ class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
               },
             ),
         ]),
+        if (context.read<ThoughtProvider>().getIdeaCountForBucket(name) > 0)
+          TextButton(
+            onPressed: () => _resort(name),
+            child: Text('Sort these ${context.read<ThoughtProvider>().getIdeaCountForBucket(name)} one by one'),
+          ),
       ]),
     );
   }

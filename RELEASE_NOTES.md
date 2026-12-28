@@ -7,7 +7,7 @@ plain and true. Start a new section for each version; never add to an old one.
 ## 1.7.7
 
 - Today: finished tasks count again and show under "Done today". Before, finishing one of three showed "0 of 3 done"
-- Preview: a simpler Library. Turn it on in Settings, then Labs, then "New Library (preview)". Inbox shows one idea at a time with five buttons (Project, Everyday, Idea, Reference, Archive), and Browse lists everything sorted, with filters. Switch it off any time
+- A simpler Library: Board, Inbox and Browse. Inbox shows one idea at a time with five buttons (Project, Everyday, Idea, Reference, Archive), and Browse lists everything sorted, with filters. Your old buckets are kept: open the Library menu, then "Re-sort old buckets". The old view is in Settings, then Labs
 - Sync: moving, pinning, tagging or adding steps to an idea on one device now reaches the other, instead of being overwritten by the older copy
 - Tidy buckets: "Set the rest to Everyday" no longer undoes the kinds you had just chosen
 

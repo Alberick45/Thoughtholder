@@ -42,11 +42,11 @@ class LabsGroupScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('New Library (preview)', style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w700)),
+                  title: Text('New Library', style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w700)),
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Board, Inbox and Browse, with five kinds of bucket. Switch off any time; your ideas stay as they are.',
+                      'Board, Inbox and Browse, with five kinds: Project, Everyday, Idea, Reference, Archive. Switch off any time; your ideas stay as they are.',
                       style: appFont(color: colors.mute, fontSize: 13, height: 1.35),
                     ),
                   ),

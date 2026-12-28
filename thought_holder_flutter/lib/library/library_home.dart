@@ -7,9 +7,11 @@ import '../settings_service.dart';
 import '../stream_screen.dart';
 import '../thought_provider.dart';
 import 'browse_screen.dart';
+import 'browse_rules.dart';
 import 'inbox_screen.dart';
+import 'tidy_screen.dart';
 
-/// The new Library (preview): Board | Inbox | Browse, with Trash under "...".
+/// The Library: Board | Inbox | Browse, with Trash under "...".
 /// The Board and the Trash are the existing screens, unchanged.
 class LibraryHome extends StatefulWidget {
   const LibraryHome({super.key});
@@ -19,13 +21,11 @@ class LibraryHome extends StatefulWidget {
 }
 
 class _LibraryHomeState extends State<LibraryHome> {
-  bool _browsing = false;
-
   void _showList(NavigationNotifier nav, {required bool browse}) {
     nav.selectBucket(null);
     nav.closeTrash();
+    nav.setStreamSubTab(browse ? 'sorted' : 'unsorted');
     nav.setBoardExpanded(false);
-    setState(() => _browsing = browse);
   }
 
   @override
@@ -39,6 +39,8 @@ class _LibraryHomeState extends State<LibraryHome> {
 
     final old = nav.isTrashOpen || nav.isBoardExpanded;
     final onList = !old;
+    // Other screens ask for 'unsorted' (Inbox), 'sorted' or 'done' (Browse).
+    final browsing = nav.streamSubTab != 'unsorted';
 
     Widget tab(String label, bool selected, VoidCallback onTap) => Expanded(
           child: Semantics(
@@ -64,25 +66,35 @@ class _LibraryHomeState extends State<LibraryHome> {
             nav.closeTrash();
             nav.setBoardExpanded(true);
           }),
-          tab(waiting == 0 ? 'Inbox' : 'Inbox ${waiting > 99 ? '99+' : waiting}', onList && !_browsing,
+          tab(waiting == 0 ? 'Inbox' : 'Inbox ${waiting > 99 ? '99+' : waiting}', onList && !browsing,
               () => _showList(nav, browse: false)),
-          tab('Browse', onList && _browsing, () => _showList(nav, browse: true)),
+          tab('Browse', onList && browsing, () => _showList(nav, browse: true)),
           PopupMenuButton<String>(
             tooltip: 'More',
             icon: Icon(Icons.more_vert, color: nav.isTrashOpen ? colors.gold : colors.mute),
-            onSelected: (_) {
+            onSelected: (choice) {
+              if (choice == 'resort') {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TidyBucketsScreen()));
+                return;
+              }
               nav.setBoardExpanded(false);
               if (!nav.isTrashOpen) nav.toggleTrash();
             },
-            itemBuilder: (_) => const [PopupMenuItem(value: 'trash', child: Text('Trash'))],
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'resort', child: Text('Re-sort old buckets')),
+              PopupMenuItem(value: 'trash', child: Text('Trash')),
+            ],
           ),
         ]),
       ),
       Expanded(
         child: old
             ? const StreamScreen()
-            : _browsing
-                ? const BrowseScreen()
+            : browsing
+                ? BrowseScreen(
+                    key: ValueKey(nav.streamSubTab),
+                    initialStatus: nav.streamSubTab == 'done' ? LibraryStatus.done : LibraryStatus.todo,
+                  )
                 : InboxScreen(
                     active: nav.mainTabIndex == NavigationNotifier.tabLibrary,
                     onBrowse: () => _showList(nav, browse: true),

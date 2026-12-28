@@ -116,7 +116,7 @@ void main() {
 
     expect(ids(const BrowseFilter()), ['2', '1']);
     expect(ids(const BrowseFilter(kind: 'archive')), ['4']);
-    expect(ids(const BrowseFilter(kind: 'project', where: 'laptop', bucket: 'Thesis', query: 'LOGIN')), ['1']);
+    expect(ids(const BrowseFilter(kind: 'project', where: 'laptop', query: 'LOGIN')), ['1']);
     expect(ids(const BrowseFilter(status: LibraryStatus.done)), ['5']);
   });
 

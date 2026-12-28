@@ -8,14 +8,12 @@ enum LibraryStatus { todo, done }
 class BrowseFilter {
   final String? kind; // null = every kind except Archive
   final String? where; // null = anywhere
-  final String? bucket; // null = every bucket of the kind
   final LibraryStatus status;
   final String query;
 
   const BrowseFilter({
     this.kind,
     this.where,
-    this.bucket,
     this.status = LibraryStatus.todo,
     this.query = '',
   });
@@ -44,7 +42,6 @@ List<Map<String, dynamic>> browseThoughts(
   BrowseFilter filter,
 ) {
   final query = filter.query.trim().toLowerCase();
-  final bucket = filter.bucket?.trim().toLowerCase();
   final out = thoughts.where((t) {
     if (isThoughtTrashed(t)) return false;
     final done = isThoughtDone(t);
@@ -57,7 +54,6 @@ List<Map<String, dynamic>> browseThoughts(
     } else if (kind != filter.kind) {
       return false;
     }
-    if (bucket != null && bucketOf(t).toLowerCase() != bucket) return false;
     if (filter.where != null && (t['where_val'] ?? 'unset') != filter.where) return false;
     if (query.isNotEmpty) {
       final text = '${t['title'] ?? ''} ${t['content'] ?? ''} ${bucketOf(t)}'.toLowerCase();

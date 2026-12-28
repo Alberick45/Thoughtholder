@@ -4,12 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
-import 'package:thought_holder_flutter/app_theme.dart';
 import 'package:thought_holder_flutter/library/tidy_screen.dart';
 import 'package:thought_holder_flutter/settings_service.dart';
 import 'package:thought_holder_flutter/thought_provider.dart';
 
 class _Fake extends ThoughtProvider {
+  final List<String> returned = [];
+  @override
+  List<Map<String, dynamic>> getThoughtsForBucket(String name) =>
+      name == 'Groceries' && returned.isEmpty ? [{'id': 'a'}, {'id': 'b'}] : [];
+  @override
+  int getIdeaCountForBucket(String name) => getThoughtsForBucket(name).length;
+  @override
+  Future<Future<void> Function()> returnToInbox(List<String> ids) async {
+    returned.addAll(ids);
+    notifyListeners();
+    return () async {
+      returned.clear();
+      notifyListeners();
+    };
+  }
   final List<Map<String, dynamic>> _items;
   _Fake(this._items);
   @override
@@ -53,7 +67,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidy buckets'), findsOneWidget);
+    expect(find.text('Re-sort old buckets'), findsOneWidget);
     expect(find.text('church project'), findsOneWidget);
     expect(find.text('Groceries'), findsOneWidget);
     expect(find.text('Set the rest to Everyday'), findsOneWidget);
@@ -89,5 +103,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(provider.buckets.map((b) => b['kind']), ['everyday', 'project', 'idea']);
+  });
+
+  testWidgets('a bucket can be sent back to the Inbox, with Undo', (tester) async {
+    final provider = _Fake([
+      {'name': 'Groceries', 'kind': 'everyday', 'type': 'normal'},
+    ]);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
+        ChangeNotifierProvider<SettingsService>.value(value: settings),
+      ],
+      child: const MaterialApp(home: TidyBucketsScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sort these 2 one by one'));
+    await tester.pumpAndSettle();
+    expect(provider.returned, ['a', 'b']);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+    await tester.pumpAndSettle();
+    expect(provider.returned, isEmpty);
   });
 }

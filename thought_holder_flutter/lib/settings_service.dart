@@ -338,8 +338,8 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Feature flag for the new Library (Board/Inbox/Browse + Tidy). Default OFF.
-  bool get newLibrary => _box.get('new_library', defaultValue: false);
+  /// The new Library (Board/Inbox/Browse). On unless switched off in Labs.
+  bool get newLibrary => _box.get('new_library', defaultValue: true);
 
   Future<void> setNewLibrary(bool value) async {
     await _box.put('new_library', value);

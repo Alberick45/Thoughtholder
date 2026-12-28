@@ -12,7 +12,8 @@ import 'kinds.dart';
 
 /// Every sorted idea in one list, narrowed with filters.
 class BrowseScreen extends StatefulWidget {
-  const BrowseScreen({super.key});
+  final LibraryStatus initialStatus;
+  const BrowseScreen({super.key, this.initialStatus = LibraryStatus.todo});
 
   @override
   State<BrowseScreen> createState() => _BrowseScreenState();
@@ -21,8 +22,7 @@ class BrowseScreen extends StatefulWidget {
 class _BrowseScreenState extends State<BrowseScreen> {
   String? _kind;
   String? _where;
-  String? _bucket;
-  LibraryStatus _status = LibraryStatus.todo;
+  late LibraryStatus _status = widget.initialStatus;
   String _query = '';
 
   void _say(ScaffoldMessengerState messenger, String message, Future<void> Function() undo) {
@@ -66,15 +66,22 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final id = t['id'] as String;
     final from = bucketOf(t);
-    final picked = await showModalBottomSheet<({String? kind, String? bucket})>(
+    final kind = await showModalBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
-      builder: (_) => _MoveSheet(buckets: provider.buckets),
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final k in LibraryKinds.all)
+              ActionChip(key: Key('move_kind_$k'), label: Text(LibraryKinds.singular(k)), onPressed: () => Navigator.pop(sheet, k)),
+          ]),
+        ),
+      ),
     );
-    if (picked == null) return;
-    final to = picked.bucket ?? await LibraryKinds.ensureUnfiledBucket(provider, picked.kind!);
+    if (kind == null) return;
+    final to = await LibraryKinds.ensureUnfiledBucket(provider, kind);
     await provider.fileThought(id, to);
-    _say(messenger, 'Moved to $to.', () => from.isEmpty ? provider.unfileThought(id) : provider.fileThought(id, from));
+    _say(messenger, 'Moved to ${LibraryKinds.singular(kind)}.', () => from.isEmpty ? provider.unfileThought(id) : provider.fileThought(id, from));
   }
 
   Widget _chips<T>(String label, List<(T, String)> options, T selected, ValueChanged<T> onPick, AppColors colors) {
@@ -99,39 +106,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
     );
   }
 
-  Widget _filters(ThoughtProvider provider, AppColors colors) {
-    final names = [
-      for (final b in provider.buckets)
-        if (LibraryKinds.normalize(b['kind']?.toString()) == _kind) (b['name'] ?? '').toString(),
-    ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  Widget _filters(AppColors colors) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _chips<String?>('Kind', [(null, 'All'), for (final k in LibraryKinds.all) (k, LibraryKinds.singular(k))], _kind,
-          (v) => setState(() {
-                _kind = v;
-                _bucket = null;
-              }),
+          (v) => setState(() => _kind = v),
           colors),
       _chips<String?>('Where', [(null, 'Any'), for (final w in whereLabels.entries) (w.key, w.value)], _where,
           (v) => setState(() => _where = v), colors),
       _chips<LibraryStatus>('Show', const [(LibraryStatus.todo, 'To do'), (LibraryStatus.done, 'Finished')], _status,
           (v) => setState(() => _status = v), colors),
-      if (_kind != null && names.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: DropdownMenu<String>(
-            key: ValueKey('browse_bucket_$_kind'),
-            label: const Text('Bucket'),
-            enableFilter: true,
-            requestFocusOnTap: true,
-            initialSelection: _bucket ?? '',
-            menuHeight: 320,
-            dropdownMenuEntries: [
-              const DropdownMenuEntry(value: '', label: 'All buckets'),
-              for (final n in names) DropdownMenuEntry(value: n, label: n),
-            ],
-            onSelected: (v) => setState(() => _bucket = (v == null || v.isEmpty) ? null : v),
-          ),
-        ),
     ]);
   }
 
@@ -140,7 +123,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final minutes = NowFilter.minutesFor(t);
     final details = [
       LibraryKinds.singular(kindOfThought(t, kinds)),
-      if (bucketOf(t).isNotEmpty) bucketOf(t),
+      // Only a project's name matters; other old bucket names stay out of sight.
+      if (kindOfThought(t, kinds) == LibraryKinds.project && bucketOf(t).isNotEmpty) bucketOf(t),
       if (whereLabels[t['where_val']] != null) whereLabels[t['where_val']]!,
       if (minutes != null) '$minutes min',
     ].join(' · ');
@@ -169,7 +153,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final colors = AppColors.of(context.watch<SettingsService>().theme);
     final kinds = kindsByBucket(provider.buckets);
     final items = browseThoughts(provider.thoughts, kinds,
-        BrowseFilter(kind: _kind, where: _where, bucket: _bucket, status: _status, query: _query));
+        BrowseFilter(kind: _kind, where: _where, status: _status, query: _query));
 
     final search = Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -186,67 +170,16 @@ class _BrowseScreenState extends State<BrowseScreen> {
     return LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= 840) {
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 280, child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: _filters(provider, colors))),
+          SizedBox(width: 280, child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: _filters(colors))),
           Expanded(child: Column(children: [search, Expanded(child: list)])),
         ]);
       }
       return Column(children: [
         search,
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _filters(provider, colors)),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _filters(colors)),
         const Divider(height: 8),
         Expanded(child: list),
       ]);
     });
-  }
-}
-
-/// Pick a kind (its "Unfiled" bucket) or one particular bucket.
-class _MoveSheet extends StatefulWidget {
-  final List<Map<String, dynamic>> buckets;
-  const _MoveSheet({required this.buckets});
-
-  @override
-  State<_MoveSheet> createState() => _MoveSheetState();
-}
-
-class _MoveSheetState extends State<_MoveSheet> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final matches = [
-      for (final b in widget.buckets)
-        if ((b['name'] ?? '').toString().toLowerCase().contains(_query.toLowerCase())) b,
-    ];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .6,
-        child: Column(children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final k in LibraryKinds.all)
-              ActionChip(
-                key: Key('move_kind_$k'),
-                label: Text(LibraryKinds.singular(k)),
-                onPressed: () => Navigator.pop(context, (kind: k, bucket: null)),
-              ),
-          ]),
-          TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: const InputDecoration(hintText: 'Or find a bucket', prefixIcon: Icon(Icons.search)),
-          ),
-          Expanded(
-            child: ListView(children: [
-              for (final b in matches)
-                ListTile(
-                  title: Text((b['name'] ?? '').toString()),
-                  subtitle: Text(LibraryKinds.singular(b['kind']?.toString())),
-                  onTap: () => Navigator.pop(context, (kind: null, bucket: (b['name'] ?? '').toString())),
-                ),
-            ]),
-          ),
-        ]),
-      ),
-    );
   }
 }

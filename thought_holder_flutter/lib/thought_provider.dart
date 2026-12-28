@@ -913,6 +913,22 @@ class ThoughtProvider with ChangeNotifier {
     };
   }
 
+  /// Sends ideas back to the Inbox to be sorted again. Due dates and repeats
+  /// are not touched. Returns an undo that puts each back where it was.
+  Future<Future<void> Function()> returnToInbox(List<String> ids) async {
+    final before = previousBuckets(_thoughts, ids);
+    for (final id in before.keys) {
+      await DatabaseHelper.instance.updateThoughtBucket(id, null);
+    }
+    await loadThoughts();
+    return () async {
+      for (final e in before.entries) {
+        await DatabaseHelper.instance.updateThoughtBucket(e.key, e.value);
+      }
+      await loadThoughts();
+    };
+  }
+
   /// Trashes several ideas. Returns an undo that restores them all.
   Future<Future<void> Function()> trashMany(List<String> ids) async {
     for (final id in ids) {
