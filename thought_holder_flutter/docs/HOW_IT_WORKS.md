@@ -101,6 +101,7 @@ ThoughtHolder keeps your data locally on your computer or phone so it works comp
 On by default; switch it off in Settings > Labs. Code is in `lib/library/`. Old buckets are kept in the data but not listed; re-sort them from the Library menu.
 
 - Every bucket has one kind: project, everyday, idea, reference or archive.
+- Optional tags (personal, work, school, revisit) are `#name` entries in `thoughts.tags`; see `lib/library/thought_tags.dart`.
 - Inbox files an idea into that kind's "Unfiled" bucket. Browse lists sorted ideas; Archive shows only when chosen.
 - The kinds do not yet change what Today or Now show.
 

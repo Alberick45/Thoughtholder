@@ -991,6 +991,19 @@ WHERE id = ?
 ''', [projectId, Hlc.now(node).toString(), node, id]);
   }
 
+  Future<void> updateThoughtTags(String id, String tags, {String? deviceId}) async {
+    final db = await instance.database;
+    final node = deviceId ?? currentDeviceId;
+    await db.rawUpdate('''
+UPDATE thoughts SET
+  tags = ?,
+  updated_at = ?,
+  updated_by = ?,
+  revision = revision + 1
+WHERE id = ?
+''', [tags, Hlc.now(node).toString(), node, id]);
+  }
+
   Future<void> updateThoughtWhere(String id, String whereVal, {String? deviceId}) async {
     final db = await instance.database;
     final node = deviceId ?? currentDeviceId;

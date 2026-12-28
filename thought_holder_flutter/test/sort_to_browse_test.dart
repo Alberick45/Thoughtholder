@@ -32,6 +32,10 @@ void main() {
       expect(inBrowse(kind), isTrue, reason: '$kind missing from its filter');
       // Archive is put away: it shows only when the Archive filter is chosen.
       expect(inBrowse(null), kind != LibraryKinds.archive, reason: '$kind under All');
+
+      // Tags are saved in the real database too.
+      await provider.setTags(id, '#work');
+      expect(provider.thoughts.firstWhere((t) => t['id'] == id)['tags'], '#work');
     }
   });
 }

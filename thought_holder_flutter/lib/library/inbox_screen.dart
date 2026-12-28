@@ -8,6 +8,7 @@ import '../thought_provider.dart';
 import '../utils/where_suggester.dart';
 import 'browse_rules.dart';
 import 'kinds.dart';
+import 'thought_tags.dart';
 
 const whereLabels = {'laptop': 'Laptop', 'anywhere': 'Anywhere', 'out': 'Out'};
 
@@ -28,6 +29,7 @@ class _InboxScreenState extends State<InboxScreen> {
   final FocusNode _focus = FocusNode(debugLabel: 'inbox');
   String? _shownId;
   String _where = 'unset';
+  Set<String> _tags = {};
   bool _busy = false;
 
   /// How to reverse each skip or filing made on this screen, newest last.
@@ -91,9 +93,13 @@ class _InboxScreenState extends State<InboxScreen> {
     final repeat = thought['recurrence'] as String?;
     final oldWhere = (thought['where_val'] ?? 'unset').toString();
     final where = _where;
+    final oldTags = (thought['tags'] ?? '').toString();
+    final newTags = withTags(oldTags, _tags);
+    final tagged = !tagsOf(oldTags).containsAll(_tags) || !_tags.containsAll(tagsOf(oldTags));
     try {
       final bucket = await LibraryKinds.ensureUnfiledBucket(provider, kind);
       if (where != oldWhere) await provider.setWhereVal(id, where);
+      if (tagged) await provider.setTags(id, newTags);
       await provider.fileThought(id, bucket);
       // Filing clears the due date; sorting must not lose it.
       if (dueDate != null) await provider.setDueDate(id, dueDate);
@@ -102,6 +108,7 @@ class _InboxScreenState extends State<InboxScreen> {
         if (dueDate != null) await provider.setDueDate(id, dueDate);
         if (repeat != null) await provider.setRecurrence(id, repeat);
         if (where != oldWhere) await provider.setWhereVal(id, oldWhere);
+        if (tagged) await provider.setTags(id, oldTags);
       }
 
       _history.add(undo);
@@ -154,6 +161,7 @@ class _InboxScreenState extends State<InboxScreen> {
       _shownId = id;
       final saved = (thought['where_val'] ?? 'unset').toString();
       _where = saved != 'unset' ? saved : WhereSuggester.suggest(text);
+      _tags = tagsOf(thought['tags']);
     }
     final suggested = suggestKind(text: text, buckets: provider.buckets, thoughts: provider.thoughts);
 
@@ -200,6 +208,18 @@ class _InboxScreenState extends State<InboxScreen> {
                             onPressed: () => _file(thought, kind),
                             child: Text(LibraryKinds.singular(kind)),
                           ),
+                ]),
+                const SizedBox(height: 16),
+                Text('Tags (optional, pick before the kind)', textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                  for (final tag in userTags.entries)
+                    FilterChip(
+                      key: Key('inbox_tag_${tag.key}'),
+                      label: Text(tag.value),
+                      selected: _tags.contains(tag.key),
+                      onSelected: (on) => setState(() => on ? _tags.add(tag.key) : _tags.remove(tag.key)),
+                    ),
                 ]),
                 const SizedBox(height: 16),
                 Text('Where can you do it? (optional)', textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 13)),

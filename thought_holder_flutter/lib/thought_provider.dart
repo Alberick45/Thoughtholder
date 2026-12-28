@@ -646,6 +646,11 @@ class ThoughtProvider with ChangeNotifier {
     await loadThoughts();
   }
 
+  Future<void> setTags(String id, String tags) async {
+    await DatabaseHelper.instance.updateThoughtTags(id, tags);
+    await loadThoughts();
+  }
+
   Future<void> setWhereVal(String id, String whereVal) async {
     await DatabaseHelper.instance.updateThoughtWhere(id, whereVal);
     await loadThoughts();

@@ -1,5 +1,6 @@
 import '../services/bucket_suggester.dart';
 import '../utils/bucket_kind.dart';
+import 'thought_tags.dart';
 
 /// Pure rules for the new Library: what Browse shows and which kind the Inbox
 /// suggests. No UI and no storage.
@@ -8,12 +9,14 @@ enum LibraryStatus { todo, done }
 class BrowseFilter {
   final String? kind; // null = every kind except Archive
   final String? where; // null = anywhere
+  final String? tag; // null = any tag or none
   final LibraryStatus status;
   final String query;
 
   const BrowseFilter({
     this.kind,
     this.where,
+    this.tag,
     this.status = LibraryStatus.todo,
     this.query = '',
   });
@@ -55,6 +58,7 @@ List<Map<String, dynamic>> browseThoughts(
       return false;
     }
     if (filter.where != null && (t['where_val'] ?? 'unset') != filter.where) return false;
+    if (filter.tag != null && !tagsOf(t['tags']).contains(filter.tag)) return false;
     if (query.isNotEmpty) {
       final text = '${t['title'] ?? ''} ${t['content'] ?? ''} ${bucketOf(t)}'.toLowerCase();
       if (!text.contains(query)) return false;

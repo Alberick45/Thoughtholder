@@ -9,6 +9,7 @@ import '../utils/now_filter.dart';
 import 'browse_rules.dart';
 import 'inbox_screen.dart' show whereLabels;
 import 'kinds.dart';
+import 'thought_tags.dart';
 
 /// Every sorted idea in one list, narrowed with filters.
 class BrowseScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class BrowseScreen extends StatefulWidget {
 class _BrowseScreenState extends State<BrowseScreen> {
   String? _kind;
   String? _where;
+  String? _tag;
   late LibraryStatus _status = widget.initialStatus;
   String _query = '';
 
@@ -73,6 +75,33 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final id = t['id'] as String;
     await provider.moveToTrash(id);
     _say(messenger, 'Moved to Trash.', () => provider.restoreFromTrash(id));
+  }
+
+  Future<void> _editTags(Map<String, dynamic> t) async {
+    final provider = context.read<ThoughtProvider>();
+    final chosen = tagsOf(t['tags']);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: StatefulBuilder(
+          builder: (_, setSheet) => Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final tag in userTags.entries)
+                FilterChip(
+                  key: Key('edit_tag_${tag.key}'),
+                  label: Text(tag.value),
+                  selected: chosen.contains(tag.key),
+                  onSelected: (on) => setSheet(() => on ? chosen.add(tag.key) : chosen.remove(tag.key)),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    // Saved when the sheet closes.
+    final next = withTags(t['tags'], chosen);
+    if (next != (t['tags'] ?? '').toString()) await provider.setTags(t['id'] as String, next);
   }
 
   Future<void> _move(Map<String, dynamic> t) async {
@@ -133,6 +162,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
           colors, wrap),
       _chips<String?>('Where', [(null, 'Any'), for (final w in whereLabels.entries) (w.key, w.value)], _where,
           (v) => setState(() => _where = v), colors, wrap),
+      _chips<String?>('Tag', [(null, 'Any'), for (final t in userTags.entries) (t.key, t.value)], _tag,
+          (v) => setState(() => _tag = v), colors, wrap),
       _chips<LibraryStatus>('Show', const [(LibraryStatus.todo, 'To do'), (LibraryStatus.done, 'Finished')], _status,
           (v) => setState(() => _status = v), colors, wrap),
     ]);
@@ -147,6 +178,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       if (kindOfThought(t, kinds) == LibraryKinds.project && bucketOf(t).isNotEmpty) bucketOf(t),
       if (whereLabels[t['where_val']] != null) whereLabels[t['where_val']]!,
       if (minutes != null) '$minutes min',
+      for (final tag in tagsOf(t['tags'])) userTags[tag]!,
     ].join(' · ');
     return ListTile(
       key: Key('browse_row_${t['id']}'),
@@ -160,6 +192,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
         onSelected: (action) => action(t),
         itemBuilder: (_) => [
           PopupMenuItem(value: _move, child: const Text('Move...')),
+          PopupMenuItem(value: _editTags, child: const Text('Tags...')),
           if (bucketOf(t).isNotEmpty) PopupMenuItem(value: _backToInbox, child: const Text('Back to Inbox')),
           PopupMenuItem(value: _trash, child: const Text('Move to Trash', style: TextStyle(color: Colors.redAccent))),
         ],
@@ -173,7 +206,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final colors = AppColors.of(context.watch<SettingsService>().theme);
     final kinds = kindsByBucket(provider.buckets);
     final items = browseThoughts(provider.thoughts, kinds,
-        BrowseFilter(kind: _kind, where: _where, status: _status, query: _query));
+        BrowseFilter(kind: _kind, where: _where, tag: _tag, status: _status, query: _query));
 
     final search = Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),

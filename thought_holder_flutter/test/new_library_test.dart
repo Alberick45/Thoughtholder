@@ -59,6 +59,9 @@ class _Fake extends ThoughtProvider {
   }
 
   @override
+  Future<void> setTags(String id, String tags) async => _set(id, {'tags': tags});
+
+  @override
   void unskipThought(String id) {
     skipped.remove(id);
     notifyListeners();
@@ -199,6 +202,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(provider.ideas.single['done'], 1);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('Inbox: tags go with the idea, beside its own markers', (tester) async {
+    final provider = _Fake([
+      {..._t('1', 'finish assignment'), 'tags': 'text-entry'},
+    ]);
+    await show(tester, provider, const InboxScreen());
+
+    await tester.tap(find.byKey(const Key('inbox_tag_school')));
+    await tester.tap(find.byKey(const Key('inbox_tag_personal')));
+    await tester.tap(find.byKey(const Key('inbox_kind_project')));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.single['tags'], 'text-entry,#personal,#school');
+    expect(browseThoughts(provider.ideas, const {}, const BrowseFilter(tag: 'school')), hasLength(1));
+    expect(browseThoughts(provider.ideas, const {}, const BrowseFilter(tag: 'work')), isEmpty);
   });
 
   for (final width in [400.0, 700.0, 1100.0]) {
