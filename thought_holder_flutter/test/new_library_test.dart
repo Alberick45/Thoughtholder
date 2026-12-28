@@ -51,6 +51,12 @@ class _Fake extends ThoughtProvider {
   @override
   Future<void> setDueDate(String id, DateTime? due) async => _set(id, {'due_at': due?.millisecondsSinceEpoch});
   @override
+  void unskipThought(String id) {
+    skipped.remove(id);
+    notifyListeners();
+  }
+
+  @override
   void skipThoughtForSession(String id) {
     skipped.add(id);
     notifyListeners();
@@ -148,6 +154,25 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
     await tester.pumpAndSettle();
     expect(provider.ideas[1]['bucket'], 'Unfiled Reference');
+  });
+
+  testWidgets('Inbox: Previous steps back through a filing and a skip', (tester) async {
+    final provider = _Fake([_t('1', 'first'), _t('2', 'second')]);
+    await show(tester, provider, const InboxScreen());
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox_kind_everyday')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('inbox_previous')));
+    await tester.pumpAndSettle();
+    expect(provider.ideas[1]['bucket'], isNull);
+
+    await tester.tap(find.byKey(const Key('inbox_previous')));
+    await tester.pumpAndSettle();
+    expect(provider.skipped, isEmpty);
+    expect(find.text('first'), findsOneWidget);
   });
 
   for (final width in [400.0, 700.0, 1100.0]) {

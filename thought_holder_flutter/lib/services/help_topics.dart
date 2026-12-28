@@ -51,7 +51,7 @@ const List<HelpTopic> helpTopics = [
     summary: 'Get a thought out of your head fast. Talk or type. You do not need to organise it now.',
     actions: [
       'Tap the mic and speak, or type in the box.',
-      'It lands in Unsorted. Sort it later.',
+      'It lands in the Inbox. Sort it later.',
       'Ctrl+Shift+B opens Capture from anywhere on Windows.',
     ],
     keywords: ['add', 'new', 'record', 'voice', 'mic', 'type', 'write', 'idea', 'thought', 'note'],
@@ -60,38 +60,41 @@ const List<HelpTopic> helpTopics = [
   HelpTopic(
     id: 'library',
     title: 'Library',
-    summary: 'Everything you saved. Board shows sticky notes, Sort goes through new ideas, buckets group them.',
+    summary: 'Everything you saved, in three places: Board, Inbox and Browse.',
     actions: [
       'Board: your pinned ideas as sticky notes.',
-      'Sort: Unsorted ideas, one at a time.',
-      'Tap a bucket to see what is inside it.',
+      'Inbox: new ideas waiting to be sorted.',
+      'Browse: everything you sorted, in one list.',
+      'The ⋮ menu has Trash and "Re-sort old buckets".',
     ],
     keywords: ['board', 'saved', 'all', 'find', 'ideas', 'browse', 'buckets', 'folders'],
     go: HelpGo.library,
   ),
   HelpTopic(
     id: 'unsorted',
-    title: 'Unsorted ideas',
-    summary: 'New ideas waiting for a home. You see one at a time so it never feels like a pile.',
+    title: 'Inbox',
+    summary: 'New ideas, one at a time, so it never feels like a pile.',
     actions: [
-      'Choose a bucket, or tap the suggested one.',
-      'Skip for now keeps it for later. Previous brings back the last one you skipped.',
-      'Search at the top finds an idea by any word.',
-      'Make it doable turns an idea into something you can start.',
+      'Tap Project, Everyday, Idea, Reference or Archive. The highlighted one is a suggestion.',
+      'Project has a finish line. Everyday is ongoing life. Idea is for someday. Reference is to look up. Archive is put away, not deleted.',
+      'Where (Laptop, Anywhere, Out) is optional.',
+      'Skip keeps it for later. Previous goes back, even after you sorted one.',
+      'Keys on a computer: 1 to 5 sort, S skips, P or Left goes back.',
     ],
-    keywords: ['sort', 'unsorted', 'skip', 'previous', 'back', 'undo', 'search', 'find', 'file', 'inbox'],
+    keywords: ['sort', 'unsorted', 'skip', 'previous', 'back', 'undo', 'file', 'inbox', 'kinds', 'project', 'everyday', 'reference', 'archive'],
     go: HelpGo.unsorted,
   ),
   HelpTopic(
     id: 'sorted',
-    title: 'Sorted ideas and buckets',
-    summary: 'Ideas you already filed, grouped in buckets (like folders).',
+    title: 'Browse and old buckets',
+    summary: 'Every idea you sorted, in one list you can search and filter.',
     actions: [
-      'Tap a bucket to open it.',
-      'Use the ⋯ on an idea to move, pin, edit or trash it.',
-      'Search buckets at the top by name.',
+      'Filter by Kind, Where, or To do and Finished. Choose Archive to see what you put away.',
+      'Tick the box to finish an idea. Tap the idea to open it.',
+      'Use ⋮ on an idea to move it, send it back to the Inbox or trash it.',
+      'Old buckets: in the Library ⋮ menu choose "Re-sort old buckets". Give a whole bucket a kind, or sort its ideas one by one.',
     ],
-    keywords: ['bucket', 'folder', 'move', 'category', 'group', 'sorted', 'filed', 'rename', 'create bucket'],
+    keywords: ['bucket', 'folder', 'move', 'category', 'group', 'sorted', 'filed', 'filter', 'search', 'find', 'done', 'resort', 're-sort', 'browse'],
     go: HelpGo.sorted,
   ),
   HelpTopic(
@@ -131,7 +134,7 @@ const List<HelpTopic> helpTopics = [
     summary: 'Deleted ideas wait in Trash. Nothing is lost until you empty it.',
     actions: [
       'Right after trashing, tap Undo in the message that appears.',
-      'Open Trash from the Library to restore an idea.',
+      'To restore later: Library, then the ⋮ menu, then Trash.',
     ],
     keywords: ['delete', 'trash', 'remove', 'restore', 'undo', 'recover', 'deleted', 'lost idea'],
     go: HelpGo.trash,
@@ -195,6 +198,7 @@ String helpContextFor({
       if (trashOpen) return 'trash';
       if (bucketOpen) return 'sorted';
       if (subTab == 'unsorted') return 'unsorted';
+      if (subTab == 'sorted' || subTab == 'done') return 'sorted';
       return 'library';
     case 3:
       return 'games';

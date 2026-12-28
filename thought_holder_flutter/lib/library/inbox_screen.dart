@@ -12,7 +12,8 @@ import 'kinds.dart';
 const whereLabels = {'laptop': 'Laptop', 'anywhere': 'Anywhere', 'out': 'Out'};
 
 /// The unsorted ideas, one at a time: tap a kind and the next one appears.
-/// Keys 1-5 pick a kind and S skips.
+/// Previous steps back through skips and filings.
+/// Keys: 1-5 pick a kind, S skips, P or Left goes back.
 class InboxScreen extends StatefulWidget {
   /// Only the visible screen may take keyboard focus.
   final bool active;
@@ -28,6 +29,31 @@ class _InboxScreenState extends State<InboxScreen> {
   String? _shownId;
   String _where = 'unset';
   bool _busy = false;
+
+  /// How to reverse each skip or filing made on this screen, newest last.
+  final List<Future<void> Function()> _history = [];
+
+  void _skip(String id) {
+    final provider = context.read<ThoughtProvider>();
+    _history.add(() async => provider.unskipThought(id));
+    provider.skipThoughtForSession(id);
+  }
+
+  Future<void> _previous() async {
+    if (_busy) return;
+    if (_history.isEmpty) {
+      context.read<ThoughtProvider>().unskipLast(); // skipped before this screen opened
+      return;
+    }
+    _busy = true;
+    try {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      await _history.removeLast()();
+    } finally {
+      _busy = false;
+      if (mounted) setState(() {});
+    }
+  }
 
   @override
   void initState() {
@@ -71,17 +97,22 @@ class _InboxScreenState extends State<InboxScreen> {
       await provider.fileThought(id, bucket);
       // Filing clears the due date; sorting must not lose it.
       if (dueDate != null) await provider.setDueDate(id, dueDate);
+      Future<void> undo() async {
+        await provider.unfileThought(id);
+        if (dueDate != null) await provider.setDueDate(id, dueDate);
+        if (repeat != null) await provider.setRecurrence(id, repeat);
+        if (where != oldWhere) await provider.setWhereVal(id, oldWhere);
+      }
+
+      _history.add(undo);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
           content: Text('Filed under ${LibraryKinds.singular(kind)}.'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () async {
-              await provider.unfileThought(id);
-              if (dueDate != null) await provider.setDueDate(id, dueDate);
-              if (repeat != null) await provider.setRecurrence(id, repeat);
-              if (where != oldWhere) await provider.setWhereVal(id, oldWhere);
+            onPressed: () {
+              if (_history.remove(undo)) undo(); // Previous may have done it already
             },
           ),
         ));
@@ -98,11 +129,16 @@ class _InboxScreenState extends State<InboxScreen> {
     final provider = context.watch<ThoughtProvider>();
     final colors = AppColors.of(context.watch<SettingsService>().theme);
     final waiting = provider.unsortedThoughts;
+    final canGoBack = _history.isNotEmpty || provider.sessionSkippedCount > 0;
 
     if (waiting.isEmpty) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Inbox is clear.', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w700)),
+          if (canGoBack) ...[
+            const SizedBox(height: 12),
+            TextButton(key: const Key('inbox_previous'), onPressed: _previous, child: const Text('Previous')),
+          ],
           if (widget.onBrowse != null) ...[
             const SizedBox(height: 12),
             FilledButton(onPressed: widget.onBrowse, child: const Text('Browse ideas')),
@@ -130,7 +166,9 @@ class _InboxScreenState extends State<InboxScreen> {
           SingleActivator(digits[i], includeRepeats: false): () => _file(thought, LibraryKinds.all[i]),
           SingleActivator(numpad[i], includeRepeats: false): () => _file(thought, LibraryKinds.all[i]),
         },
-        const SingleActivator(LogicalKeyboardKey.keyS, includeRepeats: false): () => provider.skipThoughtForSession(id),
+        const SingleActivator(LogicalKeyboardKey.keyS, includeRepeats: false): () => _skip(id),
+        const SingleActivator(LogicalKeyboardKey.keyP, includeRepeats: false): _previous,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, includeRepeats: false): _previous,
       },
       child: Focus(
         focusNode: _focus,
@@ -175,7 +213,20 @@ class _InboxScreenState extends State<InboxScreen> {
                     ),
                 ]),
                 const SizedBox(height: 8),
-                TextButton(onPressed: () => provider.skipThoughtForSession(id), child: const Text('Skip')),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  TextButton.icon(
+                    key: const Key('inbox_previous'),
+                    onPressed: canGoBack ? _previous : null,
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: const Text('Previous'),
+                  ),
+                  const SizedBox(width: 24),
+                  TextButton.icon(
+                    onPressed: () => _skip(id),
+                    icon: const Icon(Icons.arrow_forward, size: 18),
+                    label: const Text('Skip'),
+                  ),
+                ]),
               ],
             ),
           ),

@@ -84,37 +84,43 @@ class _BrowseScreenState extends State<BrowseScreen> {
     _say(messenger, 'Moved to ${LibraryKinds.singular(kind)}.', () => from.isEmpty ? provider.unfileThought(id) : provider.fileThought(id, from));
   }
 
-  Widget _chips<T>(String label, List<(T, String)> options, T selected, ValueChanged<T> onPick, AppColors colors) {
+  /// One labelled group of filter chips. With room they wrap onto more lines;
+  /// on a phone they stay on one line that scrolls sideways.
+  Widget _chips<T>(String label, List<(T, String)> options, T selected, ValueChanged<T> onPick, AppColors colors, bool wrap) {
+    final chips = [
+      for (final (value, text) in options)
+        ChoiceChip(
+          key: Key('browse_${label}_$text'),
+          label: Text(text),
+          selected: selected == value,
+          onSelected: (_) => onPick(value),
+        ),
+    ];
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          Text('$label  ', style: appFont(color: colors.mute, fontSize: 12)),
-          for (final (value, text) in options)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                key: Key('browse_${label}_$text'),
-                label: Text(text),
-                selected: selected == value,
-                onSelected: (_) => onPick(value),
-              ),
-            ),
-        ]),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        SizedBox(width: 52, child: Text(label, style: appFont(color: colors.mute, fontSize: 12))),
+        Expanded(
+          child: wrap
+              ? Wrap(spacing: 8, runSpacing: 6, children: chips)
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [for (final c in chips) Padding(padding: const EdgeInsets.only(right: 8), child: c)]),
+                ),
+        ),
+      ]),
     );
   }
 
-  Widget _filters(AppColors colors) {
+  Widget _filters(AppColors colors, bool wrap) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _chips<String?>('Kind', [(null, 'All'), for (final k in LibraryKinds.all) (k, LibraryKinds.singular(k))], _kind,
           (v) => setState(() => _kind = v),
-          colors),
+          colors, wrap),
       _chips<String?>('Where', [(null, 'Any'), for (final w in whereLabels.entries) (w.key, w.value)], _where,
-          (v) => setState(() => _where = v), colors),
+          (v) => setState(() => _where = v), colors, wrap),
       _chips<LibraryStatus>('Show', const [(LibraryStatus.todo, 'To do'), (LibraryStatus.done, 'Finished')], _status,
-          (v) => setState(() => _status = v), colors),
+          (v) => setState(() => _status = v), colors, wrap),
     ]);
   }
 
@@ -168,16 +174,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
         : ListView.builder(itemCount: items.length, itemBuilder: (_, i) => _row(items[i], kinds, colors));
 
     return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth >= 840) {
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 280, child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: _filters(colors))),
-          Expanded(child: Column(children: [search, Expanded(child: list)])),
-        ]);
-      }
       return Column(children: [
         search,
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _filters(colors)),
-        const Divider(height: 8),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _filters(colors, box.maxWidth >= 600)),
+        const Divider(height: 12),
         Expanded(child: list),
       ]);
     });
