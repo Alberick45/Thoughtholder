@@ -10,7 +10,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import '../database_helper.dart';
 import '../utils/app_logger.dart';
+import '../utils/bucket_kind.dart';
 import 'backup_service.dart';
+import 'bundle_extras.dart';
 
 /// Service managing export and import of `.thoughtbundle` portable idea packages.
 /// Format Version: 1
@@ -18,6 +20,8 @@ import 'backup_service.dart';
 /// Rules:
 /// - ideas: uuid, text, title, title_source, bucket uuid & name, when, time, status, created_at, updated_at, skipped_at, skip_count.
 /// - buckets: uuid, name, icon, created_at.
+/// - optional, only when set (see bundle_extras.dart): an idea's `extra` (tags,
+///   where, pins, steps, dates...) and a bucket's kind and status.
 /// - NO settings, NO keys, NO pairing data, NO audio.
 /// - Header: format version, app version, exported-at, counts, SHA-256 checksum.
 /// - Optional passphrase protection: AES/stream encryption, passphrase never stored.
@@ -83,7 +87,9 @@ class ThoughtBundleService {
           bucketId = bucketNameToId[bucketName]!;
         }
 
+        final extra = extrasFromRow(r);
         ideas.add({
+          if (extra.isNotEmpty) 'extra': extra,
           'uuid': r['id']?.toString() ?? '',
           'text': r['content']?.toString() ?? '',
           'title': r['title']?.toString() ?? '',
@@ -107,6 +113,7 @@ class ThoughtBundleService {
           'name': b['name']?.toString() ?? '',
           'icon': b['icon']?.toString() ?? 'folder',
           'created_at': b['created_at'],
+          ...bucketExtrasFromRow(b),
         });
       }
 
@@ -730,6 +737,8 @@ class ThoughtBundleService {
     final tColsInfo = await database.rawQuery('PRAGMA table_info(thoughts)');
     final existingCols = tColsInfo.map((c) => c['name'] as String).toSet();
 
+    final bCols = (await database.rawQuery('PRAGMA table_info(buckets)')).map((c) => c['name'] as String).toSet();
+
     Map<String, dynamic> sanitizeThoughtRow(Map<String, dynamic> row) {
       final sanitized = <String, dynamic>{};
       for (final entry in row.entries) {
@@ -767,6 +776,19 @@ class ThoughtBundleService {
           });
           addedBucketsCount++;
         }
+      }
+
+      // Restore kinds and status, but never over a choice made on this device.
+      for (final b in analysis.bundle.buckets) {
+        final name = (b['name']?.toString() ?? '').trim().toLowerCase();
+        if (name.isEmpty) continue;
+        final values = <String, Object>{
+          if (bCols.contains('kind') && BucketKinds.values.contains(b['kind'])) 'kind': b['kind'] as String,
+          if (bCols.contains('status') && BucketProjectStatus.values.contains(b['status'])) 'status': b['status'] as String,
+        };
+        if (values.isEmpty) continue;
+        await txn.update('buckets', values,
+            where: 'LOWER(TRIM(name)) = ? AND COALESCE(revision, 1) <= 1', whereArgs: [name]);
       }
 
       // Build active bucket lookup by lowercase name
@@ -833,6 +855,8 @@ class ThoughtBundleService {
           'updated_at': idea['updated_at']?.toString(),
           'skipped_at': idea['skipped_at'] is int ? idea['skipped_at'] as int : null,
           'skip_count': idea['skip_count'] as int? ?? 0,
+          'sort_state': resolvedBucket['name'] == null ? 'unsorted' : 'filed',
+          ...columnsFromExtras(idea['extra']),
         }));
         insertedCount++;
       }
@@ -861,6 +885,7 @@ class ThoughtBundleService {
             'updated_at': idea['updated_at']?.toString(),
             'skipped_at': idea['skipped_at'] is int ? idea['skipped_at'] as int : null,
             'skip_count': idea['skip_count'] as int? ?? 0,
+            ...columnsFromExtras(idea['extra']),
           }),
           where: 'id = ?',
           whereArgs: [uuid],

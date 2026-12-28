@@ -108,3 +108,7 @@ On by default; switch it off in Settings > Labs. Code is in `lib/library/`. Old 
 ## Sync: which change wins
 
 For an idea edited on both devices, the newer copy wins as a whole (text clashes also keep a "Conflict copy"). It is not merged field by field.
+
+## What a .thoughtbundle holds
+
+Ideas, buckets, tags, Where, pins, steps, dates and bucket kinds. Not voice audio, settings or keys. Import adds missing ideas; it does not re-apply sorting to ideas that are still there with the same text.
