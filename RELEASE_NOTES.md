@@ -6,6 +6,12 @@ plain and true. Start a new section for each version; never add to an old one.
 
 ## 1.7.7
 
+- Games are now hidden to keep things simple. To get them back, open Settings, then Labs. Your progress is kept
+- Now: a short list of what you can do away from the laptop, by how many minutes you have
+- Where: mark an idea Laptop, Anywhere or Out
+- Make it doable: up to three small next steps, with an optional "if this, then I will" line
+- Weekly check-in in Settings
+- Windows: optional reminders twice a day, and Ctrl+Shift+H when you feel lost
 - Today: finished tasks count again and show under "Done today", folded away and holding only today's. Older ones are in Library, Browse, Finished. Before, finishing one of three showed "0 of 3 done"
 - Backups: a saved .thoughtbundle now keeps tags, Where, Board pins, steps, dates and bucket kinds. Files saved before this still import
 - Tags: mark an idea Personal, Work, School or Revisit (more than one if you like), and filter by them in Browse
