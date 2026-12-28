@@ -22,7 +22,7 @@ class MockBucketThoughtProvider extends ThoughtProvider {
       _mockBucketNames.map((name) => {'name': name, 'id': name, 'icon': 'folder'}).toList();
 
   @override
-  Future<String> addBucket(String name, {String icon = 'folder'}) async {
+  Future<String> addBucket(String name, {String icon = 'folder', String kind = 'everyday'}) async {
     if (!_mockBucketNames.contains(name)) {
       _mockBucketNames.add(name);
     }

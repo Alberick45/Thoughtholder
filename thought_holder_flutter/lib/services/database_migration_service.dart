@@ -388,7 +388,9 @@ class DatabaseMigrationService {
           await db.execute("ALTER TABLE buckets ADD COLUMN status TEXT DEFAULT 'active'");
         }
         // Default existing buckets to everyday, except those a rule marks as project.
-        final rows = await db.query('buckets', columns: ['id', 'name', 'kind', 'type']);
+        final hasId = await _hasColumn(db, 'buckets', 'id');
+        final hasType = await _hasColumn(db, 'buckets', 'type');
+        final rows = await db.query('buckets', columns: [if (hasId) 'id', 'name', 'kind', if (hasType) 'type']);
         for (final r in rows) {
           final name = (r['name'] as String?) ?? '';
           final type = ((r['type'] as String?) ?? '').toLowerCase();
