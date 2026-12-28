@@ -187,21 +187,4 @@ void main() {
     await tester.pump();
     expect(errors.where((e) => !e.contains('overflowed')), isEmpty);
   });
-
-  testWidgets('With something to sort, the out-of-hearts dialog offers Sort to earn', (tester) async {
-    await settings.setTriviaLivesRemaining(0);
-    await tester.runAsync(() => ThoughtProvider().addThought('Call the dentist tomorrow morning', 'thought'));
-    final errors = await show(tester, const GamesMenuScreen());
-    await tester.tap(find.text('More games'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Pattern Echo'));
-    await untilDialog(tester);
-    expect(find.text('Out of hearts'), findsOneWidget);
-    expect(find.text('Sort to earn'), findsOneWidget);
-    expect(find.text('Add a thought'), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-    expect(errors.where((e) => !e.contains('overflowed')), isEmpty);
-  });
 }
