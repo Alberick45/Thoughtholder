@@ -91,13 +91,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
   }
 
-  testWidgets('shell shows Today with the four tabs (not a blank screen)', (tester) async {
+  testWidgets('shell shows Today with three tabs, Games hidden (not a blank screen)', (tester) async {
     await pumpShell(tester, [_t('1', 'Write report', bucket: 'Main'), _t('2', 'loose idea')]);
     expect(tester.takeException(), isNull);
     expect(find.text('Today'), findsWidgets); // bottom tab
     expect(find.text('Capture'), findsWidgets);
     expect(find.text('Library'), findsWidgets);
-    expect(find.text('Games'), findsWidgets);
+    expect(find.text('Games'), findsNothing); // hidden until Labs is on
     expect(find.text('Write report'), findsWidgets); // the Main task is visible on Today
   });
 

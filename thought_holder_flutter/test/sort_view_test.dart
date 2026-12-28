@@ -147,10 +147,18 @@ void main() {
 
     testWidgets('a big backlog shows a small, finishable goal and a calm count', (tester) async {
       final many = [for (var i = 0; i < 40; i++) _t('u$i', 'idea number $i')];
+      await tester.runAsync(() => settings.setLabsEnabled(true)); // "Sort 5" is a game
+      addTearDown(() => tester.runAsync(() => settings.setLabsEnabled(false)));
       await pump(tester, many);
       expect(find.text('39 more waiting. No rush, just this one.'), findsOneWidget);
       expect(find.text('Big pile? Sort just 5 and call it a win.'), findsOneWidget);
       expect(find.text('Sort 5'), findsOneWidget);
+      expect(find.text('Unsorted (40)'), findsOneWidget);
+    });
+
+    testWidgets('with Labs off there is no Sort 5 card', (tester) async {
+      await pump(tester, [for (var i = 0; i < 40; i++) _t('u$i', 'idea number $i')]);
+      expect(find.text('Sort 5'), findsNothing);
       expect(find.text('Unsorted (40)'), findsOneWidget);
     });
 
