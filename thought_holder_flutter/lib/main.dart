@@ -31,7 +31,7 @@ import 'services/windows_companion_service.dart';
 import 'background_recording_service.dart';
 import 'notification_service.dart';
 import 'sound_service.dart';
-import 'onboarding_screen.dart';
+import 'direction/direction_screen.dart';
 import 'starter_buckets_screen.dart';
 import 'utils/global_error_handler.dart';
 import 'services/self_check_service.dart';
@@ -206,11 +206,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           );
       settings.recordAppActiveTime();
 
-      // One-time welcome tour (skippable; replayable from Settings)
+      // First run: a few questions that end with something to do. Each one
+      // can be skipped. The app tour stays in Settings.
       if (!settings.hasSeenWelcomeTour && mounted) {
+        await settings.setHasSeenWelcomeTour(true);
+        if (!mounted) return;
         await Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+          MaterialPageRoute(builder: (_) => const DirectionScreen()),
         );
         if (!mounted) return;
       }

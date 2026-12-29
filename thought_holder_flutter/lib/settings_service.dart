@@ -1076,6 +1076,31 @@ class SettingsService extends ChangeNotifier {
   // --- "Start here" choice on Today: which Main task goes first ---
   String? _startHereTask;
   bool _startHereLoaded = false;
+  // Where the person wants to go. Kept on this device only.
+  String get lifeWant => _box.get('life_want', defaultValue: '') as String;
+  String get lifeFuture => _box.get('life_future', defaultValue: '') as String;
+  bool get hasDirection => lifeWant.isNotEmpty || lifeFuture.isNotEmpty;
+  int get lastCheckinAt => _box.get('last_checkin_at', defaultValue: 0) as int;
+  bool get directionDismissed => _box.get('direction_dismissed', defaultValue: false) as bool;
+
+  Future<void> setDirection({required String want, required String future}) async {
+    await _box.put('life_want', want);
+    await _box.put('life_future', future);
+    // A fresh direction starts the week's clock.
+    await _box.put('last_checkin_at', DateTime.now().millisecondsSinceEpoch);
+    notifyListeners();
+  }
+
+  Future<void> setCheckedIn(DateTime at) async {
+    await _box.put('last_checkin_at', at.millisecondsSinceEpoch);
+    notifyListeners();
+  }
+
+  Future<void> dismissDirection() async {
+    await _box.put('direction_dismissed', true);
+    notifyListeners();
+  }
+
   String? get startHereTaskId {
     if (!_startHereLoaded) {
       final raw = _box.get('start_here_task_id');

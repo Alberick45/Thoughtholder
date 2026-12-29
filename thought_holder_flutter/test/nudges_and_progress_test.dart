@@ -100,7 +100,7 @@ void main() {
       const c = NudgeContext(mainTitle: 'Pay rent', stepText: 'Open the bank app');
       expect(widgetHeadline(c, showWords: true), contains('Open the bank app'));
       expect(widgetHeadline(c, showWords: false), isNot(contains('bank')));
-      expect(widgetHeadline(const NudgeContext(unsorted: 1), showWords: false), '1 idea to sort');
+      expect(widgetHeadline(const NudgeContext(unsorted: 1), showWords: false), 'Sort one idea to find your next step');
       expect(widgetHeadline(const NudgeContext(), showWords: false), isNotEmpty);
     });
   });

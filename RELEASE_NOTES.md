@@ -4,6 +4,14 @@ One section per version, newest first. The app shows only the section for the
 version being released, and only lines starting with "- ". Keep each one short,
 plain and true. Start a new section for each version; never add to an old one.
 
+## 1.7.8
+
+- ThoughtHolder is now about one thing: knowing what to do next
+- New setup: a few questions about what you want and your goals, ending with one small step. Find it any time in Settings, then My direction
+- Today: "Next for your goals" shows one step from each project, under your Main tasks. Ideas and reference notes are never suggested
+- A weekly check-in shows what you said you want, what you finished, and the next step for each goal
+- The home-screen widget now asks "What next?", and reminders use the same suggestion as Today
+
 ## 1.7.7
 
 - A calmer Library: Board, Inbox and Browse. The Inbox shows one idea at a time with five buttons (Project, Everyday, Idea, Reference, Archive). Browse lists everything sorted, with search and one Filters button

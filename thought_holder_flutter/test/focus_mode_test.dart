@@ -282,6 +282,7 @@ void main() {
       expect(find.text('Start here'), findsNWidgets(2)); // the tag on the first task, a button on the other
       expect(find.text('Step 2 of 2'), findsOneWidget); // step counter on the task that has steps
       expect(find.text('Pay rent'), findsNothing); // folded away until asked for
+      await tester.scrollUntilVisible(find.text('Done today (1)'), 200, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Done today (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Pay rent'), findsOneWidget);

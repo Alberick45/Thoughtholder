@@ -12,6 +12,7 @@ import 'services/widget_sync.dart';
 import 'utils/sub_steps.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
+import 'utils/next_action.dart';
 
 class NotificationService extends ChangeNotifier {
   static const MethodChannel _channel =
@@ -82,7 +83,15 @@ class NotificationService extends ChangeNotifier {
         if (t['id'] == pinned && !settings.isSnoozed(pinned)) task = t;
       }
     }
-    task ??= provider.bestNextThought;
+    // Same order as Today: Main first, then a project's next step.
+    for (final t in provider.mainThoughts) {
+      if (task != null) break;
+      if (!provider.isDone(t) && !settings.isSnoozed('${t['id']}')) task = t;
+    }
+    final steps0 = projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed);
+    if (steps0.isNotEmpty) task ??= steps0.first;
+    final best = provider.bestNextThought;
+    if (best != null && isSuggestable(best, provider.buckets)) task ??= best;
     String? stepText;
     var stepNo = 0, stepCount = 0;
     if (task != null) {

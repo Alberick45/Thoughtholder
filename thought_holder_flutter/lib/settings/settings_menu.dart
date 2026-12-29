@@ -20,6 +20,7 @@ import 'settings_registry.dart';
 import 'updates_group.dart';
 import 'labs_group.dart';
 import '../library/tidy_screen.dart';
+import '../direction/direction_screen.dart';
 import '../weekly_checkin_screen.dart';
 
 class SettingsMenuScreen extends StatefulWidget {
@@ -332,7 +333,8 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
         _sectionLabel('Everyday', colors, first: true),
         row(Icons.palette_outlined, 'Look and feel', lookSummary, const LookGroupScreen()),
         row(Icons.science_outlined, 'Labs', 'Show or hide optional experiments', const LabsGroupScreen()),
-        row(Icons.insights_outlined, 'Weekly check-in', 'A gentle look at your last 7 days', const WeeklyCheckinScreen()),
+        row(Icons.flag_outlined, 'My direction', 'What you want, and your goals', const DirectionScreen()),
+        row(Icons.insights_outlined, 'Weekly check-in', 'Are you still moving towards it?', const WeeklyCheckinScreen()),
         row(Icons.auto_fix_high_outlined, 'Re-sort old buckets', 'Give each one a kind, or sort again', const TidyBucketsScreen()),
         row(Icons.notifications_none_outlined, 'Notifications', notificationsSummary,
             const NotificationsGroupScreen()),

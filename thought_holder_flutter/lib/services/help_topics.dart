@@ -38,6 +38,8 @@ const List<HelpTopic> helpTopics = [
     title: 'Today',
     summary: 'Your home. It shows the one thing to do next, so you do not have to decide.',
     actions: [
+      'Today shows what to do next: your Main tasks, then one step from each project.',
+      'Set where you are heading in Settings > My direction. A weekly check-in asks if you are still moving.',
       'Tap Start focus to work on one task at a time.',
       'Tap a task to open it.',
       'Lost anywhere else? Come back here.',

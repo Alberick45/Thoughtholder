@@ -15,6 +15,9 @@ import 'now_screen.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
+import 'direction/direction_screen.dart';
+import 'utils/next_action.dart';
+import 'weekly_checkin_screen.dart';
 import 'utils/repeat_rule.dart';
 import 'utils/today_plan.dart';
 import 'utils/do_next_picker.dart';
@@ -76,6 +79,9 @@ class TodayScreen extends StatelessWidget {
     // Only today's: older finished tasks stay under Library > Browse > Finished.
     final done = all.where((t) => _isDone(t) && _finishedToday(t)).toList();
     final unsorted = provider.unsortedThoughts.length;
+    final goalSteps = projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed);
+    // Start focus on Main; with nothing there, on the next steps of the goals.
+    final startOn = focus.isNotEmpty ? focus : goalSteps;
 
     return SafeArea(
       child: Center(
@@ -93,7 +99,15 @@ class TodayScreen extends StatelessWidget {
                 ]),
               ),
               _progressCard(colors, game, open.length + done.length, done.length, open),
-              if (active.isNotEmpty)
+              if (checkinDue(settings, DateTime.now()))
+                _prompt(colors, 'Time for your weekly check-in', 'Check in',
+                    () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen())))
+              else if (!settings.hasDirection && !settings.directionDismissed)
+                _prompt(colors, 'Where are you heading? Answer a few questions and Today will suggest what to do next.',
+                    'Set my direction',
+                    () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DirectionScreen())),
+                    onDismiss: settings.dismissDirection),
+              if (startOn.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: SizedBox(
@@ -102,12 +116,12 @@ class TodayScreen extends StatelessWidget {
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => FocusScreen(taskIds: [for (final t in focus) t['id'] as String]),
+                          builder: (_) => FocusScreen(taskIds: [for (final t in startOn) t['id'] as String]),
                         ),
                       ),
                       icon: const Icon(Icons.center_focus_strong, size: 22),
                       label: Text(
-                        focus.length == 1 ? 'Start focus' : 'Start focus (${focus.length} tasks)',
+                        startOn.length == 1 ? 'Start focus' : 'Start focus (${startOn.length} tasks)',
                         style: appFont(fontSize: 17, fontWeight: FontWeight.w800, height: 1.1),
                       ),
                       style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
@@ -115,6 +129,10 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ),
               if (settings.labsEnabled) const _QuestsCard(),
+              if (goalSteps.isNotEmpty) ...[
+                SectionTitle('Next for your goals', colors: colors),
+                for (final t in goalSteps) _taskTile(context, provider, colors, t),
+              ],
               if (open.isEmpty && done.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
@@ -437,6 +455,24 @@ class TodayScreen extends StatelessWidget {
             onPressed: () => unawaited(settings.unsnoozeTask(t['id'])),
             child: Text('Bring back', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
           ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _prompt(AppColors colors, String text, String action, VoidCallback onTap, {VoidCallback? onDismiss}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GameCard(
+        colors: colors,
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text, style: appFont(color: colors.text, fontSize: 14, height: 1.35)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            FilledButton(onPressed: onTap, child: Text(action)),
+            if (onDismiss != null) TextButton(onPressed: onDismiss, child: const Text('Not now')),
+          ]),
         ]),
       ),
     );

@@ -147,8 +147,8 @@ String widgetHeadline(NudgeContext c, {required bool showWords}) {
   final main = c.mainTitle?.trim() ?? '';
   if (step.isNotEmpty) return showWords ? 'Next: ${_cap(step, 40)}' : 'A small step is ready';
   if (main.isNotEmpty) return showWords ? 'Start: ${_cap(main, 40)}' : 'Your next step is ready';
-  if (c.unsorted > 0) return '${c.unsorted} ${c.unsorted == 1 ? 'idea' : 'ideas'} to sort';
-  return 'All clear. Any thought to set down?';
+  if (c.unsorted > 0) return 'Sort one idea to find your next step';
+  return "All clear. What's on your mind?";
 }
 
 /// Picks the wording seed for a slot so the same time of day does not repeat
