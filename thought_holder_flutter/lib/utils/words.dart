@@ -193,7 +193,7 @@ const nightWords = [
 ];
 
 /// Lines change this often.
-const wordsChangeEvery = Duration(hours: 3);
+const wordsChangeEvery = Duration(minutes: 5);
 
 bool isNight(DateTime t) => t.hour >= 22 || t.hour < 5;
 
