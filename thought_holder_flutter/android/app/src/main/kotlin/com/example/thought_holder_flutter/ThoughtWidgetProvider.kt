@@ -27,6 +27,7 @@ class ThoughtWidgetProvider : HomeWidgetProvider() {
 
                 setOnClickPendingIntent(R.id.widget_root, open("thoughtholder://starthere"))
                 setOnClickPendingIntent(R.id.widget_headline, open("thoughtholder://starthere"))
+                setOnClickPendingIntent(R.id.widget_action_btn, open("thoughtholder://next"))
                 setOnClickPendingIntent(R.id.widget_capture_btn, open("thoughtholder://capture"))
                 setOnClickPendingIntent(R.id.widget_game_btn, open("thoughtholder://games"))
 
@@ -37,6 +38,13 @@ class ThoughtWidgetProvider : HomeWidgetProvider() {
                 if (lines.isNotEmpty()) {
                     val slot = System.currentTimeMillis() / (3 * 60 * 60 * 1000L)
                     setTextViewText(R.id.widget_app_name, lines[(slot % lines.size).toInt()])
+                }
+
+                // The main button changes too, out of step with the line above.
+                val buttons = (widgetData.getString("buttons", "") ?: "").split("\n").filter { it.isNotBlank() }
+                if (buttons.isNotEmpty()) {
+                    val slot = System.currentTimeMillis() / (3 * 60 * 60 * 1000L)
+                    setTextViewText(R.id.widget_action_text, buttons[(slot % buttons.size).toInt()])
                 }
 
                 setTextViewText(

@@ -39,23 +39,39 @@
         android:orientation="horizontal">
 
         <LinearLayout
-            android:id="@+id/widget_capture_btn"
+            android:id="@+id/widget_action_btn"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="3"
             android:gravity="center"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:background="#FFBF00">
 
             <TextView
+                android:id="@+id/widget_action_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="+ Set down a thought"
+                android:text="Start here"
                 android:gravity="center"
                 android:maxLines="2"
+                android:ellipsize="end"
                 android:textColor="#000000"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_capture_btn"
+            android:layout_width="46dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:gravity="center"
+            android:background="#2A2A30"
+            android:contentDescription="Set down a thought"
+            android:text="+"
+            android:textColor="#FFBF00"
+            android:textSize="24sp" />
 
         <LinearLayout
             android:id="@+id/widget_game_btn"

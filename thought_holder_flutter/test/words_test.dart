@@ -19,6 +19,13 @@ void main() {
     expect(nightWords, contains(lineFor(DateTime(2027, 1, 4, 23))));
   });
 
+  test('the widget button starts with an action and stays short', () {
+    final lines = buttonLines();
+    expect(lines.first, 'Start here');
+    expect(lines, contains('Small steps still count.'));
+    expect(lines.every((l) => l.length <= 30), isTrue);
+  });
+
   test('only short notes tagged Revisit are used', () {
     expect(
       ownWords([

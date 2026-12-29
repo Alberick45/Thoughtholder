@@ -142,6 +142,7 @@ class NotificationService extends ChangeNotifier {
         cheeky: settings.cheekyLines,
       ),
       nightLines: nightWords,
+      buttonLines: buttonLines(),
     ));
     final plan = planNudges(
       now: DateTime.now(),
@@ -179,6 +180,8 @@ class NotificationService extends ChangeNotifier {
 
     if (route.startsWith('thoughtholder://capture')) {
       _navigation?.goToCapture();
+    } else if (route.startsWith('thoughtholder://next')) {
+      _navigation?.goToToday(); // the widget's "see what's next", whatever taps are set to do
     } else if (route.startsWith('thoughtholder://starthere')) {
       final tapTarget = _settings?.startHereTapTarget ?? 'idea';
       if (tapTarget == 'capture') {
