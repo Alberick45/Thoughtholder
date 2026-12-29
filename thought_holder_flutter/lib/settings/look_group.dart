@@ -50,6 +50,14 @@ class LookGroupContent extends StatelessWidget {
             _buildThemeOption('Calm', 'calm', Icons.nightlight_outlined, settings, colors),
           ],
         ),
+        const SizedBox(height: 14),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Cheeky lines', style: appFont(color: colors.text, fontSize: 14)),
+          subtitle: Text('Teasing and pushy words on Today and the widget', style: appFont(color: colors.mute, fontSize: 12)),
+          value: settings.cheekyLines,
+          onChanged: settings.setCheekyLines,
+        ),
       ],
     );
   }

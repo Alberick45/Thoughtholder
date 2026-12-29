@@ -12,7 +12,9 @@ import 'services/widget_sync.dart';
 import 'utils/sub_steps.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
+import 'utils/my_words.dart';
 import 'utils/next_action.dart';
+import 'utils/words.dart';
 
 class NotificationService extends ChangeNotifier {
   static const MethodChannel _channel =
@@ -128,7 +130,19 @@ class NotificationService extends ChangeNotifier {
     final settings = _settings;
     if (settings == null || !_isAndroid) return;
     final base = buildContext();
-    unawaited(WidgetSync.update(base, showWords: settings.showWordsOnLockScreen));
+    final showWords = settings.showWordsOnLockScreen;
+    final provider = _provider;
+    unawaited(WidgetSync.update(
+      base,
+      showWords: showWords,
+      // The person's own words go on the widget only if they allow that.
+      dayLines: dayLines(
+        goals: showWords && provider != null ? goalNames(provider.buckets) : const [],
+        own: showWords && provider != null ? ownWords(provider.thoughts) : const [],
+        cheeky: settings.cheekyLines,
+      ),
+      nightLines: nightWords,
+    ));
     final plan = planNudges(
       now: DateTime.now(),
       startFrequency: settings.startHereFrequency,

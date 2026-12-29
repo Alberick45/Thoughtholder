@@ -30,6 +30,15 @@ class ThoughtWidgetProvider : HomeWidgetProvider() {
                 setOnClickPendingIntent(R.id.widget_capture_btn, open("thoughtholder://capture"))
                 setOnClickPendingIntent(R.id.widget_game_btn, open("thoughtholder://games"))
 
+                // A new line every 3 hours; calmer ones late at night.
+                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                val key = if (hour >= 22 || hour < 5) "cheer_night" else "cheer_day"
+                val lines = (widgetData.getString(key, "") ?: "").split("\n").filter { it.isNotBlank() }
+                if (lines.isNotEmpty()) {
+                    val slot = System.currentTimeMillis() / (3 * 60 * 60 * 1000L)
+                    setTextViewText(R.id.widget_app_name, lines[(slot % lines.size).toInt()])
+                }
+
                 setTextViewText(
                     R.id.widget_headline,
                     widgetData.getString("headline", null) ?: "Open to see your next step."

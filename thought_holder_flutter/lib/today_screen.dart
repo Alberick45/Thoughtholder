@@ -16,7 +16,9 @@ import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
 import 'direction/direction_screen.dart';
+import 'utils/my_words.dart';
 import 'utils/next_action.dart';
+import 'widgets/cheer_line.dart';
 import 'weekly_checkin_screen.dart';
 import 'utils/repeat_rule.dart';
 import 'utils/today_plan.dart';
@@ -96,6 +98,13 @@ class TodayScreen extends StatelessWidget {
                   Text(_greeting(), style: appFont(color: colors.text, fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
                   const SizedBox(height: 2),
                   Text(_date(), style: appFont(color: colors.mute, fontSize: 14)),
+                  const SizedBox(height: 4),
+                  CheerLine(
+                    colors: colors,
+                    goals: goalNames(provider.buckets),
+                    own: ownWords(provider.thoughts),
+                    cheeky: settings.cheekyLines,
+                  ),
                 ]),
               ),
               _progressCard(colors, game, open.length + done.length, done.length, open),

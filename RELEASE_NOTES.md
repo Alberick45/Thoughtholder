@@ -9,6 +9,8 @@ plain and true. Start a new section for each version; never add to an old one.
 - ThoughtHolder is now about one thing: knowing what to do next
 - New setup: a few questions about what you want and your goals, ending with one small step. Find it any time in Settings, then My direction
 - Today: "Next for your goals" shows one step from each project, under your Main tasks. Ideas and reference notes are never suggested
+- A changing line on Today and the widget: where to start, your goals, encouragement, and a few cheeky ones (turn those off in Settings, Look and feel). Notes you tag Revisit join in
+- Library: more space above Board, Inbox and Browse
 - Setup can remind you of your next step at 9 each morning, with one tap
 - Wi-Fi sync now carries what you want in life to your other device. Update both first. Backup files do not include it
 - A weekly check-in shows what you said you want, what you finished, and the next step for each goal

@@ -58,9 +58,10 @@ class _LibraryHomeState extends State<LibraryHome> {
           ),
         );
 
-    return Column(children: [
+    return SafeArea(bottom: false, child: Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 4, 4),
+        // Breathing room under the title bar.
+        padding: const EdgeInsets.fromLTRB(12, 18, 4, 8),
         child: Row(children: [
           tab('Board', nav.isBoardExpanded && !nav.isTrashOpen, () {
             nav.closeTrash();
@@ -100,6 +101,6 @@ class _LibraryHomeState extends State<LibraryHome> {
                     onBrowse: () => _showList(nav, browse: true),
                   ),
       ),
-    ]);
+    ]));
   }
 }

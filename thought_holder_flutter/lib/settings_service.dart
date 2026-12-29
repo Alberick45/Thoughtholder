@@ -1119,6 +1119,13 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Playful and pushy lines on Today and the widget.
+  bool get cheekyLines => _box.get('cheeky_lines', defaultValue: true) as bool;
+  Future<void> setCheekyLines(bool value) async {
+    await _box.put('cheeky_lines', value);
+    notifyListeners();
+  }
+
   String? get startHereTaskId {
     if (!_startHereLoaded) {
       final raw = _box.get('start_here_task_id');
