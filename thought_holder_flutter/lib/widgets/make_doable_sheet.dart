@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../database_helper.dart';
+import '../utils/effort.dart';
 import '../services/doable_guide.dart';
 import '../services/intent_detection_service.dart';
 import '../thought_provider.dart';
@@ -392,7 +393,7 @@ class _MakeDoableSheetState extends State<MakeDoableSheet> {
                         const SizedBox(height: 4),
             Text('How long will it take?', style: appFont(color: c.mute, fontSize: 12.5)),
             const SizedBox(height: 4),
-            _chips<String>(const ['Quick', 'Medium', 'Long'], _effort, (e) => ' - ', (e) => _effort = e),
+            _chips<String>(Effort.times, _effort, Effort.timeLabel, (e) => _effort = e),
             const SizedBox(height: 10),
             Text('Where?', style: appFont(color: c.mute, fontSize: 12.5)),
             const SizedBox(height: 4),

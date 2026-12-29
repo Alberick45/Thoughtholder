@@ -16,6 +16,7 @@ import 'sound_service.dart';
 import 'services/reward_feedback_service.dart';
 import 'app_theme.dart';
 import 'idea_detail_screen.dart';
+import 'utils/effort.dart';
 import 'utils/title_generator.dart';
 import 'utils/project_grouping.dart';
 import 'utils/where_suggester.dart';
@@ -1939,7 +1940,7 @@ class _StreamScreenState extends State<StreamScreen> {
     if (time != 'Any') {
       list = list.where((idea) {
         final val = (idea['time_val'] as String? ?? '').toLowerCase();
-        return val == time.toLowerCase();
+        return val == time.toLowerCase() || (time == 'Medium' && val == 'twenty');
       }).toList();
     }
 
@@ -5118,7 +5119,7 @@ class _StreamScreenState extends State<StreamScreen> {
                 ),
                 Text('•', style: appFont(color: colors.mute, fontSize: 12)),
                 Text(
-                  'When: $whenVal · Time: $timeVal',
+                  'When: $whenVal · Time: ${Effort.timeLabel(timeVal)}',
                   style: appFont(
                     color: colors.mute,
                     fontSize: 11,
@@ -5391,7 +5392,7 @@ class _StreamScreenState extends State<StreamScreen> {
                       border: Border.all(color: colors.line),
                     ),
                     child: Text(
-                      'Bucket: $bucket  •  When: $whenVal  •  Time: $timeVal',
+                      'Bucket: $bucket  •  When: $whenVal  •  Time: ${Effort.timeLabel(timeVal)}',
                       style: appFont(color: colors.mute, fontSize: 12),
                     ),
                   ),

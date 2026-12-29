@@ -1,18 +1,10 @@
-﻿class NowFilter {
+﻿import 'effort.dart';
+
+class NowFilter {
   static const durations = [5, 15, 30, 60];
 
   static int? minutesFor(dynamic t) {
-    final v = (t is Map ? t['time_val'] : null)?.toString().toLowerCase().trim() ?? 'medium';
-    switch (v) {
-      case 'quick':
-        return 5;
-      case 'medium':
-        return 20;
-      case 'long':
-        return 60;
-      default:
-        return null;
-    }
+    return Effort.minutes(t is Map ? t['time_val'] : null);
   }
 
   static bool matchesWhere(Map<String, dynamic> t, String where) {

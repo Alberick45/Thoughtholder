@@ -646,6 +646,11 @@ class ThoughtProvider with ChangeNotifier {
     await loadThoughts();
   }
 
+  Future<void> setEffort(String id, String timeVal) async {
+    await DatabaseHelper.instance.updateThoughtRanking(id, timeVal: timeVal);
+    await loadThoughts();
+  }
+
   Future<void> setTags(String id, String tags) async {
     await DatabaseHelper.instance.updateThoughtTags(id, tags);
     await loadThoughts();

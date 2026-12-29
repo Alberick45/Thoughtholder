@@ -79,6 +79,7 @@ const List<HelpTopic> helpTopics = [
       'Project has a finish line. Everyday is ongoing life. Idea is for someday. Reference is to look up. Archive is put away, not deleted.',
       'Where (Laptop, Anywhere, Out) is optional.',
       'Tags are optional: Personal, Work, School, or Revisit for advice you want to read again. They are saved as soon as you tap them.',
+      'How long and Energy are optional. "Don\'t know" is fine. Today\'s 5-20m and Low energy filters show only what you have marked.',
       'A to-do goes in Everyday, or in Project if it is part of one.',
       'Skip keeps it for later. Previous goes back, even after you moved one to Browse.',
       'Keys on a computer: 1 to 5 sort, S skips, P or Left goes back.',
@@ -92,7 +93,7 @@ const List<HelpTopic> helpTopics = [
     summary: 'Every idea you sorted, in one list you can search and filter.',
     actions: [
       'Filter by Kind, Where, Tag, or To do and Finished. Choose Archive to see what you put away.',
-      'Tick the box to finish an idea; it asks first. Untick it under Finished to bring it back. Tap the idea to open it.',
+      'Tick the box to finish an idea; it asks first. Untick it under Finished to bring it back. Tap the idea to open it and set how long it takes or how much energy it needs.',
       'Use ⋮ on an idea to move it, change its tags, send it back to the Inbox or trash it.',
       'Old buckets: in the Library ⋮ menu choose "Re-sort old buckets". Give a whole bucket a kind, or sort its ideas one by one.',
     ],

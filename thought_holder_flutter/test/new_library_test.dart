@@ -62,6 +62,9 @@ class _Fake extends ThoughtProvider {
   Future<void> setTags(String id, String tags) async => _set(id, {'tags': tags});
 
   @override
+  Future<void> setEffort(String id, String timeVal) async => _set(id, {'time_val': timeVal});
+
+  @override
   void unskipThought(String id) {
     skipped.remove(id);
     notifyListeners();

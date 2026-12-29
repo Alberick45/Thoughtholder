@@ -1,3 +1,5 @@
+import 'effort.dart';
+
 class DoNextPicker {
   static const String filterQuick = '5-20m';
   static const String filterLowEnergy = 'Low energy';
@@ -11,13 +13,12 @@ class DoNextPicker {
   }
 
   static bool isQuick(Map<String, dynamic> t) {
-    final time = (t['time_val'] as String?)?.trim().toLowerCase() ?? 'medium';
-    return time == 'quick' || time == 'medium'; // 5-20m proxy in existing model
+    final minutes = Effort.minutes(t['time_val']);
+    return minutes != null && minutes <= 20;
   }
 
   static bool isLowEnergy(Map<String, dynamic> t) {
-    final time = (t['time_val'] as String?)?.trim().toLowerCase() ?? 'medium';
-    return time == 'quick';
+    return Effort.energyOf(t['tags']) == 'low';
   }
 
   static bool matchesFilter(Map<String, dynamic> t, String? filter) {
@@ -41,18 +42,18 @@ class DoNextPicker {
     // Keep existing order (caller provides ranked/plan order).
     if (out.isNotEmpty) return out;
     // If filter is too strict, fall back to unblocked tasks when possible.
-    if (filter == filterWaiting) return out;
+    // These promise something about each task, so never pad them with others.
+    if (filter != null) return out;
     return tasks.where((t) => !isBlocked(t)).toList();
   }
 
   static String reason(Map<String, dynamic> t, {String? filter}) {
     if (isBlocked(t)) return 'Why this? Waiting on something else.';
-    final time = (t['time_val'] as String?)?.trim().toLowerCase() ?? 'medium';
+    final minutes = Effort.minutes(t['time_val']);
     final when = (t['when_val'] as String?)?.trim().toLowerCase() ?? 'soon';
-    if (filter == filterLowEnergy || time == 'quick') {
-      return 'Why this? Quick win, low energy.';
-    }
-    if (filter == filterQuick || time == 'medium') {
+    if (filter == filterLowEnergy) return 'Why this? Needs little energy.';
+    if (minutes == 5) return 'Why this? Quick win.';
+    if (minutes == 20) {
       return when == 'today'
           ? 'Why this? Small step, fits today.'
           : 'Why this? Small step you can finish soon.';

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'thought_provider.dart';
+import 'utils/effort.dart';
 import 'utils/nlp_engine.dart';
 import 'utils/title_generator.dart';
+import 'widgets/effort_picker.dart';
 import 'widgets/keyboard_safe_sheet.dart';
 
 class IdeaDetailScreen extends StatefulWidget {
@@ -158,6 +160,16 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
               _buildHeroHeader(context, currentThought),
               const SizedBox(height: 20),
               _buildSortStateSection(context, provider, currentThought),
+              const SizedBox(height: 20),
+              EffortPicker(
+                timeVal: currentThought['time_val'],
+                energy: Effort.energyOf(currentThought['tags']),
+                alignment: WrapAlignment.start,
+                labelStyle: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+                onTime: (t) => provider.setEffort(currentThought['id'].toString(), t),
+                onEnergy: (e) => provider.setTags(
+                    currentThought['id'].toString(), Effort.withEnergy(currentThought['tags'], e)),
+              ),
               const SizedBox(height: 20),
               _buildProjectSection(context, provider, currentThought),
               const SizedBox(height: 20),

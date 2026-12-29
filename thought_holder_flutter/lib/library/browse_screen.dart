@@ -5,6 +5,7 @@ import '../app_theme.dart';
 import '../idea_detail_screen.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
+import '../utils/effort.dart';
 import '../utils/now_filter.dart';
 import 'browse_rules.dart';
 import 'inbox_screen.dart' show whereLabels;
@@ -177,7 +178,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
       // Only a project's name matters; other old bucket names stay out of sight.
       if (kindOfThought(t, kinds) == LibraryKinds.project && bucketOf(t).isNotEmpty) bucketOf(t),
       if (whereLabels[t['where_val']] != null) whereLabels[t['where_val']]!,
-      if (minutes != null) '$minutes min',
+      minutes == null ? "Time: don't know" : Effort.timeLabel(t['time_val']),
+      if (Effort.energyOf(t['tags']) != null) '${Effort.energies[Effort.energyOf(t['tags'])]} energy',
       for (final tag in tagsOf(t['tags'])) userTags[tag]!,
     ].join(' · ');
     return ListTile(

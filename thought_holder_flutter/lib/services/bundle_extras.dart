@@ -1,5 +1,6 @@
 import '../library/thought_tags.dart';
 import '../utils/bucket_kind.dart';
+import '../utils/effort.dart';
 
 /// The fields a `.thoughtbundle` carries beyond its original format. They are
 /// optional: written only when set, so old and new files stay compatible.
@@ -25,6 +26,8 @@ const Map<String, Object> _defaults = {
 };
 const int _maxText = 100000;
 
+String _ownTags(Object? raw) => Effort.withEnergy(withTags('', tagsOf(raw)), Effort.energyOf(raw));
+
 Map<String, Object> extrasFromRow(Map<String, Object?> row) {
   final out = <String, Object>{};
   for (final column in [..._textColumns, ..._numberColumns]) {
@@ -34,8 +37,8 @@ Map<String, Object> extrasFromRow(Map<String, Object?> row) {
     if (column == 'sort_state' && (value == 'filed' || value == 'unsorted')) continue;
     out[column] = value;
   }
-  // Only the person's own tags: the app's markers can hold local file paths.
-  final tags = withTags('', tagsOf(row['tags']));
+  // Only the person's own choices: the app's markers can hold local file paths.
+  final tags = _ownTags(row['tags']);
   if (tags.isNotEmpty) out['tags'] = tags;
   return out;
 }
@@ -52,7 +55,7 @@ Map<String, Object> columnsFromExtras(Object? extra) {
     final value = extra[column];
     if (value is num) out[column] = value;
   }
-  final tags = withTags('', tagsOf(extra['tags']));
+  final tags = _ownTags(extra['tags']);
   if (tags.isNotEmpty) out['tags'] = tags;
   return out;
 }

@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
+import '../utils/effort.dart';
 import '../utils/where_suggester.dart';
+import '../widgets/effort_picker.dart';
 import 'browse_rules.dart';
 import 'kinds.dart';
 import 'thought_tags.dart';
@@ -32,8 +34,8 @@ class _InboxScreenState extends State<InboxScreen> {
   bool _busy = false;
   String? _moved; // what just happened, shown above the kind buttons
 
-  /// Tags as tapped, so a second tap never works from a stale list.
-  final Map<String, Set<String>> _tagDraft = {};
+  /// The tags field as tapped, so a second tap never works from a stale value.
+  final Map<String, String> _tagDraft = {};
 
   /// How to reverse each skip or filing made on this screen, newest last.
   final List<Future<void> Function()> _history = [];
@@ -151,7 +153,13 @@ class _InboxScreenState extends State<InboxScreen> {
       final saved = (thought['where_val'] ?? 'unset').toString();
       _where = saved != 'unset' ? saved : WhereSuggester.suggest(text);
     }
-    final tags = _tagDraft[id] ?? tagsOf(thought['tags']);
+    String rawTags() => _tagDraft[id] ?? (thought['tags'] ?? '').toString();
+    void saveTags(String raw) {
+      setState(() => _tagDraft[id] = raw);
+      provider.setTags(id, raw); // saved straight away
+    }
+
+    final tags = tagsOf(rawTags());
     final suggested = suggestKind(text: text, buckets: provider.buckets, thoughts: provider.thoughts);
 
     const digits = [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5];
@@ -195,10 +203,9 @@ class _InboxScreenState extends State<InboxScreen> {
                           label: Text(tag.value),
                           selected: tags.contains(tag.key),
                           onSelected: (on) {
-                            final next = {..._tagDraft[id] ?? tagsOf(thought['tags'])};
+                            final next = tagsOf(rawTags());
                             on ? next.add(tag.key) : next.remove(tag.key);
-                            setState(() => _tagDraft[id] = next);
-                            provider.setTags(id, withTags(thought['tags'], next)); // saved straight away
+                            saveTags(withTags(rawTags(), next));
                           },
                         ),
                     ]),
@@ -216,6 +223,14 @@ class _InboxScreenState extends State<InboxScreen> {
                           },
                         ),
                     ]),
+                    const SizedBox(height: 14),
+                    EffortPicker(
+                      timeVal: thought['time_val'],
+                      energy: Effort.energyOf(rawTags()),
+                      labelStyle: appFont(color: colors.mute, fontSize: 13),
+                      onTime: (t) => provider.setEffort(id, t),
+                      onEnergy: (e) => saveTags(Effort.withEnergy(rawTags(), e)),
+                    ),
                   ],
                 ),
               ),

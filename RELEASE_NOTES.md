@@ -6,6 +6,8 @@ plain and true. Start a new section for each version; never add to an old one.
 
 ## 1.7.7
 
+- How long and Energy: choose them in the Inbox or on an idea's page (open it from Browse). Anything you never chose says "Don't know". Today's 5-20m and Low energy filters now show only what you marked
+- Make it doable: the three time buttons have their labels back
 - Games are now hidden to keep things simple. To get them back, open Settings, then Labs. Your progress is kept
 - Now: a short list of what you can do away from the laptop, by how many minutes you have
 - Where: mark an idea Laptop, Anywhere or Out

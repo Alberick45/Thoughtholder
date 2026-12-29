@@ -36,6 +36,12 @@ void main() {
       // Tags are saved in the real database too.
       await provider.setTags(id, '#work');
       expect(provider.thoughts.firstWhere((t) => t['id'] == id)['tags'], '#work');
+
+      // So are time and energy, and they survive beside the tag.
+      await provider.setEffort(id, 'Twenty');
+      await provider.setTags(id, '#work,#energy-low');
+      final saved = provider.thoughts.firstWhere((t) => t['id'] == id);
+      expect([saved['time_val'], saved['tags']], ['Twenty', '#work,#energy-low']);
     }
   }, timeout: const Timeout(Duration(minutes: 2)));
 }
