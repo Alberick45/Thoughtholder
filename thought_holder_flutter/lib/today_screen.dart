@@ -29,6 +29,7 @@ import 'utils/task_completion.dart';
 import 'utils/title_generator.dart';
 import 'widgets/main_picker_sheet.dart';
 import 'widgets/plan_day_sheet.dart';
+import 'widgets/task_peek.dart';
 
 /// Home. Answers one question: "what do I do next?"
 /// Shows today's Main tasks as a short checklist with measurable progress,
@@ -104,6 +105,7 @@ class TodayScreen extends StatelessWidget {
                     goals: goalNames(provider.buckets),
                     own: ownWords(provider.thoughts),
                     cheeky: settings.cheekyLines,
+                    onOpen: startOn.isEmpty ? null : () => unawaited(showTaskPeek(context, startOn.first)),
                   ),
                 ]),
               ),
@@ -152,7 +154,10 @@ class TodayScreen extends StatelessWidget {
                   rest: plan.rest,
                   openEmpty: open.isEmpty,
                   isBackAgain: (id) => settings.isBackAgain(id),
-                  onStartHere: (id) => unawaited(settings.setStartHereTask(id)),
+                  onStartHere: (id) {
+                    unawaited(settings.setStartHereTask(id));
+                    unawaited(showTaskPeek(context, active.firstWhere((t) => t['id'] == id)));
+                  },
                   buildTask: (t, {required bool highlight, required bool backAgain, VoidCallback? onStartHere}) =>
                       _taskTile(context, provider, colors, t,
                           highlight: highlight, backAgain: backAgain, onStartHere: onStartHere),
@@ -363,7 +368,10 @@ class TodayScreen extends StatelessWidget {
             icon: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, color: done ? colors.ok : colors.gold),
           ),
           Expanded(
-            child: Padding(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => unawaited(showTaskPeek(context, t)),
+              child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
@@ -397,6 +405,7 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ),
               ]),
+              ),
             ),
           ),
           if (backAgain)
@@ -426,7 +435,10 @@ class TodayScreen extends StatelessWidget {
               ),
             )
           else if (highlight)
-            Padding(padding: const EdgeInsets.only(right: 10), child: Tag('Start here', color: colors.gold))
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: InkWell(onTap: () => unawaited(showTaskPeek(context, t)), child: Tag('Start here', color: colors.gold)),
+            )
           else if (onStartHere != null)
             Padding(
               padding: const EdgeInsets.only(right: 4),

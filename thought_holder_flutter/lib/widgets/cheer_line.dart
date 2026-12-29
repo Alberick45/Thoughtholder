@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../utils/words.dart';
 
-/// A changing line of encouragement. Tap it for another one.
+/// A changing line of encouragement. Tapping opens the task to start with;
+/// with nothing to start, it shows another line.
 class CheerLine extends StatefulWidget {
   final AppColors colors;
   final List<String> goals;
   final List<String> own;
   final bool cheeky;
-  const CheerLine({super.key, required this.colors, required this.goals, required this.own, required this.cheeky});
+  final VoidCallback? onOpen;
+  const CheerLine({super.key, required this.colors, required this.goals, required this.own, required this.cheeky, this.onOpen});
 
   @override
   State<CheerLine> createState() => _CheerLineState();
@@ -22,7 +24,7 @@ class _CheerLineState extends State<CheerLine> {
   Widget build(BuildContext context) {
     return InkWell(
       key: const Key('cheer_line'),
-      onTap: () => setState(() => _skip++),
+      onTap: widget.onOpen ?? () => setState(() => _skip++),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Text(

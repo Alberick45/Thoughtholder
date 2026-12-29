@@ -314,6 +314,10 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Start here').first);
       await tester.pump();
       expect(settings.startHereTaskId, isNot('c'));
+      // It also opens the task in full.
+      await tester.pumpAndSettle();
+      expect(find.text('Do this now'), findsOneWidget);
+      expect(find.text('Open and edit'), findsOneWidget);
       await settings.setStartHereTask(null);
     });
 
