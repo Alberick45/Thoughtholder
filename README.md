@@ -7,7 +7,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Windows-blue)](https://github.com/Alberick45/Thoughtholder)
 [![Architecture](https://img.shields.io/badge/Architecture-Local--First%20%7C%20SQLite-003B57?logo=sqlite)](https://sqlite.org)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20%26%20Private-success)](#-privacy--local-first)
-[![License](https://img.shields.io/badge/Status-v1.2.0-gold)](#-downloads--installation)
+[![License](https://img.shields.io/badge/Version-1.7.7-gold)](#-downloads--installation)
 
 ---
 
@@ -36,16 +36,15 @@ Ours is:
 | Step | What happens | Where |
 |---|---|---|
 | Capture | Get it out of your head in one tap (voice or text) | Capture tab, `Ctrl+Shift+B` |
-| Sort | One idea at a time goes into a bucket (Previous, search, one-tap suggestions) | Library > Sort |
-| Make it doable | Plain questions turn it into a first step, a finish line and a date. Recognises words like "revise" and suggests how | Idea menu, Next up card |
-| Focus | One task, one small step. "I am stuck" helps you start. A quiet music note opens your own songs and playlists (offline) | Today > Focus |
-| Done | Finish, celebrate, repeat | Today |
+| Sort | One idea at a time, five buttons: Project, Everyday, Idea, Reference, Archive | Library > Inbox |
+| Make it doable | Plain questions turn it into a first step, a finish line and a date | Idea menu, Next up card |
+| Focus | One task, one small step. "I am stuck" helps you start | Today > Focus |
+| Done | Finish and repeat | Today |
 
-**Everything you see must serve that loop.** Brain games are the reward loop: sorting ideas earns hearts that let you play,
-and Task Sprint turns real tasks into a game. Backup and sync keep the ideas safe. The **?** help button (or `F1`) is on every
-screen so nobody stays lost. The full feature-by-feature check, and what is still open, is in
-[`thought_holder_flutter/docs/CORE_LOOP.md`](thought_holder_flutter/docs/CORE_LOOP.md). Where people get confused:
-[`thought_holder_flutter/docs/CONFUSION_AUDIT.md`](thought_holder_flutter/docs/CONFUSION_AUDIT.md).
+**Everything you see must serve that loop.** Brain games are an optional extra, hidden unless you switch them on in
+Settings > Labs. Backup and sync keep the ideas safe. The **?** help button (or `F1`) is on every screen so nobody stays
+lost. The feature-by-feature check is in [`thought_holder_flutter/docs/CORE_LOOP.md`](thought_holder_flutter/docs/CORE_LOOP.md);
+where people get confused: [`thought_holder_flutter/docs/CONFUSION_AUDIT.md`](thought_holder_flutter/docs/CONFUSION_AUDIT.md).
 
 ---
 
@@ -63,16 +62,14 @@ Thoughtholder gives you an instant, always-ready capture pad across both your mo
 - **System Tray Background Daemon**: Runs quietly in the Windows notification tray without cluttering your taskbar.
 - **Single-Instance Window Control**: Never opens accidental duplicate windows—re-launching focuses and restores the active window.
 
-### 📥 Stream & Automatic Organization
-- **Unsorted Inbox**: Raw thoughts land directly in a unified stream, completely free of forced upfront categorization.
-- **Automatic Smart Titles**: Intelligent title generation creates clean, legible headers automatically so you never stare at blank notes.
-- **Buckets**: Sort ideas into customized buckets (*School*, *Tasks*, *Projects*, etc.) when you have time to review.
-- **Swipe Between Tabs**: Ergonomic, gesture-driven switching between Capture, Stream, and Buckets.
-- **Keyboard-Safe Sheets**: Dynamic bottom sheets that automatically elevate above on-screen keyboards so action buttons and search bars are never hidden.
+### 📥 Library: Board, Inbox and Browse
+- **Inbox**: new thoughts wait here, shown one at a time. File each with one tap, skip, or go back.
+- **Add details** (all optional): tags, where you can do it, how long it takes and how much energy it needs.
+- **Browse**: everything sorted, with search, kinds and filters. On a wide window, details and filters open at the side.
+- **Automatic Smart Titles**: clear headers so you never stare at blank notes.
+- **Today and Now**: a short list of what to do next, or what fits the minutes you have.
 
-### 🎮 Brain Games, Levels & Guided Planning
-Mind games with shared hearts and levels (words, numbers, memory, focus, algorithms), **Process Lab** (build a process with draggable blocks and AI help) and **Task Sprint** (level up by finishing your real tasks). **Make it doable** asks plain questions (what first, how will you know it is done, by when) and can file the idea to a bucket. Details: [`thought_holder_flutter/docs/GAMES_AND_GUIDED_FLOWS.md`](thought_holder_flutter/docs/GAMES_AND_GUIDED_FLOWS.md). Contributing (people and AI): [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
+Contributing (people and AI): [`CONTRIBUTING.md`](CONTRIBUTING.md). Optional games and guided planning: [`GAMES_AND_GUIDED_FLOWS.md`](thought_holder_flutter/docs/GAMES_AND_GUIDED_FLOWS.md).
 
 ### 🔒 Privacy & Local-First Freedom
 - **No Account Required**: No logins, no telemetry, no tracking, and no ads.
@@ -92,7 +89,8 @@ thoughtholder/
 │   ├── lib/
 │   │   ├── main.dart                # App bootstrap & multi-platform initialization
 │   │   ├── capture_screen.dart      # Voice/Text Brain Dump with screen-off audio capture
-│   │   ├── stream_screen.dart       # Unified Stream (Unsorted & Sorted ideas, filter, search)
+│   │   ├── library/                 # Library: Inbox, Browse, details and filter panels
+│   │   ├── stream_screen.dart       # Board, Trash and the older bucket views
 │   │   ├── idea_detail_screen.dart  # Idea viewer, editor, and bucket selector
 │   │   ├── desktop_manager.dart     # Windows tray daemon, global hotkey (Ctrl+Shift+B), window manager
 │   │   ├── database_helper.dart     # SQLite schema, migrations, and automatic undo snapshots
@@ -122,8 +120,7 @@ Thoughtholder is available as an Android APK and a Windows native desktop applic
 
 ### 📱 Android Installation
 
-1. **Download the APK**:
-   - [Download `app-release.apk` (v1.2.0)](https://github.com/Alberick45/Thoughtholder/releases/download/v1%2C2.0/app-release.apk) *(~78 MB)*
+1. **Download the APK**: get the `.apk` from the [latest release](https://github.com/Alberick45/Thoughtholder/releases/latest).
 2. **Install**:
    - Open the downloaded `.apk` file on your phone.
    - If Android prompts you, tap **Settings** and allow *Install unknown apps* for your browser or file manager.
@@ -135,9 +132,7 @@ Thoughtholder is available as an Android APK and a Windows native desktop applic
 
 ### 💻 Windows Desktop Installation
 
-1. **Download the Windows Release Bundle**:
-   - [Download `thoughtholder-1.2.0-windows-x64.zip` (v1.2.0)](https://github.com/Alberick45/Thoughtholder/releases/download/v1%2C2.0/thoughtholder-1.2.0-windows-x64.zip)
-   - Extract the `.zip` archive and run `thought_holder_flutter.exe`.
+1. **Download the installer**: get `thoughtholder-setup-<version>.exe` from the [latest release](https://github.com/Alberick45/Thoughtholder/releases/latest) and run it.
 2. **Launch & Shortcut Options**:
    - **Desktop Shortcut**: Launch via the **Thoughtholder** icon on your Desktop.
    - **Start Menu**: Search for `ThoughtHolder` in your Windows Start Menu.

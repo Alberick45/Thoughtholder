@@ -105,7 +105,7 @@ const List<HelpTopic> helpTopics = [
     title: 'Make it doable',
     summary: 'Turns a fuzzy idea into a task you can start: first action, how you will know it is done, when, how long.',
     actions: [
-      'Open it from the idea menu (⋯) or the gold chip on the Next up card.',
+      'Open it from the menu on a Board card or an old bucket card.',
       'Every question can be skipped.',
       'You can also file the idea to a bucket from there.',
     ],

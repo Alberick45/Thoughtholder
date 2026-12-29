@@ -6,21 +6,19 @@ plain and true. Start a new section for each version; never add to an old one.
 
 ## 1.7.7
 
-- A calmer Inbox and Browse: tags, where, time and energy sit behind one "Add details" line, and Browse has one Filters button. Wide screens show these at the side. No more "Don't know": leave it unselected
-- How long and Energy: choose them in the Inbox or on an idea's page (open it from Browse). Anything you never chose says "Don't know". Today's 5-20m and Low energy filters now show only what you marked
-- Make it doable: the three time buttons have their labels back
-- Games are now hidden to keep things simple. To get them back, open Settings, then Labs. Your progress is kept
+- A calmer Library: Board, Inbox and Browse. The Inbox shows one idea at a time with five buttons (Project, Everyday, Idea, Reference, Archive). Browse lists everything sorted, with search and one Filters button
+- Your old buckets are kept. Open the Library menu, then "Re-sort old buckets" to give them a kind. The old view is in Settings, then Labs
+- "Add details" on any idea: tags (Personal, Work, School, Revisit), where you can do it, how long, and how much energy it needs. All optional
+- Today: your first 5 tasks, with the rest folded under "Also on Main". "Done today" shows only what you finished today. The 5-20m and Low energy filters show only ideas you marked
+- Today: new "Plan my day". Write what you want to do and it finds the ideas you already have that match
+- Repeating tasks: a task comes back after you tick it only if you set it to repeat. If one used to come back every day, switch Repeats on when you edit it
 - Now: a short list of what you can do away from the laptop, by how many minutes you have
-- Where: mark an idea Laptop, Anywhere or Out
 - Make it doable: up to three small next steps, with an optional "if this, then I will" line
-- Weekly check-in in Settings
-- Windows: optional reminders twice a day, and Ctrl+Shift+H when you feel lost
-- Today: finished tasks count again and show under "Done today", folded away and holding only today's. Older ones are in Library, Browse, Finished. Before, finishing one of three showed "0 of 3 done"
-- Backups: a saved .thoughtbundle now keeps tags, Where, Board pins, steps, dates and bucket kinds. Files saved before this still import
-- Tags: mark an idea Personal, Work, School or Revisit (more than one if you like), and filter by them in Browse
-- A simpler Library: Board, Inbox and Browse. Inbox shows one idea at a time with five buttons (Project, Everyday, Idea, Reference, Archive), and Browse lists everything sorted, with filters. Previous takes you back after a skip or a sort, and Help explains the new screens. Your old buckets are kept: open the Library menu, then "Re-sort old buckets". The old view is in Settings, then Labs
-- Sync: moving, pinning, tagging or adding steps to an idea on one device now reaches the other, instead of being overwritten by the older copy
-- Tidy buckets: "Set the rest to Everyday" no longer undoes the kinds you had just chosen
+- Weekly check-in in Settings. Windows: optional reminders twice a day, and Ctrl+Shift+H when you feel lost
+- Games are hidden to keep things simple. To get them back, open Settings, then Labs. Your progress is kept
+- Music: a song that cannot be played now says so and moves to the next one
+- Sync: moving, pinning, tagging or adding steps on one device now reaches the other
+- Backups: a saved .thoughtbundle now keeps tags, where, pins, steps, dates and kinds. Older files still import
 
 ## 1.7.6
 

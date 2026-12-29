@@ -6,28 +6,17 @@ A plain-language guide to how ThoughtHolder organizes your ideas, where your inf
 
 ## 1. Map of the App
 
-ThoughtHolder has three main tabs along the bottom, plus dedicated focus views:
+The main tabs are Today, Capture and Library, with Settings from the menu.
 
-```
-[ Capture Tab ]         [ Stream Tab ]             [ Settings Menu ]
-  - Type text             - Sorted View              - Look & Feel (Theme)
-  - Record voice          - Unsorted Queue           - Ideas & Buckets
-                          - Bucket Focus Page        - Voice & Whisper AI
-                          - History (Done Ideas)     - Sound Effects
-                          - 3D Trash Can             - Notifications
-                                                     - Devices & Sync
-                                                     - Computer (Tray/Hotkey)
-```
-
-- **Stream Screen (`lib/stream_screen.dart`)**: Your daily workspace. 
-  - **Sorted**: Shows the single highest-priority idea ("Start here" card) and the "View buckets" button to browse your folders.
-  - **Unsorted**: Shows your fresh inbox, one thought at a time, so you can quickly decide where it belongs without feeling overwhelmed.
-- **Bucket Focus Page (`lib/stream_screen.dart`)**: Opens when you tap a bucket. It hides the bottom navigation bar and trash can so you can focus entirely on that topic, filter ideas by date, or search within that bucket.
-- **Capture Screen (`lib/capture_screen.dart`)**: Quick entry. Has a large Record button to dictate a thought and a text box to type one.
-- **History Screen (`lib/history_screen.dart`)**: Where finished ideas go. You can review them, search them, or put them back into action anytime.
-- **Trash Screen (`lib/stream_screen.dart`)**: Accessed by tapping the floating trash button. Holds discarded thoughts so you can restore them or permanently empty them.
-- **Duplicate Finder (`lib/duplicate_finder_screen.dart`)**: Scans your ideas for duplicates with matching text and lets you combine or clean them up.
-- **Settings Screen (`lib/settings_modal.dart` & `lib/settings/`)**: Organizes preferences into seven clear groups.
+- **Library** (`lib/library/library_home.dart`): Board, Inbox and Browse, with Trash under the menu.
+  - **Inbox** (`inbox_screen.dart`): new ideas one at a time, five kind buttons.
+  - **Browse** (`browse_screen.dart`): everything sorted, with search, kinds and filters.
+  - `details_panel.dart` and `side_panel.dart`: one Details panel, a bottom sheet on a phone and a side panel on a wide window.
+- **Capture** (`lib/capture_screen.dart`): record or type a thought.
+- **Board, Trash and old bucket views** (`lib/stream_screen.dart`).
+- **History** (`lib/history_screen.dart`): finished ideas.
+- **Duplicate Finder** (`lib/duplicate_finder_screen.dart`).
+- **Settings** (`lib/settings_modal.dart` and `lib/settings/`). Labs brings back games and the old Library.
 
 ---
 
@@ -37,7 +26,7 @@ ThoughtHolder keeps your data locally on your computer or phone so it works comp
 
 | Kind of Data | Where It Is Stored | Exact File Path |
 | :--- | :--- | :--- |
-| **Ideas & Buckets** | Local SQLite Database | `AppData\Roaming\com.example\ThoughtHolder\databases\thoughts.db` (Windows)<br>`databases/thoughts.db` (Android) |
+| **Ideas & Buckets** | Local SQLite Database | `AppData\Roaming\ThoughtHolder\ThoughtHolder\databases\thoughts.db` (Windows)<br>`databases/thoughts.db` (Android) |
 | **Preferences & Settings** | Hive Key-Value Box | `AppData\Roaming\com.example\ThoughtHolder\thought_holder_settings.hive` |
 | **Secret Pairing Keys** | OS Secure Storage (Credential Vault) | Windows Credential Manager / Android KeyStore |
 | **Voice Recordings** | Temporary Audio Files | Temporary cache directory (e.g. `recording_temp.wav`), deleted once transcribed |
@@ -51,20 +40,20 @@ ThoughtHolder keeps your data locally on your computer or phone so it works comp
 1. You type your thought into the text box on the Capture screen and tap Save.
 2. The app assigns the idea a globally unique identifier (UUID v4) and auto-generates a clean title.
 3. The idea is saved to the SQLite database with `status = 'active'`, `done = 0`, and `bucket = null`.
-4. A pleasant save sound plays, and your new thought lands at the top of your **Unsorted** queue.
+4. A pleasant save sound plays, and your new thought lands at the top of your **Inbox**.
 
 ### (b) When You Record a Voice Idea
 1. You tap the Record button. The microphone starts listening, and the app mutes interface sounds so they don't get recorded.
 2. While you speak, audio is written to a temporary WAV file on your device.
 3. When you tap Stop, the app sends the audio to the Groq Whisper AI service (if configured) or your device's built-in speech recognition to turn voice into written text.
-4. If transcription succeeds, the audio is converted to a text idea and saved to **Unsorted**. The temporary sound file is deleted.
+4. If transcription succeeds, the audio is converted to a text idea and saved to the **Inbox**. The temporary sound file is deleted.
 5. If you have no internet or Groq is unreachable, the audio file is preserved safely so it can be transcribed later without losing what you said.
 
 ### (c) When You Sort an Idea
-1. On the Unsorted screen, you tap one of your buckets (or tap "Choose a bucket").
-2. The app updates the idea's `bucket` column in the database and records the time of the change.
-3. The idea immediately leaves Unsorted and moves into its new bucket.
-4. A confirmation bar appears with an **Undo** button in case you tapped the wrong bucket by accident.
+1. In the Inbox, you tap Project, Everyday, Idea, Reference or Archive. "Add details" is optional.
+2. The app files the idea in that kind's "Unfiled" bucket and records the time of the change.
+3. The idea leaves the Inbox and appears in Browse.
+4. "Note moved to ..." appears with **Undo**.
 
 ### (d) When You Mark an Idea Done
 1. You tap "Mark done" on an idea card.

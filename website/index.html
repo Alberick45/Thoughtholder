@@ -1045,7 +1045,7 @@
             <p>Switch between Voice and Text, or tap “Or type a thought instead”.</p>
           </div>
           <div class="step">
-            <h3>Review in your Stream</h3>
+            <h3>Review in your Library</h3>
             <p>Every thought lands in one place, ready when you sit down to think.</p>
           </div>
         </div>
@@ -1092,19 +1092,19 @@
 
         <div id="releaseMetaBadge" style="margin: 0 auto 16px; display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-muted); background: var(--surface2); padding: 5px 14px; border-radius: 999px; border: 1px solid var(--line);">
           <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-          Latest release: <strong id="releaseVersionBadge" style="color:var(--text)">v1.4.1</strong>
+          Latest release: <strong id="releaseVersionBadge" style="color:var(--text)">v1.7.7</strong>
         </div>
 
         <div class="download-buttons">
           <a class="btn" id="downloadWindowsBtn"
             href="https://github.com/Alberick45/Thoughtholder/releases/latest"
             target="_blank" rel="noopener">
-            <span id="winBtnLabel">Download for Windows (Installer) · <span class="release-ver">v1.4.1</span></span>
+            <span id="winBtnLabel">Download for Windows (Installer) · <span class="release-ver">v1.7.7</span></span>
           </a>
           <a class="btn ghost" id="downloadAndroidBtn"
             href="https://github.com/Alberick45/Thoughtholder/releases/latest"
             target="_blank" rel="noopener">
-            <span id="androidBtnLabel">Download for Android (APK) · <span class="release-ver">v1.4.1</span></span>
+            <span id="androidBtnLabel">Download for Android (APK) · <span class="release-ver">v1.7.7</span></span>
           </a>
         </div>
 
@@ -1246,7 +1246,7 @@
           })
           .then(function (release) {
             if (!release) return;
-            var tag = release.tag_name || "v1.4.1";
+            var tag = release.tag_name || "v1.7.7";
             var assets = Array.isArray(release.assets) ? release.assets : [];
 
             // Find Windows installer (.exe)
