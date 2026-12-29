@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../app_theme.dart';
@@ -29,6 +32,7 @@ class _DirectionScreenState extends State<DirectionScreen> {
   int _page = 0;
   bool _saving = false;
   String? _first; // the step to start with, shown on the last page
+  String? _reminderNote;
 
   static const _lastQuestion = 4;
 
@@ -42,9 +46,27 @@ class _DirectionScreenState extends State<DirectionScreen> {
 
   List<int> get _named => [for (var i = 0; i < maxGoals; i++) if (_goals[i].text.trim().isNotEmpty) i];
 
+  /// One tap: a 9:00 reminder of the next step. Never lowers what is already on.
+  Future<void> _remindAtNine() async {
+    if (Platform.isAndroid && !(await Permission.notification.request()).isGranted) {
+      if (mounted) setState(() => _reminderNote = 'Notifications are off for this app. Turn them on in your phone settings.');
+      return;
+    }
+    final times = [..._settings.startHereTimes];
+    times.isEmpty ? times.add('09:00') : times[0] = '09:00';
+    await _settings.setStartHereTimes(times);
+    if (_settings.startHereFrequency == 'off') await _settings.setStartHereFrequency('once');
+    if (mounted) setState(() => _reminderNote = 'Done. You will be reminded at 9:00 each morning.');
+  }
+
   Future<void> _save() async {
     final provider = context.read<ThoughtProvider>();
-    await _settings.setDirection(want: _want.text.trim(), future: _future.text.trim());
+    final want = _want.text.trim(), future = _future.text.trim();
+    // Only a real change is stamped, so a blank run here never beats another device.
+    if (want != _settings.lifeWant || future != _settings.lifeFuture) {
+      await _settings.setDirection(want: want, future: future);
+    }
+    await _settings.dismissDirection(); // setup was done, stop offering it
     for (final i in _named) {
       var name = _goals[i].text.trim();
       if (_reserved.contains(name.toLowerCase())) name = 'Goal: $name';
@@ -123,10 +145,18 @@ class _DirectionScreenState extends State<DirectionScreen> {
           _first == null ? 'You are set' : 'Do this next',
           _first ?? 'Add a goal or a task whenever you are ready. Today will show what to do.',
           <Widget>[
-            OutlinedButton.icon(
+            if (_reminderNote == null)
+              OutlinedButton.icon(
+                key: const Key('direction_remind'),
+                onPressed: _remindAtNine,
+                icon: const Icon(Icons.notifications_none_outlined),
+                label: const Text('Remind me every morning at 9'),
+              )
+            else
+              Text(_reminderNote!, style: appFont(color: colors.gold, fontSize: 14)),
+            TextButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsGroupScreen())),
-              icon: const Icon(Icons.notifications_none_outlined),
-              label: const Text('Remind me'),
+              child: const Text('Other reminder choices'),
             ),
           ],
         ),

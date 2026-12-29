@@ -1,3 +1,4 @@
+import 'direction/direction_data.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'games/player_progress.dart';
@@ -1076,16 +1077,33 @@ class SettingsService extends ChangeNotifier {
   // --- "Start here" choice on Today: which Main task goes first ---
   String? _startHereTask;
   bool _startHereLoaded = false;
-  // Where the person wants to go. Kept on this device only.
+  // Where the person wants to go. Stays on their own devices; Wi-Fi sync copies it.
   String get lifeWant => _box.get('life_want', defaultValue: '') as String;
   String get lifeFuture => _box.get('life_future', defaultValue: '') as String;
   bool get hasDirection => lifeWant.isNotEmpty || lifeFuture.isNotEmpty;
   int get lastCheckinAt => _box.get('last_checkin_at', defaultValue: 0) as int;
   bool get directionDismissed => _box.get('direction_dismissed', defaultValue: false) as bool;
 
+  int get directionUpdatedAt => _box.get('direction_updated_at', defaultValue: 0) as int;
+
+  /// What sync sends, or null when nothing was ever written here.
+  Map<String, Object>? get directionData =>
+      readDirection({'want': lifeWant, 'future': lifeFuture, 'at': directionUpdatedAt});
+
+  /// Takes the other device's answers only if they are newer than these.
+  Future<void> applyDirection(Object? incoming) async {
+    final data = readDirection(incoming);
+    if (data == null || (data['at'] as int) <= directionUpdatedAt) return;
+    await _box.put('life_want', data['want']);
+    await _box.put('life_future', data['future']);
+    await _box.put('direction_updated_at', data['at']);
+    notifyListeners();
+  }
+
   Future<void> setDirection({required String want, required String future}) async {
     await _box.put('life_want', want);
     await _box.put('life_future', future);
+    await _box.put('direction_updated_at', DateTime.now().millisecondsSinceEpoch);
     // A fresh direction starts the week's clock.
     await _box.put('last_checkin_at', DateTime.now().millisecondsSinceEpoch);
     notifyListeners();

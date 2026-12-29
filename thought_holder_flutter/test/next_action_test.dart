@@ -64,6 +64,18 @@ class _Settings extends SettingsService {
   String get lifeFuture => future;
   @override
   int get lastCheckinAt => checked;
+  String frequency = 'off';
+  List<String> times = ['08:00', '14:00'];
+  @override
+  String get startHereFrequency => frequency;
+  @override
+  List<String> get startHereTimes => times;
+  @override
+  Future<void> setStartHereFrequency(String value) async => frequency = value;
+  @override
+  Future<void> setStartHereTimes(List<String> value) async => times = value;
+  @override
+  Future<void> dismissDirection() async {}
   @override
   Future<void> setDirection({required String want, required String future}) async {
     this.want = want;
@@ -138,6 +150,10 @@ void main() {
     expect(provider.steps.single['bucket'], 'Start a business');
     expect(find.text('Do this next'), findsOneWidget);
     expect(find.text('Ask one person what they would pay for'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('direction_remind')));
+    await tester.pumpAndSettle();
+    expect([settings.frequency, settings.times], ['once', ['09:00', '14:00']]);
   });
 
   testWidgets('Check-in shows what you want, each goal and its next step', (tester) async {

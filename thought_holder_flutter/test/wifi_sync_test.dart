@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:thought_holder_flutter/direction/direction_data.dart';
 import 'package:thought_holder_flutter/services/wifi_sync_service.dart';
 import 'package:thought_holder_flutter/sync_identity.dart';
 
@@ -12,6 +13,7 @@ class _Store implements SyncStore {
   List<Map<String, dynamic>> thoughts;
   List<Map<String, dynamic>> buckets = [];
   int backups = 0;
+  Map<String, Object>? direction;
 
   _Store(this.deviceId, this.deviceName, this.thoughts, {this.schema = 8});
 
@@ -24,6 +26,7 @@ class _Store implements SyncStore {
         buckets: buckets,
         tombstones: const [],
         aliases: const [],
+        direction: direction,
       );
 
   @override
@@ -33,6 +36,7 @@ class _Store implements SyncStore {
   Future<void> replaceWith(SyncSnapshot s) async {
     thoughts = s.thoughts;
     buckets = s.buckets;
+    direction = newerDirection(direction, s.direction);
   }
 
   Set<Object?> get ids => {for (final t in thoughts) t['id']};
@@ -99,6 +103,16 @@ void main() {
       expect(h.ok, isTrue);
       expect(h.received, 1);
       expect(h.sent, 2);
+    });
+
+    test('the newer long-term answers reach both, and a blank side erases nothing', () async {
+      phone.direction = {'want': 'be free', 'future': '', 'at': 10};
+      await WifiSyncClient.sync(store: phone, host: '127.0.0.1', port: host.port, token: host.token);
+      await host.outcome;
+      expect(laptop.direction?['want'], 'be free');
+      expect(phone.direction?['want'], 'be free');
+      expect(newerDirection({'want': 'old', 'future': '', 'at': 1}, phone.direction)?['want'], 'be free');
+      expect(readDirection({'want': 'x' * 3000, 'future': '', 'at': 5}), isNull);
     });
 
     test('a wrong code changes nothing and is reported plainly', () async {

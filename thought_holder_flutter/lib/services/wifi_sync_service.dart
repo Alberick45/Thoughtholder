@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import '../ble_crypto.dart';
 import '../ble_merge_engine.dart';
 import '../database_helper.dart';
+import '../direction/direction_data.dart';
 import '../settings_service.dart';
 import '../sync_identity.dart';
 import '../utils/app_logger.dart';
@@ -21,7 +22,11 @@ class SyncSnapshot {
   final List<Map<String, dynamic>> tombstones;
   final List<Map<String, dynamic>> aliases;
 
+  /// The long-term answers from setup; null if never written.
+  final Map<String, Object>? direction;
+
   const SyncSnapshot({
+    this.direction,
     required this.deviceId,
     required this.deviceName,
     required this.schema,
@@ -39,6 +44,7 @@ class SyncSnapshot {
         'buckets': buckets,
         'tombstones': tombstones,
         'aliases': aliases,
+        if (direction != null) 'direction': direction,
       };
 
   static List<Map<String, dynamic>> _rows(dynamic v) =>
@@ -52,6 +58,7 @@ class SyncSnapshot {
         buckets: _rows(j['buckets']),
         tombstones: _rows(j['tombstones']),
         aliases: _rows(j['aliases']),
+        direction: readDirection(j['direction']),
       );
 }
 
@@ -90,6 +97,7 @@ class DbSyncStore implements SyncStore {
       buckets: await db.query('buckets'),
       tombstones: await db.query('deleted_records'),
       aliases: await db.query('bucket_aliases'),
+      direction: settings.directionData,
     );
   }
 
@@ -119,6 +127,7 @@ class DbSyncStore implements SyncStore {
         await txn.insert('bucket_aliases', a);
       }
     });
+    await settings.applyDirection(s.direction);
   }
 }
 
@@ -313,6 +322,7 @@ class WifiSyncHost {
         buckets: result.finalBuckets,
         tombstones: result.finalTombstones,
         aliases: result.finalAliases,
+        direction: newerDirection(local.direction, remote.direction),
       );
       await store.replaceWith(merged);
 
