@@ -5,11 +5,10 @@ import '../app_theme.dart';
 import '../idea_detail_screen.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
-import '../utils/effort.dart';
-import '../utils/now_filter.dart';
 import 'browse_rules.dart';
-import 'inbox_screen.dart' show whereLabels;
+import 'details_panel.dart';
 import 'kinds.dart';
+import 'side_panel.dart';
 import 'thought_tags.dart';
 
 /// Every sorted idea in one list, narrowed with filters.
@@ -22,11 +21,61 @@ class BrowseScreen extends StatefulWidget {
 }
 
 class _BrowseScreenState extends State<BrowseScreen> {
-  String? _kind;
-  String? _where;
-  String? _tag;
-  late LibraryStatus _status = widget.initialStatus;
-  String _query = '';
+  late final ValueNotifier<BrowseFilter> _filter = ValueNotifier(BrowseFilter(status: widget.initialStatus));
+  bool _filtersOpen = false;
+  String? _detailsId;
+
+  @override
+  void initState() {
+    super.initState();
+    _filter.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
+
+  void _openFull(Map<String, dynamic> t) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => IdeaDetailScreen(thought: t)));
+
+  void _openDetails(Map<String, dynamic> t) {
+    final id = t['id'] as String;
+    if (isWideScreen(context)) {
+      setState(() {
+        _detailsId = id;
+        _filtersOpen = false;
+      });
+      return;
+    }
+    final colors = AppColors.of(context.read<SettingsService>().theme);
+    showPanelSheet(
+      context,
+      colors.card,
+      (close) => DetailsPanel(
+        thoughtId: id,
+        onDone: close,
+        onOpenFull: () {
+          close();
+          _openFull(t);
+        },
+      ),
+    );
+  }
+
+  Widget _filtersPanel(VoidCallback close) => _FiltersPanel(filter: _filter, onClose: close);
+
+  void _openFilters() {
+    if (isWideScreen(context)) {
+      setState(() {
+        _filtersOpen = !_filtersOpen;
+        _detailsId = null;
+      });
+      return;
+    }
+    showPanelSheet(context, AppColors.of(context.read<SettingsService>().theme).card, _filtersPanel);
+  }
 
   void _say(ScaffoldMessengerState messenger, String message, Future<void> Function() undo) {
     messenger
@@ -74,35 +123,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final provider = context.read<ThoughtProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final id = t['id'] as String;
+    if (_detailsId == id) setState(() => _detailsId = null);
     await provider.moveToTrash(id);
     _say(messenger, 'Moved to Trash.', () => provider.restoreFromTrash(id));
-  }
-
-  Future<void> _editTags(Map<String, dynamic> t) async {
-    final provider = context.read<ThoughtProvider>();
-    final chosen = tagsOf(t['tags']);
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (_) => SafeArea(
-        child: StatefulBuilder(
-          builder: (_, setSheet) => Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final tag in userTags.entries)
-                FilterChip(
-                  key: Key('edit_tag_${tag.key}'),
-                  label: Text(tag.value),
-                  selected: chosen.contains(tag.key),
-                  onSelected: (on) => setSheet(() => on ? chosen.add(tag.key) : chosen.remove(tag.key)),
-                ),
-            ]),
-          ),
-        ),
-      ),
-    );
-    // Saved when the sheet closes.
-    final next = withTags(t['tags'], chosen);
-    if (next != (t['tags'] ?? '').toString()) await provider.setTags(t['id'] as String, next);
   }
 
   Future<void> _move(Map<String, dynamic> t) async {
@@ -128,73 +151,29 @@ class _BrowseScreenState extends State<BrowseScreen> {
     _say(messenger, 'Moved to ${LibraryKinds.singular(kind)}.', () => from.isEmpty ? provider.unfileThought(id) : provider.fileThought(id, from));
   }
 
-  /// One labelled group of filter chips. With room they wrap onto more lines;
-  /// on a phone they stay on one line that scrolls sideways.
-  Widget _chips<T>(String label, List<(T, String)> options, T selected, ValueChanged<T> onPick, AppColors colors, bool wrap) {
-    final chips = [
-      for (final (value, text) in options)
-        ChoiceChip(
-          key: Key('browse_${label}_$text'),
-          label: Text(text),
-          selected: selected == value,
-          onSelected: (_) => onPick(value),
-        ),
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        SizedBox(width: 52, child: Text(label, style: appFont(color: colors.mute, fontSize: 12))),
-        Expanded(
-          child: wrap
-              ? Wrap(spacing: 8, runSpacing: 6, children: chips)
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [for (final c in chips) Padding(padding: const EdgeInsets.only(right: 8), child: c)]),
-                ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _filters(AppColors colors, bool wrap) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _chips<String?>('Kind', [(null, 'All'), for (final k in LibraryKinds.all) (k, LibraryKinds.singular(k))], _kind,
-          (v) => setState(() => _kind = v),
-          colors, wrap),
-      _chips<String?>('Where', [(null, 'Any'), for (final w in whereLabels.entries) (w.key, w.value)], _where,
-          (v) => setState(() => _where = v), colors, wrap),
-      _chips<String?>('Tag', [(null, 'Any'), for (final t in userTags.entries) (t.key, t.value)], _tag,
-          (v) => setState(() => _tag = v), colors, wrap),
-      _chips<LibraryStatus>('Show', const [(LibraryStatus.todo, 'To do'), (LibraryStatus.done, 'Finished')], _status,
-          (v) => setState(() => _status = v), colors, wrap),
-    ]);
-  }
-
   Widget _row(Map<String, dynamic> t, Map<String, String> kinds, AppColors colors) {
     final title = (t['title'] ?? '').toString().trim();
-    final minutes = NowFilter.minutesFor(t);
     final details = [
       LibraryKinds.singular(kindOfThought(t, kinds)),
       // Only a project's name matters; other old bucket names stay out of sight.
       if (kindOfThought(t, kinds) == LibraryKinds.project && bucketOf(t).isNotEmpty) bucketOf(t),
-      if (whereLabels[t['where_val']] != null) whereLabels[t['where_val']]!,
-      minutes == null ? "Time: don't know" : Effort.timeLabel(t['time_val']),
-      if (Effort.energyOf(t['tags']) != null) '${Effort.energies[Effort.energyOf(t['tags'])]} energy',
-      for (final tag in tagsOf(t['tags'])) userTags[tag]!,
+      ...detailValues(t),
     ].join(' · ');
     return ListTile(
       key: Key('browse_row_${t['id']}'),
+      selected: _detailsId == t['id'],
       leading: Checkbox(value: isThoughtDone(t), onChanged: (_) => _toggleDone(t)),
       title: Text(title.isNotEmpty ? title : (t['content'] ?? '').toString(),
-          maxLines: 2, overflow: TextOverflow.ellipsis, style: appFont(color: colors.text, fontSize: 15)),
-      subtitle: Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: appFont(color: colors.mute, fontSize: 12)),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => IdeaDetailScreen(thought: t))),
+          style: appFont(color: colors.text, fontSize: 15)),
+      subtitle: Text(details, style: appFont(color: colors.mute, fontSize: 12)),
+      onTap: () => _openDetails(t),
       trailing: PopupMenuButton<Future<void> Function(Map<String, dynamic>)>(
         tooltip: 'More',
         onSelected: (action) => action(t),
         itemBuilder: (_) => [
+          PopupMenuItem(value: (t) async => _openFull(t), child: const Text('Open')),
+          PopupMenuItem(value: (t) async => _openDetails(t), child: const Text('Details...')),
           PopupMenuItem(value: _move, child: const Text('Move...')),
-          PopupMenuItem(value: _editTags, child: const Text('Tags...')),
           if (bucketOf(t).isNotEmpty) PopupMenuItem(value: _backToInbox, child: const Text('Back to Inbox')),
           PopupMenuItem(value: _trash, child: const Text('Move to Trash', style: TextStyle(color: Colors.redAccent))),
         ],
@@ -202,33 +181,170 @@ class _BrowseScreenState extends State<BrowseScreen> {
     );
   }
 
+  Widget _kindTab(String? kind, AppColors colors) {
+    final selected = _filter.value.kind == kind;
+    return Semantics(
+      selected: selected,
+      child: InkWell(
+        key: Key('browse_kind_${kind ?? 'all'}'),
+        onTap: () => _filter.value = _filter.value.copyWith(kind: () => kind),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(width: 3, color: selected ? colors.gold : Colors.transparent)),
+          ),
+          child: Text(kind == null ? 'All' : LibraryKinds.singular(kind),
+              textAlign: TextAlign.center,
+              style: appFont(color: selected ? colors.gold : colors.mute, fontSize: 14, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+
+  Widget _activeChip(String id, String label, BrowseFilter Function() without) => InputChip(
+        key: Key('active_$id'),
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        label: Text(label),
+        onPressed: () => _filter.value = without(),
+        onDeleted: () => _filter.value = without(),
+      );
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ThoughtProvider>();
     final colors = AppColors.of(context.watch<SettingsService>().theme);
     final kinds = kindsByBucket(provider.buckets);
-    final items = browseThoughts(provider.thoughts, kinds,
-        BrowseFilter(kind: _kind, where: _where, tag: _tag, status: _status, query: _query));
+    final f = _filter.value;
+    final items = browseThoughts(provider.thoughts, kinds, f);
+    final wide = isWideScreen(context);
 
-    final search = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: TextField(
-        key: const Key('browse_search'),
-        onChanged: (v) => setState(() => _query = v),
-        decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search), isDense: true),
-      ),
+    final top = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            key: const Key('browse_search'),
+            onChanged: (v) => _filter.value = _filter.value.copyWith(query: v),
+            decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search), isDense: true),
+          ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          key: const Key('browse_filters'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
+          onPressed: _openFilters,
+          child: Text(f.activeCount == 0 ? 'Filters' : 'Filters ${f.activeCount}'),
+        ),
+      ]),
     );
-    final list = items.isEmpty
-        ? Center(child: Text('Nothing here yet.', style: appFont(color: colors.mute)))
-        : ListView.builder(itemCount: items.length, itemBuilder: (_, i) => _row(items[i], kinds, colors));
 
-    return LayoutBuilder(builder: (context, box) {
-      return Column(children: [
-        search,
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _filters(colors, box.maxWidth >= 600)),
-        const Divider(height: 12),
-        Expanded(child: list),
-      ]);
-    });
+    final body = Column(children: [
+      top,
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(children: [_kindTab(null, colors), for (final k in LibraryKinds.all) _kindTab(k, colors)]),
+        ),
+      ),
+      if (f.activeCount > 0)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(spacing: 8, children: [
+              if (f.where != null) _activeChip('where', whereLabels[f.where]!, () => f.copyWith(where: () => null)),
+              if (f.tag != null) _activeChip('tag', userTags[f.tag]!, () => f.copyWith(tag: () => null)),
+              if (f.status == LibraryStatus.done)
+                _activeChip('status', 'Finished', () => f.copyWith(status: LibraryStatus.todo)),
+            ]),
+          ),
+        ),
+      const Divider(height: 1),
+      Expanded(
+        child: items.isEmpty
+            ? Center(child: Text('Nothing here yet.', style: appFont(color: colors.mute)))
+            : ListView.builder(itemCount: items.length, itemBuilder: (_, i) => _row(items[i], kinds, colors)),
+      ),
+    ]);
+
+    Widget? panel;
+    if (wide && _filtersOpen) {
+      panel = _filtersPanel(() => setState(() => _filtersOpen = false));
+    } else if (wide && _detailsId != null) {
+      final open = provider.thoughts.where((t) => t['id'] == _detailsId);
+      if (open.isNotEmpty) {
+        panel = DetailsPanel(
+          thoughtId: _detailsId!,
+          onDone: () => setState(() => _detailsId = null),
+          onOpenFull: () => _openFull(open.first),
+        );
+      }
+    }
+    return PanelLayout(colors: colors, panel: panel, child: body);
+  }
+}
+
+/// Where, Tags and Show. Changes apply straight away, so the count is live.
+class _FiltersPanel extends StatelessWidget {
+  final ValueNotifier<BrowseFilter> filter;
+  final VoidCallback onClose;
+  const _FiltersPanel({required this.filter, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ThoughtProvider>();
+    final colors = AppColors.of(context.watch<SettingsService>().theme);
+    return ValueListenableBuilder<BrowseFilter>(
+      valueListenable: filter,
+      builder: (_, f, _) {
+        final count = browseThoughts(provider.thoughts, kindsByBucket(provider.buckets), f).length;
+        // The change is applied to the latest value, so quick taps all count.
+        Widget chip(String key, String label, bool selected, BrowseFilter Function(BrowseFilter) change) => ChoiceChip(
+              key: Key('filter_$key'),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: Text(label),
+              selected: selected,
+              onSelected: (_) => filter.value = change(filter.value),
+            );
+        Widget group(String title, List<Widget> chips) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: appFont(color: colors.mute, fontSize: 13)),
+              const SizedBox(height: 4),
+              Wrap(spacing: 8, runSpacing: 4, children: chips),
+              const SizedBox(height: 14),
+            ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('Filters', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 14),
+          group('Where', [
+            for (final w in whereLabels.entries)
+              chip('where_${w.key}', w.value, f.where == w.key,
+                  (now) => now.copyWith(where: () => now.where == w.key ? null : w.key)),
+          ]),
+          group('Tags', [
+            for (final t in userTags.entries)
+              chip('tag_${t.key}', t.value, f.tag == t.key,
+                  (now) => now.copyWith(tag: () => now.tag == t.key ? null : t.key)),
+          ]),
+          group('Show', [
+            chip('show_todo', 'To do', f.status == LibraryStatus.todo,
+                (now) => now.copyWith(status: LibraryStatus.todo)),
+            chip('show_done', 'Finished', f.status == LibraryStatus.done,
+                (now) => now.copyWith(status: LibraryStatus.done)),
+          ]),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton(
+              key: const Key('filters_show'),
+              onPressed: onClose,
+              child: Text('Show $count ${count == 1 ? 'note' : 'notes'}'),
+            ),
+            TextButton(key: const Key('filters_clear'), onPressed: () => filter.value = f.cleared(), child: const Text('Clear')),
+          ]),
+        ]);
+      },
+    );
   }
 }

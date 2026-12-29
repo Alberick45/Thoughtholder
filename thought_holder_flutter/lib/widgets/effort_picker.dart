@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../utils/effort.dart';
 
-/// "How long?" and "Energy" choices, each with an honest "Don't know".
+/// "How long?" and "Energy" choices. Nothing selected means unknown.
 class EffortPicker extends StatelessWidget {
   final Object? timeVal;
   final String? energy;
@@ -29,7 +29,12 @@ class EffortPicker extends StatelessWidget {
           const SizedBox(height: 8),
           Wrap(alignment: alignment, spacing: 8, runSpacing: 8, children: [
             for (final (key, text, selected, pick) in chips)
-              ChoiceChip(key: Key(key), label: Text(text), selected: selected, onSelected: (_) => pick()),
+              ChoiceChip(
+                  key: Key(key),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  label: Text(text),
+                  selected: selected,
+                  onSelected: (_) => pick()),
           ]),
         ],
       );
@@ -43,14 +48,17 @@ class EffortPicker extends StatelessWidget {
       children: [
         _group('How long?', [
           for (final t in Effort.times)
-            ('time_$t', Effort.timeLabel(t), minutes == Effort.minutes(t), () => onTime(t)),
-          ('time_unknown', Effort.unknownLabel, minutes == null, () => onTime(Effort.unknown)),
+            (
+              'time_$t',
+              Effort.timeLabel(t),
+              minutes == Effort.minutes(t),
+              () => onTime(minutes == Effort.minutes(t) ? Effort.unknown : t)
+            ),
         ]),
         const SizedBox(height: 14),
         _group('Energy it needs', [
           for (final e in Effort.energies.entries)
-            ('energy_${e.key}', e.value, energy == e.key, () => onEnergy(e.key)),
-          ('energy_unknown', Effort.unknownLabel, energy == null, () => onEnergy(null)),
+            ('energy_${e.key}', e.value, energy == e.key, () => onEnergy(energy == e.key ? null : e.key)),
         ]),
       ],
     );

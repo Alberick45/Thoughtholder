@@ -213,8 +213,13 @@ void main() {
     ]);
     await show(tester, provider, const InboxScreen());
 
-    await tester.tap(find.byKey(const Key('inbox_tag_school')));
-    await tester.tap(find.byKey(const Key('inbox_tag_personal')));
+    await tester.tap(find.byKey(const Key('inbox_details')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('detail_tag_school')));
+    await tester.tap(find.byKey(const Key('detail_tag_personal')));
+    await tester.tap(find.byKey(const Key('detail_done')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Personal · School · Edit'), findsOneWidget);
     await tester.tap(find.byKey(const Key('inbox_kind_project')));
     await tester.pumpAndSettle();
     expect(provider.ideas.single['tags'], 'text-entry,#personal,#school');
@@ -229,8 +234,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.scrollUntilVisible(find.byKey(const Key('inbox_tag_work')), 100, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.byKey(const Key('inbox_tag_work')));
+    await tester.tap(find.byKey(const Key('inbox_details')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('detail_tag_work')));
+    await tester.tap(find.byKey(const Key('detail_done')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
@@ -238,9 +245,94 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(provider.ideas.first['bucket'], isNull); // a tag alone does not file it
-    await tester.scrollUntilVisible(find.byKey(const Key('inbox_tag_work')), 100, scrollable: find.byType(Scrollable).first);
-    expect(tester.widget<FilterChip>(find.byKey(const Key('inbox_tag_work'))).selected, isTrue);
+    expect(find.textContaining('Work · Edit'), findsOneWidget);
   });
+
+  testWidgets('Old "don\'t know" values load as unselected and nothing is rewritten', (tester) async {
+    final provider = _Fake([
+      {..._t('1', 'old idea'), 'time_val': 'Medium', 'tags': 'text-entry'},
+    ]);
+    await show(tester, provider, const InboxScreen());
+    expect(find.text('+ Add details'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inbox_details')));
+    await tester.pumpAndSettle();
+    expect(find.text("Don't know"), findsNothing);
+    for (final key in ['time_Quick', 'time_Twenty', 'time_Long', 'energy_low', 'energy_high']) {
+      expect(tester.widget<ChoiceChip>(find.byKey(Key(key))).selected, isFalse, reason: key);
+    }
+    expect(provider.ideas.single['time_val'], 'Medium');
+
+    // Tap once to choose, again to unset.
+    await tester.tap(find.byKey(const Key('time_Quick')));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.single['time_val'], 'Quick');
+    await tester.tap(find.byKey(const Key('time_Quick')));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.single['time_val'], 'Medium');
+    expect(provider.ideas.single['tags'], 'text-entry');
+  });
+
+  testWidgets('Inbox: the message after filing has an Undo', (tester) async {
+    final provider = _Fake([_t('1', 'first'), _t('2', 'second')]);
+    await show(tester, provider, const InboxScreen());
+    await tester.tap(find.byKey(const Key('inbox_kind_project')));
+    await tester.pumpAndSettle();
+    expect(find.text('Note moved to Project'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inbox_undo')));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.first['bucket'], isNull);
+    expect(find.text('Note moved to Project'), findsNothing);
+  });
+
+  testWidgets('Browse: filters combine, are counted, and a chip removes one', (tester) async {
+    final provider = _Fake([
+      {..._t('1', 'both', bucket: 'Thesis', where: 'out'), 'tags': '#work'},
+      _t('2', 'only out', bucket: 'Thesis', where: 'out'),
+      _t('3', 'neither', bucket: 'Thesis'),
+    ]);
+    await show(tester, provider, const BrowseScreen());
+    await tester.tap(find.byKey(const Key('browse_filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('filter_where_out')));
+    await tester.tap(find.byKey(const Key('filter_tag_work')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show 1 note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filters 2'), findsOneWidget);
+    expect(find.text('only out'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('active_tag')));
+    await tester.pumpAndSettle();
+    expect(find.text('only out'), findsOneWidget);
+    expect(find.text('neither'), findsNothing);
+    expect(find.text('Filters 1'), findsOneWidget);
+    expect(find.textContaining("don't know"), findsNothing);
+  });
+
+  for (final width in [390.0, 1280.0]) {
+    testWidgets('Panels open without overflow at ${width.toInt()} px with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final provider = _Fake([_t('1', 'a very long note ' * 60), _t('2', 'fix login', bucket: 'Thesis')]);
+      final wide = width >= 840;
+
+      await show(tester, provider, const InboxScreen(), width: width);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('inbox_details')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('side_panel')), wide ? findsOneWidget : findsNothing);
+      expect(find.byType(BottomSheet), wide ? findsNothing : findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await show(tester, provider, const BrowseScreen(), width: width);
+      await tester.tap(find.text('fix login'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open full page'), findsOneWidget);
+      expect(find.byKey(const Key('side_panel')), wide ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final width in [400.0, 700.0, 1100.0]) {
     testWidgets('Inbox and Browse fit at ${width.toInt()} px', (tester) async {

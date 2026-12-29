@@ -20,6 +20,29 @@ class BrowseFilter {
     this.status = LibraryStatus.todo,
     this.query = '',
   });
+
+  /// A copy with some choices changed. Pass `() => null` to drop one.
+  BrowseFilter copyWith({
+    String? Function()? kind,
+    String? Function()? where,
+    String? Function()? tag,
+    LibraryStatus? status,
+    String? query,
+  }) =>
+      BrowseFilter(
+        kind: kind == null ? this.kind : kind(),
+        where: where == null ? this.where : where(),
+        tag: tag == null ? this.tag : tag(),
+        status: status ?? this.status,
+        query: query ?? this.query,
+      );
+
+  /// How many choices from the Filters panel are on. "To do" is the normal view.
+  int get activeCount =>
+      (where == null ? 0 : 1) + (tag == null ? 0 : 1) + (status == LibraryStatus.todo ? 0 : 1);
+
+  /// The same kind and search with the Filters panel cleared.
+  BrowseFilter cleared() => BrowseFilter(kind: kind, query: query);
 }
 
 /// Lower-cased bucket name -> kind.

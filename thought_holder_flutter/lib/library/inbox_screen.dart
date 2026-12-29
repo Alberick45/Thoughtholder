@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../app_theme.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
-import '../utils/effort.dart';
 import '../utils/where_suggester.dart';
-import '../widgets/effort_picker.dart';
 import 'browse_rules.dart';
+import 'details_panel.dart';
 import 'kinds.dart';
-import 'thought_tags.dart';
-
-const whereLabels = {'laptop': 'Laptop', 'anywhere': 'Anywhere', 'out': 'Out'};
+import 'side_panel.dart';
 
 /// The unsorted ideas, one at a time: tap a kind and the next one appears.
 /// Previous steps back through skips and filings.
@@ -30,18 +28,17 @@ class InboxScreen extends StatefulWidget {
 class _InboxScreenState extends State<InboxScreen> {
   final FocusNode _focus = FocusNode(debugLabel: 'inbox');
   String? _shownId;
-  String _where = 'unset';
+  final ValueNotifier<String> _where = ValueNotifier('unset');
+  bool _panelOpen = false;
   bool _busy = false;
   String? _moved; // what just happened, shown above the kind buttons
-
-  /// The tags field as tapped, so a second tap never works from a stale value.
-  final Map<String, String> _tagDraft = {};
 
   /// How to reverse each skip or filing made on this screen, newest last.
   final List<Future<void> Function()> _history = [];
 
   void _skip(String id) {
     final provider = context.read<ThoughtProvider>();
+    _moved = null; // its Undo must never reverse the skip instead
     _history.add(() async => provider.unskipThought(id));
     provider.skipThoughtForSession(id);
   }
@@ -65,6 +62,7 @@ class _InboxScreenState extends State<InboxScreen> {
   @override
   void initState() {
     super.initState();
+    _where.addListener(_redraw);
     _takeFocus();
   }
 
@@ -73,6 +71,10 @@ class _InboxScreenState extends State<InboxScreen> {
     super.didUpdateWidget(old);
     if (widget.active && !old.active) _takeFocus();
     if (!widget.active && old.active) _focus.unfocus();
+  }
+
+  void _redraw() {
+    if (mounted && WidgetsBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) setState(() {});
   }
 
   void _takeFocus() {
@@ -84,6 +86,7 @@ class _InboxScreenState extends State<InboxScreen> {
   @override
   void dispose() {
     _focus.dispose();
+    _where.dispose();
     super.dispose();
   }
 
@@ -97,7 +100,7 @@ class _InboxScreenState extends State<InboxScreen> {
     final dueDate = due == null ? null : DateTime.fromMillisecondsSinceEpoch(due);
     final repeat = thought['recurrence'] as String?;
     final oldWhere = (thought['where_val'] ?? 'unset').toString();
-    final where = _where;
+    final where = _where.value;
     try {
       final bucket = await LibraryKinds.ensureUnfiledBucket(provider, kind);
       if (where != oldWhere) await provider.setWhereVal(id, where);
@@ -113,13 +116,32 @@ class _InboxScreenState extends State<InboxScreen> {
 
       _history.add(undo);
       // A line on the screen, not a pop-up: a pop-up would cover Previous.
-      _moved = 'Moved to Browse, under ${LibraryKinds.singular(kind)}.';
+      _moved = 'Note moved to ${LibraryKinds.singular(kind)}';
+      _panelOpen = false;
     } catch (e) {
       messenger.showSnackBar(const SnackBar(content: Text('Could not file that idea. Nothing was lost.')));
     } finally {
       _busy = false;
       if (mounted && widget.active) _focus.requestFocus();
     }
+  }
+
+  Widget _movedLine(AppColors colors) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(child: Text(_moved!, style: appFont(color: colors.gold, fontSize: 13))),
+        TextButton(key: const Key('inbox_undo'), onPressed: _previous, child: const Text('Undo')),
+      ]);
+
+  void _openDetails(String id, AppColors colors) {
+    if (isWideScreen(context)) {
+      setState(() => _panelOpen = true);
+      return;
+    }
+    showPanelSheet(context, colors.card, (close) => DetailsPanel(thoughtId: id, whereDraft: _where, onDone: close))
+        .whenComplete(() {
+      if (!mounted) return;
+      setState(() {});
+      if (widget.active) _focus.requestFocus();
+    });
   }
 
   @override
@@ -133,6 +155,7 @@ class _InboxScreenState extends State<InboxScreen> {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Inbox is clear.', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w700)),
+          if (_moved != null) ...[const SizedBox(height: 8), _movedLine(colors)],
           if (canGoBack) ...[
             const SizedBox(height: 12),
             TextButton(key: const Key('inbox_previous'), onPressed: _previous, child: const Text('Previous')),
@@ -150,20 +173,101 @@ class _InboxScreenState extends State<InboxScreen> {
     final text = (thought['content'] ?? '').toString();
     if (id != _shownId) {
       _shownId = id;
+      _panelOpen = false;
       final saved = (thought['where_val'] ?? 'unset').toString();
-      _where = saved != 'unset' ? saved : WhereSuggester.suggest(text);
+      _where.value = saved != 'unset' ? saved : WhereSuggester.suggest(text);
     }
-    String rawTags() => _tagDraft[id] ?? (thought['tags'] ?? '').toString();
-    void saveTags(String raw) {
-      setState(() => _tagDraft[id] = raw);
-      provider.setTags(id, raw); // saved straight away
-    }
-
-    final tags = tagsOf(rawTags());
     final suggested = suggestKind(text: text, buckets: provider.buckets, thoughts: provider.thoughts);
+    final values = detailValues(thought, where: _where.value);
+    const tall = Size(44, 44);
 
     const digits = [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5];
     const numpad = [LogicalKeyboardKey.numpad1, LogicalKeyboardKey.numpad2, LogicalKeyboardKey.numpad3, LogicalKeyboardKey.numpad4, LogicalKeyboardKey.numpad5];
+
+    final card = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.line)),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // A long note scrolls here; the details line stays in view.
+        Flexible(
+          child: SingleChildScrollView(
+            key: ValueKey(id), // each idea starts at the top
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+            child: Text(text, style: appFont(color: colors.text, fontSize: 17, height: 1.4)),
+          ),
+        ),
+        TextButton(
+          key: const Key('inbox_details'),
+          style: TextButton.styleFrom(minimumSize: tall, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 18)),
+          onPressed: () => _openDetails(id, colors),
+          child: Text(values.isEmpty ? '+ Add details' : '${values.join(' · ')} · Edit',
+              style: appFont(color: colors.gold, fontSize: 13)),
+        ),
+      ]),
+    );
+
+    Widget kindButton(String kind) {
+      final label = Text(LibraryKinds.singular(kind));
+      final key = Key('inbox_kind_$kind');
+      return kind == suggested
+          ? FilledButton(
+              key: key,
+              style: FilledButton.styleFrom(minimumSize: tall, backgroundColor: colors.gold, foregroundColor: Colors.black),
+              onPressed: () => _file(thought, kind),
+              child: label,
+            )
+          : OutlinedButton(key: key, style: OutlinedButton.styleFrom(minimumSize: tall), onPressed: () => _file(thought, kind), child: label);
+    }
+
+    final column = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: LayoutBuilder(
+          builder: (_, box) => Column(children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(children: [
+                  Text('${waiting.length} left', style: appFont(color: colors.mute, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  Flexible(child: card),
+                ]),
+              ),
+            ),
+            // Always in view: this is the step that files the idea. It scrolls
+            // only if very large text leaves no room.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (_moved != null) _movedLine(colors),
+                  Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                    for (final kind in LibraryKinds.all) kindButton(kind),
+                  ]),
+                  const SizedBox(height: 4),
+                  Wrap(alignment: WrapAlignment.center, spacing: 24, children: [
+                    TextButton.icon(
+                      key: const Key('inbox_previous'),
+                      style: TextButton.styleFrom(minimumSize: tall),
+                      onPressed: canGoBack ? _previous : null,
+                      icon: const Icon(Icons.arrow_back, size: 18),
+                      label: const Text('Previous'),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(minimumSize: tall),
+                      onPressed: () => _skip(id),
+                      icon: const Icon(Icons.arrow_forward, size: 18),
+                      label: const Text('Skip'),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
 
     return CallbackShortcuts(
       bindings: {
@@ -177,106 +281,18 @@ class _InboxScreenState extends State<InboxScreen> {
       },
       child: Focus(
         focusNode: _focus,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(children: [
-              Expanded(
-                child: ListView(
-                  key: ValueKey(id), // each idea starts at the top
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text('${waiting.length} left', style: appFont(color: colors.mute, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.line)),
-                      child: Text(text, style: appFont(color: colors.text, fontSize: 17, height: 1.4)),
-                    ),
-                    const SizedBox(height: 16),
-                    Text('Add if you like: tags', textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                      for (final tag in userTags.entries)
-                        FilterChip(
-                          key: Key('inbox_tag_${tag.key}'),
-                          label: Text(tag.value),
-                          selected: tags.contains(tag.key),
-                          onSelected: (on) {
-                            final next = tagsOf(rawTags());
-                            on ? next.add(tag.key) : next.remove(tag.key);
-                            saveTags(withTags(rawTags(), next));
-                          },
-                        ),
-                    ]),
-                    const SizedBox(height: 14),
-                    Text('and where you can do it', textAlign: TextAlign.center, style: appFont(color: colors.mute, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                      for (final w in whereLabels.entries)
-                        ChoiceChip(
-                          label: Text(w.value),
-                          selected: _where == w.key,
-                          onSelected: (on) {
-                            setState(() => _where = on ? w.key : 'unset');
-                            provider.setWhereVal(id, _where);
-                          },
-                        ),
-                    ]),
-                    const SizedBox(height: 14),
-                    EffortPicker(
-                      timeVal: thought['time_val'],
-                      energy: Effort.energyOf(rawTags()),
-                      labelStyle: appFont(color: colors.mute, fontSize: 13),
-                      onTime: (t) => provider.setEffort(id, t),
-                      onEnergy: (e) => saveTags(Effort.withEnergy(rawTags(), e)),
-                    ),
-                  ],
-                ),
-              ),
-              // Always in view: this is the step that files the idea.
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.line))),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (_moved != null) ...[
-                    Text(_moved!, textAlign: TextAlign.center, style: appFont(color: colors.gold, fontSize: 13)),
-                    const SizedBox(height: 4),
-                  ],
-                  Text('Tap one to move it to Browse', textAlign: TextAlign.center, style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    for (final kind in LibraryKinds.all)
-                      kind == suggested
-                          ? FilledButton(
-                              key: Key('inbox_kind_$kind'),
-                              onPressed: () => _file(thought, kind),
-                              child: Text(LibraryKinds.singular(kind)),
-                            )
-                          : OutlinedButton(
-                              key: Key('inbox_kind_$kind'),
-                              onPressed: () => _file(thought, kind),
-                              child: Text(LibraryKinds.singular(kind)),
-                            ),
-                  ]),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    TextButton.icon(
-                      key: const Key('inbox_previous'),
-                      onPressed: canGoBack ? _previous : null,
-                      icon: const Icon(Icons.arrow_back, size: 18),
-                      label: const Text('Previous'),
-                    ),
-                    const SizedBox(width: 24),
-                    TextButton.icon(
-                      onPressed: () => _skip(id),
-                      icon: const Icon(Icons.arrow_forward, size: 18),
-                      label: const Text('Skip'),
-                    ),
-                  ]),
-                ]),
-              ),
-            ]),
-          ),
+        child: PanelLayout(
+          colors: colors,
+          panel: _panelOpen && isWideScreen(context)
+              ? DetailsPanel(
+                  thoughtId: id,
+                  whereDraft: _where,
+                  onDone: () {
+                    setState(() => _panelOpen = false);
+                    _focus.requestFocus();
+                  })
+              : null,
+          child: column,
         ),
       ),
     );
