@@ -68,6 +68,10 @@ Future<void> showTaskPeek(BuildContext context, Map<String, dynamic> task) {
                   onPressed: () => go(IdeaDetailScreen(thought: task)),
                   child: const Text('Open and edit'),
                 ),
+                TextButton(
+                  onPressed: () => go(FocusScreen(taskIds: [task['id'] as String], breakDownFirst: true)),
+                  child: const Text('Too big? Break it down'),
+                ),
               ]),
             ]),
           ),

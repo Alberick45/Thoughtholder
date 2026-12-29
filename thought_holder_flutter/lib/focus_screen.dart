@@ -22,7 +22,9 @@ import 'widgets/music_sheet.dart';
 class FocusScreen extends StatefulWidget {
   /// Ids of the tasks to work through, in order.
   final List<String> taskIds;
-  const FocusScreen({super.key, required this.taskIds});
+  /// Opens "Break it down" for the first task straight away.
+  final bool breakDownFirst;
+  const FocusScreen({super.key, required this.taskIds, this.breakDownFirst = false});
 
   @override
   State<FocusScreen> createState() => _FocusScreenState();
@@ -46,6 +48,14 @@ class _FocusScreenState extends State<FocusScreen> {
     super.initState();
     _queue = List<String>.of(widget.taskIds);
     _initialCount = _queue.length;
+    if (widget.breakDownFirst) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _queue.isEmpty) return;
+        final provider = context.read<ThoughtProvider>();
+        final task = _task(provider, _queue.first);
+        if (task != null) _breakDown(provider, task, AppColors.of(context.read<SettingsService>().theme));
+      });
+    }
   }
 
   @override

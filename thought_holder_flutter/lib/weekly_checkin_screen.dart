@@ -6,6 +6,7 @@ import 'direction/direction_screen.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
 import 'utils/next_action.dart';
+import 'widgets/add_step_dialog.dart';
 
 /// How often Today suggests a check-in, once a direction is set.
 const checkinEvery = Duration(days: 7);
@@ -16,31 +17,6 @@ bool checkinDue(SettingsService s, DateTime now) =>
 /// Are you still moving towards what you said you want?
 class WeeklyCheckinScreen extends StatelessWidget {
   const WeeklyCheckinScreen({super.key});
-
-  Future<void> _addStep(BuildContext context, String project) async {
-    final provider = context.read<ThoughtProvider>();
-    final text = TextEditingController();
-    final step = await showDialog<String>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text('Next step for $project'),
-        content: TextField(
-          key: const Key('checkin_step_field'),
-          controller: text,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(dialog, v),
-          decoration: const InputDecoration(hintText: 'Something small'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, text.text), child: const Text('Add')),
-        ],
-      ),
-    );
-    if (step != null && step.trim().isNotEmpty) {
-      await provider.addThought(step.trim(), 'thought', bucket: project);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +69,7 @@ class WeeklyCheckinScreen extends StatelessWidget {
               final steps = stepsOf(p['name'], provider.thoughts);
               return small(steps.isEmpty ? 'No next step yet.' : 'Next: ${steps.first['content']}');
             }),
-            TextButton(onPressed: () => _addStep(context, (p['name'] ?? '').toString()), child: const Text('Add a step')),
+            TextButton(onPressed: () => addGoalStep(context, (p['name'] ?? '').toString()), child: const Text('Add a step')),
           ]),
         FilledButton(
           key: const Key('checkin_done'),

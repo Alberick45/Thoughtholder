@@ -13,6 +13,8 @@ plain and true. Start a new section for each version; never add to an old one.
 - The widget's main button now changes too ("Start here", "See what's next", a short kind sentence) and opens Today. Its words change every few minutes, and no longer get cut off. The widget no longer has a button for saving a thought
 - Many more lines to see
 - Today: tap a task, "Start here" or the line at the top to see all of it: the full text, its goal and its steps
+- Finish a step and Today asks "Done. What's next?" for that goal. A goal with no step asks for one
+- A task's quick view has "Too big? Break it down"
 - Library: more space above Board, Inbox and Browse
 - Setup can remind you of your next step at 9 each morning, with one tap
 - Wi-Fi sync now carries what you want in life to your other device. Update both first. Backup files do not include it

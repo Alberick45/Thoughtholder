@@ -60,3 +60,26 @@ bool isSuggestable(Map<String, dynamic> t, Iterable<Map<String, dynamic>> bucket
   }
   return true;
 }
+
+/// The active project called [name], if there is one.
+Map<String, dynamic>? projectNamed(Iterable<Map<String, dynamic>> buckets, String? name) {
+  final wanted = (name ?? '').trim().toLowerCase();
+  for (final b in activeProjects(buckets)) {
+    if ((b['name'] ?? '').toString().trim().toLowerCase() == wanted) return b;
+  }
+  return null;
+}
+
+/// The first goal with nothing to do next. "Unfiled" holding places are not goals.
+String? projectNeedingStep(
+  Iterable<Map<String, dynamic>> thoughts,
+  Iterable<Map<String, dynamic>> buckets, {
+  Set<String> skip = const {},
+}) {
+  for (final b in activeProjects(buckets)) {
+    final name = (b['name'] ?? '').toString();
+    if (name.isEmpty || name.startsWith('Unfiled ') || skip.contains(name)) continue;
+    if (stepsOf(name, thoughts).isEmpty) return name;
+  }
+  return null;
+}

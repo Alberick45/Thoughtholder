@@ -9,6 +9,9 @@ import '../thought_provider.dart';
 import 'global_error_handler.dart';
 import 'title_generator.dart';
 
+/// The goal a step was just finished in, so Today can ask what comes next.
+final ValueNotifier<String?> justFinishedIn = ValueNotifier(null);
+
 /// Marks a task done and plays the normal reward flow (XP, level up, daily goal).
 /// Shared by Today and Focus so both reward exactly the same way.
 /// Returns the XP earned.
@@ -25,6 +28,7 @@ Future<int> completeMainTask(
   final id = task['id'];
   unawaited(settings.unsnoozeTask(id));
   final xp = await provider.markDone(id, true);
+  justFinishedIn.value = task['bucket']?.toString();
   final reward = GamificationService.instance.consumePendingRewardEvent();
   if (rootCtx.mounted) {
     RewardFeedbackService.showTaskReward(rootCtx, xp: xp, settings: settings);
@@ -38,7 +42,12 @@ Future<int> completeMainTask(
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
       content: Text('Done: $name'),
-      action: SnackBarAction(label: 'Undo', onPressed: () => provider.markDone(id, false)),
+      action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            justFinishedIn.value = null;
+            provider.markDone(id, false);
+          }),
     ));
   }
   return xp;

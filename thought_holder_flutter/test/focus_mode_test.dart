@@ -318,6 +318,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Do this now'), findsOneWidget);
       expect(find.text('Open and edit'), findsOneWidget);
+      await tester.tap(find.text('Too big? Break it down'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Think of it like a recipe'), findsOneWidget);
       await settings.setStartHereTask(null);
     });
 

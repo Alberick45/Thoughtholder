@@ -7,7 +7,10 @@ import 'package:provider/provider.dart';
 import 'package:thought_holder_flutter/direction/direction_screen.dart';
 import 'package:thought_holder_flutter/settings_service.dart';
 import 'package:thought_holder_flutter/thought_provider.dart';
+import 'package:thought_holder_flutter/app_theme.dart';
 import 'package:thought_holder_flutter/utils/next_action.dart';
+import 'package:thought_holder_flutter/utils/task_completion.dart';
+import 'package:thought_holder_flutter/widgets/goal_nudge.dart';
 import 'package:thought_holder_flutter/weekly_checkin_screen.dart';
 
 Map<String, dynamic> _t(String id, String bucket, {int made = 0, String when = 'Soon', int done = 0, String? state}) =>
@@ -85,6 +88,43 @@ class _Settings extends SettingsService {
 }
 
 void main() {
+  testWidgets('after finishing a step, or with none, the goal asks what is next', (tester) async {
+    final provider = _Fake()
+      ..made.add({'name': 'Health', 'kind': 'project'})
+      ..steps.add(_t('Walk ten minutes', 'Health'));
+    Widget app() => MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SettingsService>.value(value: _Settings()),
+            ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Consumer<ThoughtProvider>(
+                builder: (_, p, __) => GoalNudge(
+                    colors: AppColors.of('dark'), thoughts: p.thoughts, buckets: p.buckets, isSnoozed: (_) => false),
+              ),
+            ),
+          ),
+        );
+    addTearDown(() => justFinishedIn.value = null);
+    justFinishedIn.value = 'Health';
+    await tester.pumpWidget(app());
+    expect(find.text("Done. What's next for Health?"), findsOneWidget);
+
+    justFinishedIn.value = null;
+    provider.steps.clear();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    expect(find.text('What is the next move for Health?'), findsOneWidget);
+    await tester.tap(find.text('Add a step'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('checkin_step_field')), 'Stretch');
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(provider.steps.single['content'], 'Stretch');
+    expect(find.text('What is the next move for Health?'), findsNothing);
+  });
+
   late _Settings settings;
 
   setUpAll(() async {

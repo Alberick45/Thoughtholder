@@ -19,6 +19,7 @@ import 'direction/direction_screen.dart';
 import 'utils/my_words.dart';
 import 'utils/next_action.dart';
 import 'widgets/cheer_line.dart';
+import 'widgets/goal_nudge.dart';
 import 'weekly_checkin_screen.dart';
 import 'utils/repeat_rule.dart';
 import 'utils/today_plan.dart';
@@ -110,6 +111,8 @@ class TodayScreen extends StatelessWidget {
                 ]),
               ),
               _progressCard(colors, game, open.length + done.length, done.length, open),
+              GoalNudge(
+                  colors: colors, thoughts: provider.thoughts, buckets: provider.buckets, isSnoozed: settings.isSnoozed),
               if (checkinDue(settings, DateTime.now()))
                 _prompt(colors, 'Time for your weekly check-in', 'Check in',
                     () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen())))
