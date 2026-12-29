@@ -306,6 +306,11 @@ class NotificationService extends ChangeNotifier {
           handleRoute(actionIndex == 0 ? 'thoughtholder://snooze_1h' : 'thoughtholder://not_now');
         };
         await notification.show();
+        if (!isTest &&
+            settings.popupNext &&
+            (msg.kind == NudgeKind.startHere || msg.kind == NudgeKind.step)) {
+          await DesktopManager.instance.showMini();
+        }
         if (!isTest) await settings.incrementNudgesSentToday();
       } catch (e) {
         debugPrint('[NotificationService] Desktop notification error: ' + e.toString());

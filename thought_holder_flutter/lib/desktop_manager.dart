@@ -150,6 +150,10 @@ class DesktopManager with WindowListener, TrayListener {
       final menu = Menu(
         items: [
           MenuItem(
+            key: 'whats_next',
+            label: "What's next? (Ctrl+Shift+N)",
+          ),
+          MenuItem(
             key: 'quick_record',
             label: 'Open Capture (Ctrl+Shift+B)',
           ),
@@ -187,6 +191,51 @@ class DesktopManager with WindowListener, TrayListener {
 
   VoidCallback? onLostHotKey;
 
+  /// True while the window is shrunk to the small "What's next?" card.
+  final ValueNotifier<bool> miniMode = ValueNotifier(false);
+  Rect? _bounds;
+  bool _wasShown = false;
+  bool _wasMaximized = false;
+
+  Future<void> showMini() async {
+    if (!isDesktop || miniMode.value) return;
+    logWindowEvent('show: what is next card');
+    try {
+      final minimized = await windowManager.isMinimized();
+      _wasShown = await windowManager.isVisible() && !minimized;
+      if (minimized) await windowManager.restore();
+      _wasMaximized = await windowManager.isMaximized();
+      if (_wasMaximized) await windowManager.unmaximize();
+      _bounds = await windowManager.getBounds();
+      miniMode.value = true;
+      await windowManager.setMinimumSize(const Size(360, 400));
+      await windowManager.setSize(const Size(420, 460));
+      await windowManager.center();
+      await windowManager.setAlwaysOnTop(true);
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (e) {
+      debugPrint('[DesktopManager] showMini error: $e');
+    }
+  }
+
+  /// Puts the window back. Unless [keepOpen], it goes back to the tray if that
+  /// is where it was.
+  Future<void> closeMini({bool keepOpen = false}) async {
+    if (!miniMode.value) return;
+    try {
+      if (!keepOpen && !_wasShown) await windowManager.hide();
+      await windowManager.setAlwaysOnTop(false);
+      miniMode.value = false;
+      await windowManager.setMinimumSize(const Size(480, 560));
+      if (_bounds != null) await windowManager.setBounds(_bounds!);
+      if (_wasMaximized && (keepOpen || _wasShown)) await windowManager.maximize();
+    } catch (e) {
+      miniMode.value = false;
+      debugPrint('[DesktopManager] closeMini error: $e');
+    }
+  }
+
   Future<void> _initGlobalHotKey() async {
     try {
       await hotKeyManager.unregisterAll();
@@ -201,6 +250,15 @@ class DesktopManager with WindowListener, TrayListener {
           debugPrint('[DesktopManager] Global hotkey Ctrl+Shift+B triggered');
           popupAndRecord();
         },
+      );
+
+      await hotKeyManager.register(
+        HotKey(
+          key: PhysicalKeyboardKey.keyN,
+          modifiers: [HotKeyModifier.control, HotKeyModifier.shift],
+          scope: HotKeyScope.system,
+        ),
+        keyDownHandler: (_) => showMini(),
       );
 
       final lostKey = HotKey(
@@ -225,6 +283,7 @@ class DesktopManager with WindowListener, TrayListener {
   Future<void> popupAndRecord() async {
     if (!isDesktop) return;
     logWindowEvent('show: global hotkey');
+    await closeMini(keepOpen: true);
     try {
       final isVisible = await windowManager.isVisible();
       if (!isVisible) {
@@ -245,6 +304,7 @@ class DesktopManager with WindowListener, TrayListener {
   Future<void> showAndFocus({String reason = 'tray or notification click'}) async {
     if (!isDesktop) return;
     logWindowEvent('show: $reason');
+    await closeMini(keepOpen: true);
     try {
       final isVisible = await windowManager.isVisible();
       if (!isVisible) {
@@ -299,6 +359,7 @@ class DesktopManager with WindowListener, TrayListener {
 
   @override
   void onWindowClose() async {
+    if (miniMode.value) return closeMini(); // the X closes the small card only
     final closeToTray = _settingsService?.closeToTray ?? true;
     logWindowEvent('close button pressed (closeToTray=$closeToTray)');
     if (closeToTray) {
@@ -328,6 +389,9 @@ class DesktopManager with WindowListener, TrayListener {
   @override
   void onTrayMenuItemClick(MenuItem menuItem) async {
     switch (menuItem.key) {
+      case 'whats_next':
+        await showMini();
+        break;
       case 'quick_record':
         await popupAndRecord();
         break;

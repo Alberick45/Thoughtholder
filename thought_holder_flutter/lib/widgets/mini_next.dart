@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../app_theme.dart';
+import '../settings_service.dart';
+import '../thought_provider.dart';
+import '../utils/my_words.dart';
+import '../utils/next_action.dart';
+import '../utils/task_completion.dart';
+import '../utils/title_generator.dart';
+import 'cheer_line.dart';
+
+/// The small "What's next?" window on computers: one task, and a way out.
+class MiniNext extends StatefulWidget {
+  final VoidCallback onClose;
+  final VoidCallback onOpenApp;
+  const MiniNext({super.key, required this.onClose, required this.onOpenApp});
+
+  @override
+  State<MiniNext> createState() => _MiniNextState();
+}
+
+class _MiniNextState extends State<MiniNext> {
+  int _index = 0;
+  String? _doneId;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ThoughtProvider>();
+    final settings = context.watch<SettingsService>();
+    final colors = AppColors.of(settings.theme);
+    final list = suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
+        isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
+    final task = list.isEmpty ? null : list[_index % list.length];
+    final goal = task == null ? null : projectNamed(provider.buckets, task['bucket']?.toString());
+
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onClose},
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: colors.bg,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text("What's next?",
+                        style: appFont(color: colors.text, fontSize: 20, fontWeight: FontWeight.w800)),
+                  ),
+                  TextButton(key: const Key('mini_close'), onPressed: widget.onClose, child: const Text('Close')),
+                ]),
+                CheerLine(
+                  colors: colors,
+                  goals: goalNames(provider.buckets),
+                  own: ownWords(provider.thoughts),
+                  cheeky: settings.cheekyLines,
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (goal != null)
+                        Text('Part of: ${goal['name']}',
+                            style: appFont(color: colors.mute, fontSize: 13, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(
+                        task == null
+                            ? 'Nothing waiting. Open the app and add one small step.'
+                            : TitleGenerator.getIdeaName(task),
+                        style: appFont(color: colors.text, fontSize: 18, height: 1.35),
+                      ),
+                    ]),
+                  ),
+                ),
+                if (_doneId != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () {
+                        provider.markDone(_doneId!, false);
+                        justFinishedIn.value = null;
+                        setState(() => _doneId = null);
+                      },
+                      child: const Text('Done. Undo'),
+                    ),
+                  ),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  if (task != null)
+                    FilledButton(
+                      onPressed: () {
+                        final id = task['id'] as String;
+                        justFinishedIn.value = task['bucket']?.toString();
+                        provider.markDone(id, true);
+                        setState(() => _doneId = id);
+                      },
+                      child: const Text('Done'),
+                    ),
+                  if (list.length > 1)
+                    OutlinedButton(onPressed: () => setState(() => _index++), child: const Text('Another one')),
+                  TextButton(onPressed: widget.onOpenApp, child: const Text('Open app')),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

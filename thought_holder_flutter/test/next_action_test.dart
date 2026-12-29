@@ -11,6 +11,7 @@ import 'package:thought_holder_flutter/app_theme.dart';
 import 'package:thought_holder_flutter/utils/next_action.dart';
 import 'package:thought_holder_flutter/utils/task_completion.dart';
 import 'package:thought_holder_flutter/widgets/goal_nudge.dart';
+import 'package:thought_holder_flutter/widgets/mini_next.dart';
 import 'package:thought_holder_flutter/weekly_checkin_screen.dart';
 
 Map<String, dynamic> _t(String id, String bucket, {int made = 0, String when = 'Soon', int done = 0, String? state}) =>
@@ -22,6 +23,8 @@ class _Fake extends ThoughtProvider {
 
   @override
   List<Map<String, dynamic>> get thoughts => steps;
+  @override
+  List<Map<String, dynamic>> get mainThoughts => const [];
   @override
   List<Map<String, dynamic>> get buckets => made;
   @override
@@ -80,6 +83,14 @@ class _Settings extends SettingsService {
   @override
   Future<void> dismissDirection() async {}
   @override
+  bool isSnoozed(Object? id, {DateTime? now}) => false;
+  @override
+  String? get startHereTaskId => null;
+  @override
+  bool get cheekyLines => true;
+  @override
+  String get theme => 'dark';
+  @override
   Future<void> setDirection({required String want, required String future}) async {
     this.want = want;
     this.future = future;
@@ -88,6 +99,24 @@ class _Settings extends SettingsService {
 }
 
 void main() {
+  testWidgets('the small window offers one task and can be closed', (tester) async {
+    final provider = _Fake()
+      ..made.add({'name': 'Health', 'kind': 'project'})
+      ..steps.add(_t('Walk ten minutes', 'Health'));
+    var closed = false;
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SettingsService>.value(value: _Settings()),
+        ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
+      ],
+      child: MaterialApp(home: MiniNext(onClose: () => closed = true, onOpenApp: () {})),
+    ));
+    expect(find.text('Walk ten minutes'), findsOneWidget);
+    expect(find.text('Part of: Health'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mini_close')));
+    expect(closed, isTrue);
+  });
+
   testWidgets('after finishing a step, or with none, the goal asks what is next', (tester) async {
     final provider = _Fake()
       ..made.add({'name': 'Health', 'kind': 'project'})

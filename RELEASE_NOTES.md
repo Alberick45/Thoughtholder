@@ -15,6 +15,7 @@ plain and true. Start a new section for each version; never add to an old one.
 - Today: tap a task, "Start here" or the line at the top to see all of it: the full text, its goal and its steps
 - Finish a step and Today asks "Done. What's next?" for that goal. A goal with no step asks for one
 - A task's quick view has "Too big? Break it down"
+- Windows: a small "What's next?" window in the middle of the screen, with Done and Close. It opens at start and with reminders (turn off in Settings), from the tray icon, or with Ctrl+Shift+N
 - Library: more space above Board, Inbox and Browse
 - Setup can remind you of your next step at 9 each morning, with one tap
 - Wi-Fi sync now carries what you want in life to your other device. Update both first. Backup files do not include it

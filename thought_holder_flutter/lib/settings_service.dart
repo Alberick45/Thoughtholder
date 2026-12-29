@@ -288,6 +288,13 @@ class SettingsService extends ChangeNotifier {
   }
 
   /// Launch app automatically at system startup (Desktop).
+  /// On computers: open the small "What's next?" window at start and with reminders.
+  bool get popupNext => _box.get('popup_next', defaultValue: true) as bool;
+  Future<void> setPopupNext(bool value) async {
+    await _box.put('popup_next', value);
+    notifyListeners();
+  }
+
   bool get launchAtStartup => _box.get('launch_at_startup', defaultValue: false);
 
   Future<void> setLaunchAtStartup(bool value) async {

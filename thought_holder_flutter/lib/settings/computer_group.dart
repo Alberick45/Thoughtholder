@@ -98,6 +98,14 @@ class _ComputerGroupContentState extends State<ComputerGroupContent> {
         Divider(color: colors.line, height: 1),
         const SizedBox(height: 12),
 
+        SettingsSwitchRow(
+          title: "Pop up What's next",
+          subtitle: 'A small window when the app starts and with reminders. Open it any time with Ctrl+Shift+N',
+          value: settings.popupNext,
+          onChanged: (val) async { await settings.setPopupNext(val); if (mounted) setState(() {}); },
+          colors: colors,
+        ),
+
         // 2. Launch at startup
         SettingsSwitchRow(
           title: 'Launch at startup',

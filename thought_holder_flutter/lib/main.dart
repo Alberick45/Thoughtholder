@@ -32,6 +32,8 @@ import 'background_recording_service.dart';
 import 'notification_service.dart';
 import 'sound_service.dart';
 import 'direction/direction_screen.dart';
+import 'utils/next_action.dart';
+import 'widgets/mini_next.dart';
 import 'starter_buckets_screen.dart';
 import 'utils/global_error_handler.dart';
 import 'services/self_check_service.dart';
@@ -132,7 +134,24 @@ class ThoughtHolderApp extends StatelessWidget {
         ),
         child: MouseRegion(
           cursor: PointerStyle.cursorFor(settings.cursorIdle),
-          child: child ?? const SizedBox.shrink(),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: DesktopManager.instance.miniMode,
+            // The app stays alive underneath, so nothing is lost.
+            builder: (context, mini, app) => Stack(children: [
+              app!,
+              if (mini)
+                Positioned.fill(
+                  child: MiniNext(
+                    onClose: DesktopManager.instance.closeMini,
+                    onOpenApp: () {
+                      context.read<NavigationNotifier>().goToToday();
+                      DesktopManager.instance.closeMini(keepOpen: true);
+                    },
+                  ),
+                ),
+            ]),
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
       title: 'ThoughtHolder',
@@ -208,7 +227,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
       // First run: a few questions that end with something to do. Each one
       // can be skipped. The app tour stays in Settings.
-      if (!settings.hasSeenWelcomeTour && mounted) {
+      final firstRun = !settings.hasSeenWelcomeTour;
+      if (firstRun && mounted) {
         await settings.setHasSeenWelcomeTour(true);
         if (!mounted) return;
         await Navigator.push(
@@ -243,6 +263,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         };
         await WindowsCompanionService.instance.init();
         await WindowsCompanionService.instance.maybeShowDailyNudges(settings, provider);
+        final anything = suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
+            isSnoozed: settings.isSnoozed).isNotEmpty;
+        if (!firstRun && settings.popupNext && anything) await DesktopManager.instance.showMini();
       }
 
       // Startup self-check: fast, non-blocking, completely silent when everything is fine
