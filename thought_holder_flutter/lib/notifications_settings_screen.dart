@@ -264,6 +264,17 @@ class _NotificationsSettingsScreenState
                     ],
                   ),
                   const Divider(height: 24),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: colors.gold,
+                    title: Text('Show my tasks on the widget',
+                        style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                    subtitle: Text('Anyone who sees your home screen can read them.',
+                        style: appFont(color: colors.mute, fontSize: 12)),
+                    value: settings.widgetShowsTasks,
+                    onChanged: settings.setWidgetShowsTasks,
+                  ),
+                  const Divider(height: 24),
                   // Tap target setting
                   Text(
                     'When I tap a Start here nudge, open:',

@@ -1127,6 +1127,13 @@ class SettingsService extends ChangeNotifier {
   }
 
   /// Playful and pushy lines on Today and the widget.
+  /// Today's tasks on the home screen widget, with their words.
+  bool get widgetShowsTasks => _box.get('widget_shows_tasks', defaultValue: true) as bool;
+  Future<void> setWidgetShowsTasks(bool value) async {
+    await _box.put('widget_shows_tasks', value);
+    notifyListeners();
+  }
+
   bool get cheekyLines => _box.get('cheeky_lines', defaultValue: true) as bool;
   Future<void> setCheekyLines(bool value) async {
     await _box.put('cheeky_lines', value);

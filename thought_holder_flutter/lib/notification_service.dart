@@ -119,6 +119,16 @@ class NotificationService extends ChangeNotifier {
     );
   }
 
+  /// Today's tasks for the widget; with none, the best next idea.
+  List<Map<String, dynamic>> _widgetSuggestions(ThoughtProvider provider, SettingsService settings) {
+    final today = suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
+        isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
+    if (today.isNotEmpty) return today;
+    final best = provider.bestNextThought;
+    if (best == null || settings.isSnoozed('${best['id']}') || !isSuggestable(best, provider.buckets)) return const [];
+    return [best];
+  }
+
   /// Re-plans the upcoming nudges shortly after something changed.
   void replanSoon() {
     _replanTimer?.cancel();
@@ -145,13 +155,10 @@ class NotificationService extends ChangeNotifier {
       ),
       nightLines: nightWords,
       buttonLines: buttonLines(),
-      tasks: showWords && provider != null
-          ? widgetTasksJson(
-              suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
-                  isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId),
-              provider.buckets)
+      tasks: settings.widgetShowsTasks && provider != null
+          ? widgetTasksJson(_widgetSuggestions(provider, settings), provider.buckets)
           : '[]',
-      hint: showWords ? '' : "To tick tasks here, turn on Show my idea's words in Settings",
+      hint: settings.widgetShowsTasks ? '' : 'To see your tasks here, turn on Show my tasks on the widget in Settings',
     ));
     final plan = planNudges(
       now: DateTime.now(),
