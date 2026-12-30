@@ -18,6 +18,7 @@ plain and true. Start a new section for each version; never add to an old one.
 - Windows: a small "What's next?" window in the middle of the screen, with Done and Close. It opens at start and with reminders (turn off in Settings), from the tray icon, or with Ctrl+Shift+N
 - Your whole text now shows on Today, the small window and task views, with "More" opening long ones a bit at a time
 - The small Windows window also shows steps and repeats
+- Phone widget: your task in full, with Done, Another one and Undo, without opening the app. A tick is saved the next time you open ThoughtHolder. Make the widget taller to see it all. Needs "Show my idea's words" on
 - Library: more space above Board, Inbox and Browse
 - Setup can remind you of your next step at 9 each morning, with one tap
 - Wi-Fi sync now carries what you want in life to your other device. Update both first. Backup files do not include it

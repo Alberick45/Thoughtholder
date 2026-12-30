@@ -1,10 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:thought_holder_flutter/services/widget_tasks.dart';
 import 'package:thought_holder_flutter/widgets/more_text.dart';
 import 'package:thought_holder_flutter/utils/my_words.dart';
 import 'package:thought_holder_flutter/utils/words.dart';
 
 void main() {
+  test('the widget gets whole words and leaves out what was ticked', () {
+    final json = widgetTasksJson([
+      {'id': 'a', 'content': 'Walk ten minutes before breakfast', 'bucket': 'Health'},
+      {'id': 'b', 'content': 'Call home', 'bucket': null},
+    ], [
+      {'name': 'Health', 'kind': 'project'},
+    ], ticked: {'b'});
+    expect(json, '[{"id":"a","text":"Walk ten minutes before breakfast","goal":"Health"}]');
+    expect(tickedIds('["a",5]'), ['a']);
+    expect(tickedIds('not json'), isEmpty);
+  });
+
   testWidgets('long text opens a bit at a time', (tester) async {
     final long = List.filled(120, 'word').join(' ');
     await tester.pumpWidget(MaterialApp(

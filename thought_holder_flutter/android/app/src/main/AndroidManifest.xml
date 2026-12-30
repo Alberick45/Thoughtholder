@@ -79,6 +79,8 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".WidgetActionReceiver" android:exported="false" />
+
         <receiver android:name=".ThoughtWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -9,6 +9,7 @@ import 'navigation_service.dart';
 import 'services/nudge_messages.dart';
 import 'services/nudge_planner.dart';
 import 'services/widget_sync.dart';
+import 'services/widget_tasks.dart';
 import 'utils/sub_steps.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
@@ -129,6 +130,7 @@ class NotificationService extends ChangeNotifier {
   Future<void> replanNow() async {
     final settings = _settings;
     if (settings == null || !_isAndroid) return;
+    if (_provider != null) await WidgetSync.applyTicks(_provider!);
     final base = buildContext();
     final showWords = settings.showWordsOnLockScreen;
     final provider = _provider;
@@ -143,6 +145,13 @@ class NotificationService extends ChangeNotifier {
       ),
       nightLines: nightWords,
       buttonLines: buttonLines(),
+      tasks: showWords && provider != null
+          ? widgetTasksJson(
+              suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
+                  isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId),
+              provider.buckets)
+          : '[]',
+      hint: showWords ? '' : "To tick tasks here, turn on Show my idea's words in Settings",
     ));
     final plan = planNudges(
       now: DateTime.now(),
