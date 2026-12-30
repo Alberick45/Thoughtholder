@@ -27,10 +27,11 @@ import 'utils/do_next_picker.dart';
 import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
-import 'utils/title_generator.dart';
 import 'widgets/main_picker_sheet.dart';
 import 'widgets/plan_day_sheet.dart';
 import 'widgets/task_peek.dart';
+import 'widgets/more_text.dart';
+import 'widgets/task_info.dart';
 
 /// Home. Answers one question: "what do I do next?"
 /// Shows today's Main tasks as a short checklist with measurable progress,
@@ -354,7 +355,7 @@ class TodayScreen extends StatelessWidget {
 
   Widget _taskTile(BuildContext context, ThoughtProvider provider, AppColors colors, Map<String, dynamic> t,
       {bool highlight = false, bool done = false, bool backAgain = false, VoidCallback? onStartHere}) {
-    final title = TitleGenerator.getIdeaName(t);
+    final title = fullText(t);
     final steps = parseSubSteps(t['sub_steps']);
     final stepsDone = currentStepIndex(t['next_sub_step_index'], steps.length);
     return Padding(
@@ -377,10 +378,8 @@ class TodayScreen extends StatelessWidget {
               child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
+                MoreText(
                 title,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
                 style: appFont(
                   color: done ? colors.mute : colors.text,
                   fontSize: highlight ? 17 : 15,
@@ -468,9 +467,8 @@ class TodayScreen extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(TitleGenerator.getIdeaName(t),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+              MoreText(fullText(t),
+                  lines: 2,
                   style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.25)),
               Text(when, style: appFont(color: colors.mute, fontSize: 12, height: 1.3)),
             ]),

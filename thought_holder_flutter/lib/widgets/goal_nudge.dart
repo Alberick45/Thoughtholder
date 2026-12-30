@@ -6,8 +6,9 @@ import '../app_theme.dart';
 import '../games/game_widgets.dart';
 import '../utils/next_action.dart';
 import '../utils/task_completion.dart';
-import '../utils/title_generator.dart';
 import 'add_step_dialog.dart';
+import 'more_text.dart';
+import 'task_info.dart';
 import 'task_peek.dart';
 
 /// Goals the person said "Not now" to, until the app is restarted.
@@ -33,7 +34,7 @@ class GoalNudge extends StatelessWidget {
           final name = (finished['name'] ?? '').toString();
           final next = stepsOf(name, thoughts).where((t) => !isSnoozed('${t['id']}')).firstOrNull;
           if (next != null) {
-            return _card("Done. What's next for $name?", TitleGenerator.getIdeaName(next), 'Show me',
+            return _card("Done. What's next for $name?", fullText(next), 'Show me',
                 () => unawaited(showTaskPeek(context, next)), () => justFinishedIn.value = null);
           }
           if (stepsOf(name, thoughts).isEmpty) {
@@ -60,8 +61,7 @@ class GoalNudge extends StatelessWidget {
           Text(title, style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w800, height: 1.3)),
           if (detail != null) ...[
             const SizedBox(height: 4),
-            Text(detail, maxLines: 3, overflow: TextOverflow.ellipsis,
-                style: appFont(color: colors.mute, fontSize: 14, height: 1.3)),
+            MoreText(detail, style: appFont(color: colors.mute, fontSize: 14, height: 1.3)),
           ],
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [

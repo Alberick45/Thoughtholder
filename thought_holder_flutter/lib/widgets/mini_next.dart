@@ -8,8 +8,8 @@ import '../thought_provider.dart';
 import '../utils/my_words.dart';
 import '../utils/next_action.dart';
 import '../utils/task_completion.dart';
-import '../utils/title_generator.dart';
 import 'cheer_line.dart';
+import 'task_info.dart';
 
 /// The small "What's next?" window on computers: one task, and a way out.
 class MiniNext extends StatefulWidget {
@@ -61,18 +61,15 @@ class _MiniNextState extends State<MiniNext> {
                 const SizedBox(height: 8),
                 Expanded(
                   child: SingleChildScrollView(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (goal != null)
-                        Text('Part of: ${goal['name']}',
-                            style: appFont(color: colors.mute, fontSize: 13, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(
-                        task == null
-                            ? 'Nothing waiting. Open the app and add one small step.'
-                            : TitleGenerator.getIdeaName(task),
-                        style: appFont(color: colors.text, fontSize: 18, height: 1.35),
-                      ),
-                    ]),
+                    child: task == null
+                        ? Text('Nothing waiting. Open the app and add one small step.',
+                            style: appFont(color: colors.text, fontSize: 17, height: 1.35))
+                        : TaskInfo(
+                            key: ValueKey(task['id']),
+                            task: task,
+                            goal: (goal?['name'] ?? '').toString(),
+                            colors: colors,
+                            lines: 5),
                   ),
                 ),
                 if (_doneId != null)

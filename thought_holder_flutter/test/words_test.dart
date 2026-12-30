@@ -1,8 +1,28 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:thought_holder_flutter/widgets/more_text.dart';
 import 'package:thought_holder_flutter/utils/my_words.dart';
 import 'package:thought_holder_flutter/utils/words.dart';
 
 void main() {
+  testWidgets('long text opens a bit at a time', (tester) async {
+    final long = List.filled(120, 'word').join(' ');
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(width: 300, child: SingleChildScrollView(child: MoreText(long, style: const TextStyle(fontSize: 14)))),
+      ),
+    ));
+    double height() => tester.getSize(find.text(long)).height;
+    final first = height();
+    await tester.tap(find.text('More'));
+    await tester.pump();
+    final second = height();
+    expect(second, greaterThan(first));
+    await tester.tap(find.text('Less'));
+    await tester.pump();
+    expect(height(), first);
+  });
+
   test('lines use goals and own notes, and change over the day', () {
     final lines = dayLines(goals: ['Start a business'], own: ['I finish what I start']);
     expect(lines, contains('You want "Start a business". See what is next.'));

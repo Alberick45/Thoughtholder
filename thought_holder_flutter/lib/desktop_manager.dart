@@ -208,11 +208,12 @@ class DesktopManager with WindowListener, TrayListener {
       if (_wasMaximized) await windowManager.unmaximize();
       _bounds = await windowManager.getBounds();
       miniMode.value = true;
+      // Shown before resizing: resizing a hidden window can leave clicks out of line.
+      await windowManager.show();
       await windowManager.setMinimumSize(const Size(360, 400));
-      await windowManager.setSize(const Size(420, 460));
+      await windowManager.setSize(const Size(440, 560));
       await windowManager.center();
       await windowManager.setAlwaysOnTop(true);
-      await windowManager.show();
       await windowManager.focus();
     } catch (e) {
       debugPrint('[DesktopManager] showMini error: $e');

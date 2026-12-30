@@ -145,8 +145,8 @@ NudgeMessage composeGame(NudgeContext c) {
 String widgetHeadline(NudgeContext c, {required bool showWords}) {
   final step = c.stepText?.trim() ?? '';
   final main = c.mainTitle?.trim() ?? '';
-  if (step.isNotEmpty) return showWords ? 'Next: ${_cap(step, 40)}' : 'A small step is ready';
-  if (main.isNotEmpty) return showWords ? 'Start: ${_cap(main, 40)}' : 'Your next step is ready';
+  if (step.isNotEmpty) return showWords ? 'Next: ${_cap(step, 90)}' : 'A small step is ready';
+  if (main.isNotEmpty) return showWords ? 'Start: ${_cap(main, 90)}' : 'Your next step is ready';
   if (c.unsorted > 0) return 'Sort one idea to find your next step';
   return "All clear. What's on your mind?";
 }

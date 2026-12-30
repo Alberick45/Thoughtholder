@@ -138,7 +138,8 @@ class ThoughtHolderApp extends StatelessWidget {
             valueListenable: DesktopManager.instance.miniMode,
             // The app stays alive underneath, so nothing is lost.
             builder: (context, mini, app) => Stack(children: [
-              app!,
+              // Keys must not reach the hidden app behind the small window.
+              ExcludeFocus(excluding: mini, child: app!),
               if (mini)
                 Positioned.fill(
                   child: MiniNext(
