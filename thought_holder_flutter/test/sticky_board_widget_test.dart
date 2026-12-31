@@ -127,7 +127,7 @@ void main() {
     );
 
     await tester.pump();
-    expect(find.text('PINNED BOARD'), findsOneWidget);
+    expect(find.text('NEEDS ATTENTION'), findsOneWidget);
     expect(find.text('Expand Board'), findsOneWidget);
 
     // Test expanded view
@@ -152,7 +152,7 @@ void main() {
     );
 
     await tester.pump();
-    expect(find.text('BOARD'), findsOneWidget);
+    expect(find.text('NEEDS ATTENTION'), findsOneWidget);
     expect(find.byIcon(Icons.sort), findsWidgets);
     expect(find.textContaining('Sort: View all thoughts'), findsOneWidget);
 

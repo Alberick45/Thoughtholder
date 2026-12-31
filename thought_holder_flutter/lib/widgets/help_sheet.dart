@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../navigation_service.dart';
+import '../now_screen.dart';
 import '../settings_service.dart';
 import '../services/help_topics.dart';
 
@@ -78,6 +79,16 @@ class _HelpSheetState extends State<HelpSheet> {
     }
   }
 
+  Widget _jump(String label, IconData icon, void Function(NavigationNotifier nav) go) => ActionChip(
+        avatar: Icon(icon, size: 16, color: widget.colors.gold),
+        label: Text(label, style: appFont(color: widget.colors.text, fontSize: 12)),
+        onPressed: () {
+          final nav = context.read<NavigationNotifier>();
+          Navigator.of(context).pop();
+          go(nav);
+        },
+      );
+
   Widget _topic(HelpTopic t, {bool big = false}) {
     final c = widget.colors;
     return Container(
@@ -146,6 +157,23 @@ class _HelpSheetState extends State<HelpSheet> {
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.line)),
           ),
         ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          _jump('Today', Icons.home_outlined, (nav) => nav.goToToday()),
+          _jump('Capture', Icons.mic, (nav) => nav.goToCapture()),
+          _jump('Board', Icons.push_pin_outlined, (nav) => nav.setMainTab(NavigationNotifier.tabLibrary)),
+          _jump('Sort', Icons.swap_vert_circle_outlined, (nav) => nav.goToStream(subTab: 'unsorted')),
+          _jump('Finished', Icons.check_circle_outline, (nav) => nav.goToStream(subTab: 'done')),
+          ActionChip(
+            avatar: Icon(Icons.bolt_outlined, size: 16, color: c.gold),
+            label: Text('What fits now', style: appFont(color: c.text, fontSize: 12)),
+            onPressed: () {
+              final navigator = Navigator.of(context);
+              navigator.pop();
+              navigator.push(MaterialPageRoute(builder: (_) => const NowScreen()));
+            },
+          ),
+        ]),
         const SizedBox(height: 12),
         Flexible(
           child: SingleChildScrollView(

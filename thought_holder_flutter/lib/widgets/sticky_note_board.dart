@@ -9,6 +9,7 @@ import '../settings_service.dart';
 import '../sound_service.dart';
 import '../thought_provider.dart';
 import '../utils/title_generator.dart';
+import '../utils/today_list.dart';
 import '../utils/app_toast.dart';
 import '../utils/global_error_handler.dart';
 import 'sticky_note_bucket_picker.dart';
@@ -248,6 +249,16 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
           ),
         ),
         PopupMenuItem<String>(
+          value: 'today',
+          child: Row(
+            children: [
+              const Icon(Icons.today, color: Color(0xFFFFD54F), size: 18),
+              const SizedBox(width: 10),
+              Text('Do it today', style: appFont(color: Colors.white, fontSize: 13)),
+            ],
+          ),
+        ),
+        PopupMenuItem<String>(
           value: 'split',
           child: Row(
             children: [
@@ -343,6 +354,11 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
         } else {
           debugPrint('[RewardFlow] board early-return: rootCtx not mounted');
         }
+        break;
+      case 'today':
+        if (movesToMain(thought)) await provider.fileThought(id, 'Main');
+        await settings.addToToday([id]);
+        if (context.mounted) AppToast.show(context, message: 'On today: "$title"');
         break;
       case 'split':
         _showSplitDialog(context, thought);
@@ -1902,7 +1918,7 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
                 const Icon(Icons.push_pin, color: Color(0xFFFFD54F), size: 16),
                 const SizedBox(width: 8),
                 Text(
-                  'PINNED BOARD',
+                  'NEEDS ATTENTION',
                   style: appFont(
                     color: const Color(0xFFFFD54F),
                     fontWeight: FontWeight.w900,
@@ -2053,7 +2069,7 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
 
                 // Center Title: BOARD only
                 Text(
-                  'BOARD',
+                  'NEEDS ATTENTION',
                   style: appFont(
                     color: const Color(0xFFFFD54F),
                     fontWeight: FontWeight.w900,

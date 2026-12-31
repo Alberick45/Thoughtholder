@@ -32,7 +32,7 @@ Future<void> showTaskPeek(BuildContext context, Map<String, dynamic> task) {
       return SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
-          child: SingleChildScrollView(
+          child: SelectionArea(child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               TaskInfo(task: task, goal: goal, colors: colors, lines: 8),
@@ -53,7 +53,7 @@ Future<void> showTaskPeek(BuildContext context, Map<String, dynamic> task) {
                 ),
               ]),
             ]),
-          ),
+          )),
         ),
       );
     },

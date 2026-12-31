@@ -128,10 +128,10 @@ const List<HelpTopic> helpTopics = [
   ),
   HelpTopic(
     id: 'pinned',
-    title: 'Pinned ideas',
-    summary: 'An idea pinned to the Board shows greyed out with a red PINNED stamp so you never file it twice.',
-    actions: ['Use the ⋯ menu on the idea to unpin it.'],
-    keywords: ['pin', 'pinned', 'board', 'sticky', 'grey', 'stamp'],
+    title: 'Needs attention (the Board)',
+    summary: 'The Board holds up to 7 things you could not do today but should not lose. Later on Today puts a task there. A pinned idea shows greyed out elsewhere with a red PINNED stamp.',
+    actions: ['Right-click or press and hold a note, then Do it today.', 'Use the ⋯ menu on the idea to unpin it.'],
+    keywords: ['pin', 'pinned', 'board', 'sticky', 'grey', 'stamp', 'attention', 'later'],
   ),
   HelpTopic(
     id: 'trash',

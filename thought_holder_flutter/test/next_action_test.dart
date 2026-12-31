@@ -119,6 +119,44 @@ void main() {
     expect(closed, isTrue);
   });
 
+  testWidgets('a message from the app behind never breaks the small window', (tester) async {
+    final mini = ValueNotifier(false);
+    final provider = _Fake()
+      ..made.add({'name': 'Health', 'kind': 'project'})
+      ..steps.add(_t('Walk ten minutes', 'Health'));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SettingsService>.value(value: _Settings()),
+        ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
+      ],
+      child: MaterialApp(
+        builder: (context, child) => ValueListenableBuilder<bool>(
+          valueListenable: mini,
+          builder: (_, on, app) => Stack(children: [
+            app!,
+            if (on) Positioned.fill(child: MiniNext(onClose: () {}, onOpenApp: () {})),
+          ]),
+          child: child,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('hello'), showCloseIcon: true)),
+              child: const Text('say'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('say'));
+    await tester.pumpAndSettle();
+    mini.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Walk ten minutes'), findsOneWidget);
+  });
+
   testWidgets('after finishing a step, or with none, the goal asks what is next', (tester) async {
     final provider = _Fake()
       ..made.add({'name': 'Health', 'kind': 'project'})

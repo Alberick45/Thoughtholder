@@ -38,7 +38,9 @@ class _MiniNextState extends State<MiniNext> {
     final task = list.isEmpty ? null : list[_index % list.length];
     final goal = task == null ? null : projectNamed(provider.buckets, task['bucket']?.toString());
 
-    return CallbackShortcuts(
+    // Its own message area and overlay: a message from the app behind would
+    // otherwise be drawn here, and its close button has nowhere to put a label.
+    return ScaffoldMessenger(child: Overlay.wrap(child: CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onClose},
       child: Focus(
         autofocus: true,
@@ -64,7 +66,7 @@ class _MiniNextState extends State<MiniNext> {
                 const SizedBox(height: 8),
                 Expanded(
                   child: SingleChildScrollView(
-                    child: task == null
+                    child: SelectionArea(child: task == null
                         ? Text('Nothing waiting. Open the app and add one small step.',
                             style: appFont(color: colors.text, fontSize: 17, height: 1.35))
                         : TaskInfo(
@@ -72,7 +74,7 @@ class _MiniNextState extends State<MiniNext> {
                             task: task,
                             goal: (goal?['name'] ?? '').toString(),
                             colors: colors,
-                            lines: 5),
+                            lines: 5)),
                   ),
                 ),
                 if (_doneId != null)
@@ -114,6 +116,6 @@ class _MiniNextState extends State<MiniNext> {
           ),
         ),
       ),
-    );
+    )));
   }
 }

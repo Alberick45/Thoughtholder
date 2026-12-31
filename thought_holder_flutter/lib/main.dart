@@ -137,9 +137,17 @@ class ThoughtHolderApp extends StatelessWidget {
           child: ValueListenableBuilder<bool>(
             valueListenable: DesktopManager.instance.miniMode,
             // The app stays alive underneath, so nothing is lost.
-            builder: (context, mini, app) => Stack(children: [
-              // Keys must not reach the hidden app behind the small window.
-              ExcludeFocus(excluding: mini, child: app!),
+            builder: (context, mini, app) => Stack(fit: StackFit.expand, children: [
+              // Keys must not reach the hidden app behind the small window, and
+              // it keeps its normal minimum size so nothing in it overflows.
+              OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: mini ? 480 : null,
+                maxWidth: mini ? 480 : null,
+                minHeight: mini ? 560 : null,
+                maxHeight: mini ? 560 : null,
+                child: Offstage(offstage: mini, child: ExcludeFocus(excluding: mini, child: app!)),
+              ),
               if (mini)
                 Positioned.fill(
                   child: MiniNext(

@@ -7,6 +7,12 @@ plain and true. Start a new section for each version; never add to an old one.
 ## 1.7.8
 
 - ThoughtHolder is now about one thing: knowing what to do next
+- Fixed the error when the small window opened or the app was minimised
+- Today is calmer: goal steps fold away, coins and XP stay with the games, and "Too much?" appears only past three tasks
+- Quick moves are now in help (the ? at the top), which can take you anywhere
+- The Board is now "Needs attention": Later on Today puts a task there, and "Do it today" brings it back
+- You can highlight and copy text on Today, the small window and an idea's page
+- Cards have more depth
 - Today holds only what you chose for today. The next day it asks about what is left: Today, I did it, or Later, which keeps it on your list. Nothing is deleted
 - After this update, what was already on Main is asked about once. "Start fresh" puts it all on your list
 - Take a task off today with its cross. A fresh day offers a goal step, an everyday task and an idea

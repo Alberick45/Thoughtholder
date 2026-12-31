@@ -1,6 +1,9 @@
 /// How many tasks Today puts in front of you at once. Everything else waits under "Also on Main".
 const int todayFocusLimit = 5;
 
+/// Three done is a good day. Past this, Today offers to move the rest.
+const int todayEnough = 3;
+
 /// The tasks to focus on now, and the ones that wait.
 class TodayPlan<T> {
   final List<T> focus;

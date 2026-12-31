@@ -12,7 +12,6 @@ import 'services/achievement_service.dart';
 import 'services/daily_quests.dart';
 import 'navigation_service.dart';
 import 'services/economy_config.dart';
-import 'now_screen.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
 import 'thought_provider.dart';
@@ -96,7 +95,6 @@ class TodayScreen extends StatelessWidget {
     final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
     // Only today's: older finished tasks stay under Library > Browse > Finished.
     final done = all.where((t) => _isDone(t) && _finishedToday(t)).toList();
-    final unsorted = provider.unsortedThoughts.length;
     final openIds = {for (final t in open) t['id']};
     final goalSteps = [
       for (final t in projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed))
@@ -109,7 +107,7 @@ class TodayScreen extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
+          child: SelectionArea(child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
               Padding(
@@ -143,7 +141,7 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ]),
               ),
-              _progressCard(colors, game, open.length + done.length, done.length, open),
+              _progressCard(colors, game, open.length + done.length, done.length, labs: settings.labsEnabled),
               if (asking.isNotEmpty) _askCard(context, provider, settings, colors, asking),
               if (active.isEmpty && done.isEmpty && provider.thoughts.isNotEmpty)
                 _FreshDay(
@@ -191,10 +189,6 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ),
               if (settings.labsEnabled) const _QuestsCard(),
-              if (goalSteps.isNotEmpty) ...[
-                SectionTitle('Next for your goals', colors: colors),
-                for (final t in goalSteps) _taskTile(context, provider, colors, t),
-              ],
               if (open.isEmpty && done.isEmpty)
                 _emptyMain(context, colors, nav)
               else ...[
@@ -226,12 +220,13 @@ class TodayScreen extends StatelessWidget {
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('Add from my ideas'),
                     ),
-                    // Always there so nothing jumps; usable once there is more than one task.
-                    TextButton.icon(
-                      onPressed: active.length > 1 ? () => _moveRestToLater(context, settings, active) : null,
-                      icon: const Icon(Icons.schedule, size: 18),
-                      label: const Text('Too much? Keep the first, move the rest'),
-                    ),
+                    // Offered only when today has grown past a manageable few.
+                    if (active.length > todayEnough)
+                      TextButton.icon(
+                        onPressed: () => _moveRestToLater(context, settings, active),
+                        icon: const Icon(Icons.schedule, size: 18),
+                        label: const Text('Too much? Keep the first, move the rest'),
+                      ),
                   ],
                 ),
                 if (later.isNotEmpty) ...[
@@ -249,6 +244,13 @@ class TodayScreen extends StatelessWidget {
                     children: [for (final t in done) _taskTile(context, provider, colors, t, done: true)],
                   ),
               ],
+              if (goalSteps.isNotEmpty)
+                _AlsoOnMain(
+                  colors: colors,
+                  count: goalSteps.length,
+                  label: 'Next for your goals',
+                  children: [for (final t in goalSteps) _taskTile(context, provider, colors, t)],
+                ),
               if (listed.isNotEmpty)
                 _AlsoOnMain(
                   colors: colors,
@@ -256,60 +258,23 @@ class TodayScreen extends StatelessWidget {
                   label: 'On your list, not today',
                   children: [for (final t in listed) _listTile(settings, colors, t)],
                 ),
-              SectionTitle('Quick moves', colors: colors),
-              Row(children: [
-                Expanded(
-                  child: _move(
-                    colors,
-                    icon: Icons.bolt_outlined,
-                    title: 'Now',
-                    subtitle: 'What fits this moment',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NowScreen())),
+              if (provider.pinnedCount > 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => nav.setMainTab(NavigationNotifier.tabLibrary),
+                    icon: const Icon(Icons.push_pin_outlined, size: 18),
+                    label: Text('${provider.pinnedCount} on your Board need attention'),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _move(
-                    colors,
-                    icon: Icons.mic,
-                    title: 'Capture',
-                    subtitle: 'Get it out of your head',
-                    onTap: nav.goToCapture,
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(
-                  child: _move(
-                    colors,
-                    icon: Icons.swap_vert_circle_outlined,
-                    title: 'Sort $unsorted',
-                    subtitle: unsorted == 0
-                        ? 'Nothing waiting'
-                        : 'Earn +${EconomyConfig.sortBatchReward} coins at ${EconomyConfig.sortBatchSize}',
-                    onTap: () => nav.goToStream(subTab: 'unsorted'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(child: SizedBox()),
-              ]),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () { nav.setMainTab(NavigationNotifier.tabLibrary); nav.goToStream(subTab: 'done'); },
-                  icon: const Icon(Icons.check_circle_outline, size: 18),
-                  label: const Text('See completed'),
-                ),
-              ),
             ],
-          ),
+          )),
         ),
       ),
     );
   }
 
-  Widget _progressCard(AppColors colors, GamificationService game, int total, int doneCount, List<Map<String, dynamic>> open) {
+  Widget _progressCard(AppColors colors, GamificationService game, int total, int doneCount, {required bool labs}) {
     final frac = total == 0 ? 0.0 : doneCount / total;
     final String headline;
     final String sub;
@@ -327,12 +292,12 @@ class TodayScreen extends StatelessWidget {
     return GameCard(
       colors: colors,
       accent: colors.gold,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       child: Column(children: [
         Row(children: [
           SizedBox(
-            width: 76,
-            height: 76,
+            width: 60,
+            height: 60,
             child: Stack(alignment: Alignment.center, children: [
               SizedBox.expand(
                 child: CircularProgressIndicator(
@@ -355,8 +320,15 @@ class TodayScreen extends StatelessWidget {
             ]),
           ),
         ]),
-        const SizedBox(height: 16),
-        Row(children: [
+        if (game.streak > 0 && !labs) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Tag('${game.streak} day streak', color: const Color(0xFFFF7043)),
+          ),
+        ],
+        if (labs) const SizedBox(height: 16),
+        if (labs) Row(children: [
           Expanded(
             child: StatPill(
               colors: colors,
@@ -546,7 +518,7 @@ class TodayScreen extends StatelessWidget {
             Wrap(spacing: 8, children: [
               FilledButton.tonal(onPressed: () => settings.addToToday([t['id'] as String]), child: const Text('Today')),
               OutlinedButton(onPressed: () => completeMainTask(context, provider, t), child: const Text('I did it')),
-              TextButton(onPressed: () => settings.leaveOnList([t['id'] as String]), child: const Text('Later')),
+              TextButton(onPressed: () => _later(context, provider, settings, t['id'] as String), child: const Text('Later')),
             ]),
           ],
           const SizedBox(height: 6),
@@ -559,6 +531,17 @@ class TodayScreen extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  /// Off today but not forgotten: it goes on the Board if there is room.
+  Future<void> _later(BuildContext context, ThoughtProvider provider, SettingsService settings, String id) async {
+    final messenger = ScaffoldMessenger.of(context);
+    unawaited(settings.leaveOnList([id]));
+    final pinned = await provider.pinToBoard(id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(pinned ? 'On your Board, so you keep sight of it.' : 'Kept on your list. The Board is full.')));
   }
 
   Widget _listTile(SettingsService settings, AppColors colors, Map<String, dynamic> t) => Padding(
@@ -659,22 +642,6 @@ class TodayScreen extends StatelessWidget {
           ),
         ]),
       ),
-    );
-  }
-
-  Widget _move(AppColors colors,
-      {required IconData icon, required String title, required String subtitle, required VoidCallback onTap}) {
-    return GameCard(
-      colors: colors,
-      onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: colors.gold, size: 26),
-        const SizedBox(height: 10),
-        Text(title, style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w800, height: 1.1)),
-        const SizedBox(height: 3),
-        Text(subtitle, style: appFont(color: colors.mute, fontSize: 12, height: 1.25)),
-      ]),
     );
   }
 }
@@ -857,7 +824,8 @@ class _DoNextSectionState extends State<_DoNextSection> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionTitle('Next up', colors: colors,
           trailing: widget.active.isEmpty ? null : (rest.isEmpty ? '${filtered.length} left' : '${focus.length} of ${filtered.length}')),
-      Wrap(spacing: 8, runSpacing: 8, children: [
+      if (widget.active.length > todayEnough)
+        Wrap(spacing: 8, runSpacing: 8, children: [
         for (final f in const <String?>[null, DoNextPicker.filterQuick, DoNextPicker.filterLowEnergy, DoNextPicker.filterWaiting])
           ChoiceChip(
             label: Text(f ?? 'All'),

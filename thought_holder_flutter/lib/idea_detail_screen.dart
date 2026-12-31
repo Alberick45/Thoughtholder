@@ -151,7 +151,7 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
+      body: SelectionArea(child: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(20.0),
           child: Column(
@@ -196,7 +196,7 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 

@@ -22,19 +22,27 @@ class GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border = accent == null ? colors.line : accent!.withValues(alpha: .55);
+    final light = colors.brightness == Brightness.light;
     final body = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: colors.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: border),
-        gradient: accent == null
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [accent!.withValues(alpha: .14), colors.card],
-              ),
+        // Lit from the top left, like a real card.
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(
+                accent?.withValues(alpha: .14) ?? Colors.white.withValues(alpha: light ? .5 : .045), colors.card),
+            colors.card,
+          ],
+        ),
+        // A tight contact shadow plus a wide soft one.
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: light ? .07 : .28), blurRadius: 3, offset: const Offset(0, 1)),
+          BoxShadow(color: Colors.black.withValues(alpha: light ? .08 : .24), blurRadius: 18, offset: const Offset(0, 8)),
+        ],
       ),
       child: child,
     );
