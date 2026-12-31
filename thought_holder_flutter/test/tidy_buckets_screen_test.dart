@@ -101,6 +101,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Set the rest to Everyday'));
     await tester.pumpAndSettle();
+    expect(find.text('Change 1 bucket to Everyday?'), findsOneWidget); // warns before dropping a label
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
 
     expect(provider.buckets.map((b) => b['kind']), ['everyday', 'project', 'idea']);
   });

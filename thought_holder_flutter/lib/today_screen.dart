@@ -30,6 +30,7 @@ import 'utils/task_completion.dart';
 import 'widgets/plan_day_sheet.dart';
 import 'widgets/task_peek.dart';
 import 'widgets/more_text.dart';
+import 'widgets/motion.dart';
 import 'widgets/task_info.dart';
 
 /// Home. Answers one question: "what do I do next?"
@@ -131,9 +132,9 @@ class TodayScreen extends StatelessWidget {
                 ]),
               ),
               _progressCard(colors, game, open.length + done.length, done.length, labs: settings.labsEnabled),
-              if (asking.isNotEmpty) _askCard(context, provider, settings, colors, asking),
+              if (asking.isNotEmpty) Appear(child: _askCard(context, provider, settings, colors, asking)),
               // Nothing left to do: planning is the main thing to do.
-              if (active.isEmpty) _planCard(context, colors, done: done.isNotEmpty),
+              if (active.isEmpty) Appear(child: _planCard(context, colors, done: done.isNotEmpty)),
               if (active.isEmpty && done.isEmpty && provider.thoughts.isNotEmpty)
                 _FreshDay(
                   colors: colors,
@@ -273,11 +274,16 @@ class TodayScreen extends StatelessWidget {
             height: 60,
             child: Stack(alignment: Alignment.center, children: [
               SizedBox.expand(
-                child: CircularProgressIndicator(
-                  value: frac,
-                  strokeWidth: 7,
-                  backgroundColor: colors.line,
-                  valueColor: AlwaysStoppedAnimation(frac >= 1 ? colors.ok : colors.gold),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: frac),
+                  duration: const Duration(milliseconds: 600),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, value, __) => CircularProgressIndicator(
+                    value: value,
+                    strokeWidth: 7,
+                    backgroundColor: colors.line,
+                    valueColor: AlwaysStoppedAnimation(frac >= 1 ? colors.ok : colors.gold),
+                  ),
                 ),
               ),
               Text('${(frac * 100).round()}%',
@@ -352,13 +358,27 @@ class TodayScreen extends StatelessWidget {
       ));
   }
 
+  void _notToday(BuildContext context, String id) {
+    final settings = context.read<SettingsService>();
+    unawaited(settings.leaveOnList([id]));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: const Text('Off today. Still on your list.'),
+        action: SnackBarAction(label: 'Undo', onPressed: () => settings.addToToday([id])),
+      ));
+  }
+
   Widget _taskTile(BuildContext context, ThoughtProvider provider, AppColors colors, Map<String, dynamic> t,
       {bool highlight = false, bool done = false, bool backAgain = false, VoidCallback? onStartHere}) {
     final title = fullText(t);
     final steps = parseSubSteps(t['sub_steps']);
     final stepsDone = currentStepIndex(t['next_sub_step_index'], steps.length);
     final marked = context.read<SettingsService>().todayMarks.containsKey('${t['id']}');
-    return Padding(
+    return Appear(
+      key: ValueKey('task-${t['id']}'),
+      still: reduceMotion(context, context.read<SettingsService>()),
+      child: Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GameCard(
         colors: colors,
@@ -406,27 +426,20 @@ class TodayScreen extends StatelessWidget {
                       style: appFont(color: colors.mute, fontSize: 12, height: 1.2),
                     ),
                   ),
+                // In words: a bare cross reads as "delete".
+                if (!done && (marked || (t['bucket'] ?? '').toString().trim().toLowerCase() == 'main'))
+                  TextButton(
+                    onPressed: () => _notToday(context, t['id'] as String),
+                    style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: const EdgeInsets.only(top: 6, right: 12, bottom: 2),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                    child: Text('Not today', style: appFont(color: colors.mute, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ),
               ]),
               ),
             ),
           ),
-          // Main tasks can be taken off today; goal steps are only suggestions.
-          if (!done && (marked || (t['bucket'] ?? '').toString().trim().toLowerCase() == 'main'))
-            IconButton(
-              tooltip: 'Not today',
-              visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.close, size: 18, color: colors.mute),
-              onPressed: () {
-                final settings = context.read<SettingsService>();
-                unawaited(settings.leaveOnList([t['id'] as String]));
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(
-                    content: const Text('Off today. Still on your list.'),
-                    action: SnackBarAction(label: 'Undo', onPressed: () => settings.addToToday([t['id'] as String])),
-                  ));
-              },
-            ),
           if (backAgain)
             // It used to be a plain label that nothing could clear. One tap now says "seen it".
             Padding(
@@ -468,7 +481,7 @@ class TodayScreen extends StatelessWidget {
             ),
         ]),
       ),
-    );
+    ));
   }
 
   /// "Did you do this?" for what was planned on an earlier day.

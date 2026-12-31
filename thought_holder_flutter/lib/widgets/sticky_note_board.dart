@@ -10,6 +10,7 @@ import '../sound_service.dart';
 import '../thought_provider.dart';
 import '../utils/title_generator.dart';
 import '../utils/today_list.dart';
+import 'motion.dart';
 import '../utils/app_toast.dart';
 import '../utils/global_error_handler.dart';
 import 'sticky_note_bucket_picker.dart';
@@ -329,6 +330,7 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
     switch (selected) {
       case 'done':
         setState(() => _peelingThoughtId = id);
+        showDoneBurst(Overlay.maybeOf(context), still: reduceMotion(context, settings));
         final reduce = settings.reduceAnimations || (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
         await Future.delayed(Duration(milliseconds: reduce ? 0 : 260));
         final rootCtx = GlobalErrorHandler.navigatorKey.currentContext ?? context;
@@ -1986,7 +1988,7 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
-                              '+ No pinned thoughts yet. Click "Pin to board" in any menu or right-click to add.',
+                              'Nothing needs attention. Tasks you put off from Today wait here. Right-click to add one.',
                               textAlign: TextAlign.center,
                               style: appFont(
                                   color: colors.mute, fontSize: 12),

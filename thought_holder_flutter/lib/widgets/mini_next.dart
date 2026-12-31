@@ -10,6 +10,7 @@ import '../utils/next_action.dart';
 import '../utils/task_completion.dart';
 import '../utils/today_list.dart';
 import 'cheer_line.dart';
+import 'motion.dart';
 import 'task_info.dart';
 
 /// The small "What's next?" window on computers: one task, and a way out.
@@ -91,15 +92,16 @@ class _MiniNextState extends State<MiniNext> {
                   ),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   if (task != null)
-                    FilledButton(
+                    Builder(builder: (inside) => FilledButton(
                       onPressed: () {
+                        showDoneBurst(Overlay.maybeOf(inside), still: reduceMotion(inside, settings));
                         final id = task['id'] as String;
                         justFinishedIn.value = task['bucket']?.toString();
                         provider.markDone(id, true);
                         setState(() => _doneId = id);
                       },
                       child: const Text('Done'),
-                    ),
+                    )),
                   if (list.length > 1)
                     OutlinedButton(onPressed: () => setState(() => _index++), child: const Text('Another one')),
                   if (task != null && today.any((t) => t['id'] == task['id']))

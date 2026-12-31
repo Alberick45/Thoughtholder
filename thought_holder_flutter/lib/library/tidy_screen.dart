@@ -72,9 +72,27 @@ class _TidyBucketsScreenState extends State<TidyBucketsScreen> {
 
   Future<void> _setRestEveryday() async {
     final provider = context.read<ThoughtProvider>();
-    for (final b in _tidyable(provider.buckets)) {
-      final name = (b['name'] ?? '').toString();
-      if (_chosen.contains(name) || _kindOf(b) == LibraryKinds.everyday) continue;
+    final losing = [
+      for (final b in _tidyable(provider.buckets))
+        if (!_chosen.contains((b['name'] ?? '').toString()) && _kindOf(b) != LibraryKinds.everyday)
+          (b['name'] ?? '').toString(),
+    ];
+    if (losing.isEmpty) return;
+    // This drops labels such as Project, so say which ones first.
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(losing.length == 1 ? 'Change 1 bucket to Everyday?' : 'Change ${losing.length} buckets to Everyday?'),
+        content: Text('${losing.join(', ')} will lose ${losing.length == 1 ? 'its' : 'their'} current kind. '
+            'Goals stop suggesting steps from anything that was a project.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep them')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Change')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    for (final name in losing) {
       await provider.setBucketKind(name, LibraryKinds.everyday);
     }
   }

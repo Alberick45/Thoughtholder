@@ -9,6 +9,9 @@ plain and true. Start a new section for each version; never add to an old one.
 - ThoughtHolder is now about one thing: knowing what to do next
 - Today shows only what to do now and next. Goal steps and put-off tasks go to the Board by themselves; "Do it today" brings one back
 - A big "Plan my day" appears when nothing is left, and it is also in help
+- Finishing a task springs up a tick, tasks rise into place and the progress ring fills. "Reduce animations" turns the movement off
+- "Not today" is now written out instead of a cross
+- Re-sort old buckets warns before "Set the rest to Everyday" removes a Project or Idea label
 - Fixed the error when the small window opened or the app was minimised
 - Today is calmer: goal steps fold away, coins and XP stay with the games, and "Too much?" appears only past three tasks
 - Quick moves are now in help (the ? at the top), which can take you anywhere

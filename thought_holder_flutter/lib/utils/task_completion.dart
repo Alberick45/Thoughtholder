@@ -6,6 +6,7 @@ import '../services/gamification_service.dart';
 import '../services/reward_feedback_service.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
+import '../widgets/motion.dart';
 import 'global_error_handler.dart';
 import 'title_generator.dart';
 
@@ -26,6 +27,8 @@ Future<int> completeMainTask(
   final rootCtx = GlobalErrorHandler.navigatorKey.currentContext ?? context;
   final name = TitleGenerator.getIdeaName(task);
   final id = task['id'];
+  final overlay = GlobalErrorHandler.navigatorKey.currentState?.overlay ?? Overlay.maybeOf(context);
+  showDoneBurst(overlay, still: reduceMotion(context, settings));
   unawaited(settings.unsnoozeTask(id));
   final xp = await provider.markDone(id, true);
   justFinishedIn.value = task['bucket']?.toString();

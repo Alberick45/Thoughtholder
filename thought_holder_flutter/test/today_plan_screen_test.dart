@@ -125,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Start focus'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Not today'));
+    await tester.tap(find.text('Not today'));
     await tester.pumpAndSettle();
     expect(find.text('Off today. Still on your list.'), findsOneWidget);
     expect(find.textContaining('Start focus'), findsNothing);

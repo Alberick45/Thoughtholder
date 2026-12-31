@@ -49,6 +49,7 @@ class RewardFeedbackService {
     }
     haptic(settings);
     SoundService.instance.play(SoundEvent.done, settings: settings);
+    if (!settings.labsEnabled) return; // XP numbers belong to the games
     final root = _rootContext(context);
     final reduce = _reduce(settings, root);
     final overlay = root != null ? Overlay.maybeOf(root) : Overlay.maybeOf(context);
