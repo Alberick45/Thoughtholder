@@ -209,7 +209,7 @@ class ThoughtProvider with ChangeNotifier {
           0;
 
       if (shouldResetRepeat(repeat, lastCompleted, now)) {
-        await DatabaseHelper.instance.updateThoughtDone(t['id'] as String, false);
+        await DatabaseHelper.instance.updateThoughtDone(t['id'] as String, false, repeatReset: true);
         _thoughts[i]['done'] = 0;
         _thoughts[i]['status'] = 'active';
         _thoughts[i]['done_at'] = null;

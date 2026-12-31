@@ -391,10 +391,20 @@ class BleMergeEngine {
         final bool statusAWins = cmpStatus > 0 || (cmpStatus == 0 && coordinatorDeviceId == a['updated_by']);
         final statusWinner = statusAWins ? a : b;
 
-        merged['status'] = statusWinner['status'];
-        merged['done'] = statusWinner['done'];
+        // Ticked or unticked is decided by when that happened, not by which row
+        // changed last: a later pin or rename must not undo a tick.
+        final doneWinner = _newerTick(a, b) ?? statusWinner;
+        final done = _isDone(doneWinner);
+        merged['status'] = _flag(statusWinner['trashed']) || _isDone(statusWinner) == done
+            ? statusWinner['status']
+            : doneWinner['status'];
+        merged['done'] = done ? 1 : 0;
         merged['trashed'] = statusWinner['trashed'];
-        merged['done_at'] = statusWinner['done_at'];
+        merged['done_at'] = doneWinner['done_at'];
+        final completed = max((a['last_completed_at'] as num?)?.toInt() ?? 0,
+            (b['last_completed_at'] as num?)?.toInt() ?? 0);
+        if (completed > 0) merged['last_completed_at'] = completed;
+        if (merged['done'] != a['done'] || merged['done_at'] != a['done_at']) hasChanges = true;
         merged['trashed_at'] = statusWinner['trashed_at'];
 
         if (merged['trashed'] == 1 && a['trashed'] != 1) {
@@ -500,6 +510,20 @@ class BleMergeEngine {
       trashedCount: trashed,
       mergedBucketNames: mergedBucketNames,
     );
+  }
+
+  static bool _flag(Object? v) => v == 1 || v == true;
+
+  static bool _isDone(Map<String, dynamic> t) =>
+      _flag(t['done']) || t['status'] == 'completed' || t['status'] == 'done';
+
+  /// The row ticked or unticked most recently, or null when neither says.
+  /// done_at is the time of the tick, or minus the time of the untick.
+  static Map<String, dynamic>? _newerTick(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final ta = (a['done_at'] as num?)?.toInt().abs() ?? 0;
+    final tb = (b['done_at'] as num?)?.toInt().abs() ?? 0;
+    if (ta == tb) return null;
+    return ta > tb ? a : b;
   }
 
   /// The bucket row the user touched most recently. One that was never edited

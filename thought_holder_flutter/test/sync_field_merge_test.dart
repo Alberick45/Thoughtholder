@@ -81,4 +81,46 @@ void main() {
     expect(bucket['id'], 'older');
     expect(bucket['kind'], 'idea');
   });
+
+  group('ticks', () {
+    Map<String, dynamic> ticked(int at, String stamp, String device) => _row(
+        {'done': 1, 'status': 'completed', 'done_at': at, 'last_completed_at': at}, stamp, device);
+
+    test('a later pin elsewhere does not undo a tick', () {
+      final pinned = _row({'is_pinned': 1, 'board_position': 0, 'done_at': null}, '3000', 'laptop');
+      for (final merged in [
+        _merge(ticked(2000, '2000', 'phone'), pinned).mergedThoughts.single,
+        _merge(pinned, ticked(2000, '2000', 'phone')).mergedThoughts.single,
+      ]) {
+        expect(merged['done'], 1);
+        expect(merged['status'], 'completed');
+        expect(merged['done_at'], 2000);
+        expect(merged['last_completed_at'], 2000);
+        expect(merged['is_pinned'], 1);
+      }
+    });
+
+    test('a later untick wins, even if the ticked copy was changed afterwards', () {
+      final unticked = _row({'done_at': -3000}, '3000', 'laptop');
+      final merged = _merge(ticked(2000, '4000', 'phone'), unticked).mergedThoughts.single;
+      expect(merged['done'], 0);
+      expect(merged['status'], 'active');
+      expect(merged['done_at'], -3000);
+    });
+
+    test('a repeat coming back late does not undo a newer tick', () {
+      // The laptop reset yesterday's tick (1000) after the phone ticked today (2000).
+      final reset = _row({'done_at': -1001, 'last_completed_at': 1000}, '3000', 'laptop');
+      final merged = _merge(ticked(2000, '2000', 'phone'), reset).mergedThoughts.single;
+      expect(merged['done'], 1);
+      expect(merged['last_completed_at'], 2000);
+    });
+
+    test('a trashed task stays trashed', () {
+      final trashed = _row({'trashed': 1, 'status': 'vaulted_trash', 'done_at': null}, '3000', 'laptop');
+      final merged = _merge(ticked(2000, '2000', 'phone'), trashed).mergedThoughts.single;
+      expect(merged['trashed'], 1);
+      expect(merged['status'], 'vaulted_trash');
+    });
+  });
 }

@@ -216,7 +216,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         UPDATE thoughts SET
           done = 0,
           status = 'active',
-          done_at = NULL,
+          done_at = CASE WHEN done = 1 THEN ? ELSE done_at END,
           bucket = ?,
           bucket_id = ?,
           updated_at = ?,
@@ -224,6 +224,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           revision = revision + 1
         WHERE id = ?
       ''', [
+        -DateTime.now().millisecondsSinceEpoch,
         bucketToSet,
         bucketIdToSet,
         Hlc.now(deviceId).toString(),

@@ -729,13 +729,19 @@ WHERE id = ? AND LOWER(TRIM(COALESCE(bucket, ''))) = 'raw' AND (trashed IS NULL 
     final int done = (status == 'completed') ? 1 : 0;
     final int trashed = (status == 'vaulted_trash') ? 1 : 0;
     final int now = DateTime.now().millisecondsSinceEpoch;
+    // Unticking is stamped as a negative done_at so sync knows when it happened.
+    final doneAt = done == 1
+        ? '?'
+        : trashed == 1
+            ? '?'
+            : 'CASE WHEN done = 1 THEN ? ELSE done_at END';
 
     await db.rawUpdate('''
 UPDATE thoughts SET
   status = ?,
   done = ?,
   trashed = ?,
-  done_at = ?,
+  done_at = $doneAt,
   trashed_at = ?,
   updated_at = ?,
   updated_by = ?,
@@ -745,7 +751,7 @@ WHERE id = ?
       status,
       done,
       trashed,
-      done == 1 ? now : null,
+      done == 1 ? now : (trashed == 1 ? null : -now),
       trashed == 1 ? now : null,
       Hlc.now(node).toString(),
       node,
@@ -896,7 +902,9 @@ WHERE id = ?
 ''', [newWhen, newTime, Hlc.now(node).toString(), node, id]);
   }
 
-  Future<void> updateThoughtDone(String id, bool done, {String? deviceId}) async {
+  /// [repeatReset] is a repeating task coming back by itself: it undoes only the
+  /// tick it replaces, so a newer tick from another device still counts.
+  Future<void> updateThoughtDone(String id, bool done, {String? deviceId, bool repeatReset = false}) async {
     final db = await instance.database;
     final node = deviceId ?? currentDeviceId;
     final int now = DateTime.now().millisecondsSinceEpoch;
@@ -924,12 +932,13 @@ WHERE id = ?
 UPDATE thoughts SET
   done = 0,
   status = 'active',
-  done_at = NULL,
+  done_at = CASE WHEN done = 1 THEN ${repeatReset ? '-(COALESCE(done_at, last_completed_at, 0) + 1)' : '?'} ELSE done_at END,
   updated_at = ?,
   updated_by = ?,
   revision = revision + 1
 WHERE id = ?
 ''', [
+        if (!repeatReset) -now,
         Hlc.now(node).toString(),
         node,
         id,

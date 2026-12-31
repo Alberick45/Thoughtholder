@@ -7,6 +7,7 @@ plain and true. Start a new section for each version; never add to an old one.
 ## 1.7.8
 
 - ThoughtHolder is now about one thing: knowing what to do next
+- Sync no longer loses a tick when the same task was changed later on your other device. Update both devices before syncing
 - Today shows only what to do now and next. Goal steps and put-off tasks go to the Board by themselves; "Do it today" brings one back
 - A big "Plan my day" appears when nothing is left, and it is also in help
 - Finishing a task springs up a tick, tasks rise into place and the progress ring fills. "Reduce animations" turns the movement off
