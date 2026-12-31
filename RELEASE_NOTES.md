@@ -7,6 +7,8 @@ plain and true. Start a new section for each version; never add to an old one.
 ## 1.7.8
 
 - ThoughtHolder is now about one thing: knowing what to do next
+- Today shows only what to do now and next. Goal steps and put-off tasks go to the Board by themselves; "Do it today" brings one back
+- A big "Plan my day" appears when nothing is left, and it is also in help
 - Fixed the error when the small window opened or the app was minimised
 - Today is calmer: goal steps fold away, coins and XP stay with the games, and "Too much?" appears only past three tasks
 - Quick moves are now in help (the ? at the top), which can take you anywhere

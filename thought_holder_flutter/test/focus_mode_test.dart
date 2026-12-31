@@ -341,7 +341,7 @@ void main() {
       ));
       await tester.pump();
       expect(find.text('Nothing planned yet'), findsOneWidget);
-      expect(find.text('Pick from my ideas'), findsOneWidget);
+      expect(find.text('Plan my day'), findsOneWidget);
       expect(find.textContaining('Start focus'), findsNothing);
     });
 
@@ -364,8 +364,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Start focus (2 tasks)'), findsOneWidget); // a + c; b is snoozed
-      expect(find.text('Later'.toUpperCase()), findsOneWidget);
-      expect(find.text('Bring back'), findsOneWidget);
+      expect(find.text('Call the bank'), findsNothing); // waits off Today, on the Board
       expect(find.text('Back again'), findsOneWidget); // c's snooze ran out
 
       // Tapping the label clears it, so it is not stuck on the task for ever.

@@ -1128,6 +1128,12 @@ class SettingsService extends ChangeNotifier {
     await _saveMarks(mergeMarks(todayMarks, theirs));
   }
 
+  /// Tasks already put on the Board by the app, so removing one is respected.
+  Set<String> get boardOffered => {...(_box.get('board_offered') as List? ?? const []).cast<String>()};
+  Future<void> noteBoardOffered(Iterable<String> ids) async {
+    unawaited(_box.put('board_offered', {...boardOffered, ...ids}.toList()));
+  }
+
   /// Minimising the window on a computer leaves the small card instead.
   bool get miniOnMinimize => _box.get('mini_on_minimize', defaultValue: true) as bool;
   Future<void> setMiniOnMinimize(bool value) async {

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../navigation_service.dart';
 import '../now_screen.dart';
+import 'plan_day_sheet.dart';
 import '../settings_service.dart';
 import '../services/help_topics.dart';
 
@@ -160,6 +162,16 @@ class _HelpSheetState extends State<HelpSheet> {
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 6, children: [
           _jump('Today', Icons.home_outlined, (nav) => nav.goToToday()),
+          ActionChip(
+            avatar: Icon(Icons.edit_note, size: 16, color: c.gold),
+            label: Text('Plan my day', style: appFont(color: c.text, fontSize: 12)),
+            onPressed: () {
+              final navigator = Navigator.of(context);
+              context.read<NavigationNotifier>().goToToday();
+              navigator.pop();
+              unawaited(showPlanMyDay(navigator.context));
+            },
+          ),
           _jump('Capture', Icons.mic, (nav) => nav.goToCapture()),
           _jump('Board', Icons.push_pin_outlined, (nav) => nav.setMainTab(NavigationNotifier.tabLibrary)),
           _jump('Sort', Icons.swap_vert_circle_outlined, (nav) => nav.goToStream(subTab: 'unsorted')),

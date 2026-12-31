@@ -11,7 +11,9 @@ String fullText(Map<String, dynamic> task) {
   final content = (task['content'] ?? '').toString().trim();
   if (content.isEmpty) return TitleGenerator.getIdeaName(task);
   final own = (task['title'] ?? '').toString().trim();
-  return task['title_source'] == 'user' && own.isNotEmpty && own != content ? '$own\n$content' : content;
+  // A title that is just the start of the words would repeat them.
+  final extra = own.isNotEmpty && !content.toLowerCase().startsWith(own.toLowerCase());
+  return task['title_source'] == 'user' && extra ? '$own\n$content' : content;
 }
 
 /// What a task is, which goal it serves and how far along its steps are.

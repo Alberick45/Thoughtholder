@@ -358,6 +358,8 @@ class _StickyNoteBoardState extends State<StickyNoteBoard> {
       case 'today':
         if (movesToMain(thought)) await provider.fileThought(id, 'Main');
         await settings.addToToday([id]);
+        await settings.unsnoozeTask(id);
+        await provider.unpinFromBoard(id);
         if (context.mounted) AppToast.show(context, message: 'On today: "$title"');
         break;
       case 'split':

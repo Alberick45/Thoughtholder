@@ -17,7 +17,6 @@ import 'settings_service.dart';
 import 'thought_provider.dart';
 import 'direction/direction_screen.dart';
 import 'utils/my_words.dart';
-import 'utils/next_action.dart';
 import 'utils/today_list.dart';
 import 'widgets/cheer_line.dart';
 import 'widgets/goal_nudge.dart';
@@ -28,7 +27,6 @@ import 'utils/do_next_picker.dart';
 import 'utils/snooze.dart';
 import 'utils/sub_steps.dart';
 import 'utils/task_completion.dart';
-import 'widgets/main_picker_sheet.dart';
 import 'widgets/plan_day_sheet.dart';
 import 'widgets/task_peek.dart';
 import 'widgets/more_text.dart';
@@ -92,17 +90,8 @@ class TodayScreen extends StatelessWidget {
     // Only the first few are shown at once; the rest wait under "Also on Main".
     final plan = planToday(active);
     final focus = plan.focus;
-    final later = open.where((t) => settings.isSnoozed(t['id'])).toList();
     // Only today's: older finished tasks stay under Library > Browse > Finished.
     final done = all.where((t) => _isDone(t) && _finishedToday(t)).toList();
-    final openIds = {for (final t in open) t['id']};
-    final goalSteps = [
-      for (final t in projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed))
-        if (!openIds.contains(t['id'])) t,
-    ];
-    // Start focus on Main; with nothing there, on the next steps of the goals.
-    final startOn = focus.isNotEmpty ? focus : goalSteps;
-
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -137,12 +126,14 @@ class TodayScreen extends StatelessWidget {
                     goals: goalNames(provider.buckets),
                     own: ownWords(provider.thoughts),
                     cheeky: settings.cheekyLines,
-                    onOpen: startOn.isEmpty ? null : () => unawaited(showTaskPeek(context, startOn.first)),
+                    onOpen: focus.isEmpty ? null : () => unawaited(showTaskPeek(context, focus.first)),
                   ),
                 ]),
               ),
               _progressCard(colors, game, open.length + done.length, done.length, labs: settings.labsEnabled),
               if (asking.isNotEmpty) _askCard(context, provider, settings, colors, asking),
+              // Nothing left to do: planning is the main thing to do.
+              if (active.isEmpty) _planCard(context, colors, done: done.isNotEmpty),
               if (active.isEmpty && done.isEmpty && provider.thoughts.isNotEmpty)
                 _FreshDay(
                   colors: colors,
@@ -167,7 +158,7 @@ class TodayScreen extends StatelessWidget {
                     'Set my direction',
                     () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DirectionScreen())),
                     onDismiss: settings.dismissDirection),
-              if (startOn.isNotEmpty)
+              if (focus.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: SizedBox(
@@ -176,12 +167,12 @@ class TodayScreen extends StatelessWidget {
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => FocusScreen(taskIds: [for (final t in startOn) t['id'] as String]),
+                          builder: (_) => FocusScreen(taskIds: [for (final t in focus) t['id'] as String]),
                         ),
                       ),
                       icon: const Icon(Icons.center_focus_strong, size: 22),
                       label: Text(
-                        startOn.length == 1 ? 'Start focus' : 'Start focus (${startOn.length} tasks)',
+                        focus.length == 1 ? 'Start focus' : 'Start focus (${focus.length} tasks)',
                         style: appFont(fontSize: 17, fontWeight: FontWeight.w800, height: 1.1),
                       ),
                       style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
@@ -189,9 +180,7 @@ class TodayScreen extends StatelessWidget {
                   ),
                 ),
               if (settings.labsEnabled) const _QuestsCard(),
-              if (open.isEmpty && done.isEmpty)
-                _emptyMain(context, colors, nav)
-              else ...[
+              if (active.isNotEmpty) ...[
                 _DoNextSection(
                   colors: colors,
                   active: active,
@@ -215,11 +204,6 @@ class TodayScreen extends StatelessWidget {
                       icon: const Icon(Icons.edit_note, size: 20),
                       label: const Text('Plan my day'),
                     ),
-                    TextButton.icon(
-                      onPressed: () => showMainPicker(context),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add from my ideas'),
-                    ),
                     // Offered only when today has grown past a manageable few.
                     if (active.length > todayEnough)
                       TextButton.icon(
@@ -229,27 +213,16 @@ class TodayScreen extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (later.isNotEmpty) ...[
-                  SectionTitle('Later', colors: colors, trailing: '${later.length}'),
-                  for (final t in later) _laterTile(context, settings, colors, t),
-                ],
-                if (done.isNotEmpty)
-                  ExpansionTile(
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-                    childrenPadding: EdgeInsets.zero,
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    title: Text('Done today (${done.length})',
-                        style: appFont(color: colors.mute, fontSize: 14, fontWeight: FontWeight.w700)),
-                    children: [for (final t in done) _taskTile(context, provider, colors, t, done: true)],
-                  ),
               ],
-              if (goalSteps.isNotEmpty)
-                _AlsoOnMain(
-                  colors: colors,
-                  count: goalSteps.length,
-                  label: 'Next for your goals',
-                  children: [for (final t in goalSteps) _taskTile(context, provider, colors, t)],
+              if (done.isNotEmpty)
+                ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                  childrenPadding: EdgeInsets.zero,
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  title: Text('Done today (${done.length})',
+                      style: appFont(color: colors.mute, fontSize: 14, fontWeight: FontWeight.w700)),
+                  children: [for (final t in done) _taskTile(context, provider, colors, t, done: true)],
                 ),
               if (listed.isNotEmpty)
                 _AlsoOnMain(
@@ -264,7 +237,7 @@ class TodayScreen extends StatelessWidget {
                   child: TextButton.icon(
                     onPressed: () => nav.setMainTab(NavigationNotifier.tabLibrary),
                     icon: const Icon(Icons.push_pin_outlined, size: 18),
-                    label: Text('${provider.pinnedCount} on your Board need attention'),
+                    label: Text('${provider.pinnedCount} waiting on your Board'),
                   ),
                 ),
             ],
@@ -562,34 +535,6 @@ class TodayScreen extends StatelessWidget {
         ),
       );
 
-  Widget _laterTile(BuildContext context, SettingsService settings, AppColors colors, Map<String, dynamic> t) {
-    final until = settings.snoozedUntil(t['id']);
-    final when = until == null ? '' : 'Back at ${snoozeLabel(until, DateTime.now())}';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: GameCard(
-        colors: colors,
-        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-        child: Row(children: [
-          Icon(Icons.schedule, size: 20, color: colors.mute),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              MoreText(fullText(t),
-                  lines: 2,
-                  style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.25)),
-              Text(when, style: appFont(color: colors.mute, fontSize: 12, height: 1.3)),
-            ]),
-          ),
-          TextButton(
-            onPressed: () => unawaited(settings.unsnoozeTask(t['id'])),
-            child: Text('Bring back', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
-          ),
-        ]),
-      ),
-    );
-  }
-
   Widget _prompt(AppColors colors, String text, String action, VoidCallback onTap, {VoidCallback? onDismiss}) {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -608,37 +553,28 @@ class TodayScreen extends StatelessWidget {
     );
   }
 
-  Widget _emptyMain(BuildContext context, AppColors colors, NavigationNotifier nav) {
+  Widget _planCard(BuildContext context, AppColors colors, {required bool done}) {
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: GameCard(
         colors: colors,
+        accent: colors.gold,
         padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.push_pin_outlined, color: colors.gold, size: 28),
-          const SizedBox(height: 10),
-          Text('Choose today\'s Main tasks', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w800)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(done ? 'Room for one more step?' : 'What will you do today?',
+              style: appFont(color: colors.text, fontSize: 21, fontWeight: FontWeight.w800, height: 1.15)),
           const SizedBox(height: 6),
-          Text(
-            'Keep it small: two or three things you can finish today. Pin them to Main from the Library.',
-            style: appFont(color: colors.mute, fontSize: 14, height: 1.35),
-          ),
+          Text('Choose from what you have, or just type it. One step is enough.',
+              style: appFont(color: colors.mute, fontSize: 14, height: 1.35)),
           const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: () => unawaited(showPlanMyDay(context)),
-            icon: const Icon(Icons.edit_note, size: 20),
-            label: const Text('Plan my day'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => showMainPicker(context),
-            icon: const Icon(Icons.checklist, size: 18),
-            label: const Text('Pick from my ideas'),
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => nav.setMainTab(NavigationNotifier.tabLibrary),
-            child: const Text('Or browse the Library'),
+          SizedBox(
+            height: 60,
+            child: FilledButton.icon(
+              onPressed: () => unawaited(showPlanMyDay(context)),
+              icon: const Icon(Icons.edit_note, size: 26),
+              label: Text('Plan my day', style: appFont(fontSize: 19, fontWeight: FontWeight.w800)),
+              style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+            ),
           ),
         ]),
       ),

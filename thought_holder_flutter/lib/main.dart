@@ -12,6 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'thought_provider.dart';
 import 'capture_screen.dart';
 import 'today_screen.dart';
+import 'services/board_filler.dart';
 import 'widgets/plan_day_sheet.dart';
 import 'library_screen.dart';
 import 'games/games_menu_screen.dart';
@@ -276,6 +277,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       await provider.loadThoughts();
       await settings.noteMain(provider.mainThoughts);
       provider.addListener(() => unawaited(settings.noteMain(provider.mainThoughts)));
+
+      // Goal steps and put-off tasks wait on the Board.
+      void fill() => unawaited(fillBoard(provider, settings));
+      fill();
+      provider.addListener(fill);
+      settings.addListener(fill);
 
       // Windows companion: opt-in daily briefing/check-in + lost hotkey nudge.
       if (DesktopManager.isDesktop) {

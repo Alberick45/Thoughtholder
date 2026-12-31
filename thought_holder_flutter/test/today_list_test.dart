@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thought_holder_flutter/services/nudge_messages.dart';
+import 'package:thought_holder_flutter/utils/board_fill.dart';
 import 'package:thought_holder_flutter/utils/today_list.dart';
 
 Map<String, dynamic> _t(String id, {String? bucket = 'Main', int? due, String? repeat}) =>
@@ -56,5 +57,18 @@ void main() {
     expect(composeStartHere(const NudgeContext(leftover: 'Ring the bank', allowGames: false)).body,
         'You said you would: Ring the bank');
     expect(composeStartHere(const NudgeContext(unplanned: true, allowGames: false)).title, 'Plan your day');
+  });
+
+  test('put-off tasks and goal steps go to the Board once, while there is room', () {
+    List<String> add({Set<String> offered = const {}, int room = 7}) => boardAdditions(
+        goalSteps: [_t('step'), _t('planned')],
+        putOff: [_t('late')],
+        todayIds: {'planned'},
+        pinnedIds: const {},
+        offered: offered,
+        room: room);
+    expect(add(), ['late', 'step']);
+    expect(add(room: 1), ['late']);
+    expect(add(offered: {'late'}), ['step']); // removed by hand stays removed
   });
 }
