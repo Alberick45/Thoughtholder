@@ -8,6 +8,8 @@ import '../thought_provider.dart';
 import '../utils/repeat_rule.dart';
 import '../utils/snooze.dart';
 import '../utils/title_generator.dart';
+import '../utils/today_list.dart';
+import 'main_picker_sheet.dart';
 
 /// "Plan my day": write what you want to do today, see which of your ideas each line matches,
 /// and put them on Main. Returns the ids now planned for today (or null if closed).
@@ -77,10 +79,11 @@ class _PlanDaySheetState extends State<PlanDaySheet> {
         planned.add(t['id'] as String);
       } else {
         final idea = lines[i].matches.firstWhere((m) => m.idea['id'] == c).idea;
-        if (!_onMain(idea)) await provider.fileThought(c, 'Main');
+        if (movesToMain(idea)) await provider.fileThought(c, 'Main');
         planned.add(c);
       }
     }
+    await settings.addToToday(planned);
     // The first line you wrote is where today starts.
     if (planned.isNotEmpty) unawaited(settings.setStartHereTask(planned.first));
     if (mounted) Navigator.pop(context, planned);
@@ -125,11 +128,26 @@ class _PlanDaySheetState extends State<PlanDaySheet> {
 
   List<Widget> _write(AppColors colors) => [
         Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final added = await showMainPicker(context);
+                if (added != null && added > 0 && mounted) Navigator.pop(context);
+              },
+              icon: const Icon(Icons.checklist, size: 20),
+              label: Text('Choose from what I have', style: appFont(fontSize: 15, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ),
+        Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'Write what you want to do today, one thing per line, in your own words. '
+              'Or write what you want to do today, one thing per line. '
               'I will look for the ideas you already have that match.',
               style: appFont(color: colors.mute, fontSize: 13, height: 1.35),
             ),
@@ -266,7 +284,10 @@ List<Map<String, dynamic>> extrasOnMain(
 Future<void> offerTidyUp(BuildContext context, List<String> planned) async {
   final provider = context.read<ThoughtProvider>();
   final settings = context.read<SettingsService>();
-  final extras = extrasOnMain(provider.mainThoughts, planned.toSet(), settings.isSnoozed);
+  final extras = extrasOnMain(
+      tasksInState(provider.thoughts, settings.todayMarks, TodayState.today, DateTime.now()),
+      planned.toSet(),
+      settings.isSnoozed);
   if (extras.isEmpty) return;
   final colors = AppColors.of(settings.theme);
   final until = restReturnTime(DateTime.now());

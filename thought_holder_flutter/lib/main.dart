@@ -12,6 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'thought_provider.dart';
 import 'capture_screen.dart';
 import 'today_screen.dart';
+import 'widgets/plan_day_sheet.dart';
 import 'library_screen.dart';
 import 'games/games_menu_screen.dart';
 import 'settings_modal.dart';
@@ -32,7 +33,6 @@ import 'background_recording_service.dart';
 import 'notification_service.dart';
 import 'sound_service.dart';
 import 'direction/direction_screen.dart';
-import 'utils/next_action.dart';
 import 'widgets/mini_next.dart';
 import 'starter_buckets_screen.dart';
 import 'utils/global_error_handler.dart';
@@ -148,6 +148,12 @@ class ThoughtHolderApp extends StatelessWidget {
                       context.read<NavigationNotifier>().goToToday();
                       DesktopManager.instance.closeMini(keepOpen: true);
                     },
+                    onPlan: () async {
+                      context.read<NavigationNotifier>().goToToday();
+                      await DesktopManager.instance.closeMini(keepOpen: true);
+                      final sheet = GlobalErrorHandler.navigatorKey.currentContext;
+                      if (sheet != null && sheet.mounted) unawaited(showPlanMyDay(sheet));
+                    },
                   ),
                 ),
             ]),
@@ -257,6 +263,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
       await _maybeOfferRawDefaultRecovery(provider, settings);
 
+      // Today is cleared each day; new arrivals on Main count for today.
+      // Loaded first, so an empty Main really is empty.
+      await provider.loadThoughts();
+      await settings.noteMain(provider.mainThoughts);
+      provider.addListener(() => unawaited(settings.noteMain(provider.mainThoughts)));
+
       // Windows companion: opt-in daily briefing/check-in + lost hotkey nudge.
       if (DesktopManager.isDesktop) {
         DesktopManager.instance.onLostHotKey = () {
@@ -264,8 +276,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         };
         await WindowsCompanionService.instance.init();
         await WindowsCompanionService.instance.maybeShowDailyNudges(settings, provider);
-        final anything = suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
-            isSnoozed: settings.isSnoozed).isNotEmpty;
+        final anything = provider.thoughts.isNotEmpty;
         if (!firstRun && settings.popupNext && anything) await DesktopManager.instance.showMini();
       }
 

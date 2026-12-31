@@ -7,6 +7,11 @@ plain and true. Start a new section for each version; never add to an old one.
 ## 1.7.8
 
 - ThoughtHolder is now about one thing: knowing what to do next
+- Today holds only what you chose for today. The next day it asks about what is left: Today, I did it, or Later, which keeps it on your list. Nothing is deleted
+- After this update, what was already on Main is asked about once. "Start fresh" puts it all on your list
+- Take a task off today with its cross. A fresh day offers a goal step, an everyday task and an idea
+- Plan my day: "Choose from what I have", with filters for unsorted, sorted, projects, everyday and ideas, plus search
+- Windows: minimising leaves the small What's next window (you can turn this off in Settings), and Today has a "Small window" button
 - New setup: a few questions about what you want and your goals, ending with one small step. Find it any time in Settings, then My direction
 - Today: "Next for your goals" shows one step from each project, under your Main tasks. Ideas and reference notes are never suggested
 - A changing line on Today and the widget: where to start, your goals, encouragement, and a few cheeky ones (turn those off in Settings, Look and feel). Notes you tag Revisit join in

@@ -8,6 +8,7 @@ import '../ble_crypto.dart';
 import '../ble_merge_engine.dart';
 import '../database_helper.dart';
 import '../direction/direction_data.dart';
+import '../utils/today_list.dart';
 import '../settings_service.dart';
 import '../sync_identity.dart';
 import '../utils/app_logger.dart';
@@ -25,8 +26,12 @@ class SyncSnapshot {
   /// The long-term answers from setup; null if never written.
   final Map<String, Object>? direction;
 
+  /// Which day each task was chosen for.
+  final TodayMarks today;
+
   const SyncSnapshot({
     this.direction,
+    this.today = const {},
     required this.deviceId,
     required this.deviceName,
     required this.schema,
@@ -45,6 +50,7 @@ class SyncSnapshot {
         'tombstones': tombstones,
         'aliases': aliases,
         if (direction != null) 'direction': direction,
+        if (today.isNotEmpty) 'today': today,
       };
 
   static List<Map<String, dynamic>> _rows(dynamic v) =>
@@ -59,6 +65,7 @@ class SyncSnapshot {
         tombstones: _rows(j['tombstones']),
         aliases: _rows(j['aliases']),
         direction: readDirection(j['direction']),
+        today: readMarks(j['today']),
       );
 }
 
@@ -98,6 +105,7 @@ class DbSyncStore implements SyncStore {
       tombstones: await db.query('deleted_records'),
       aliases: await db.query('bucket_aliases'),
       direction: settings.directionData,
+      today: settings.todayMarks,
     );
   }
 
@@ -128,6 +136,7 @@ class DbSyncStore implements SyncStore {
       }
     });
     await settings.applyDirection(s.direction);
+    await settings.applyTodayMarks(s.today);
   }
 }
 
@@ -323,6 +332,7 @@ class WifiSyncHost {
         tombstones: result.finalTombstones,
         aliases: result.finalAliases,
         direction: newerDirection(local.direction, remote.direction),
+        today: mergeMarks(local.today, remote.today),
       );
       await store.replaceWith(merged);
 

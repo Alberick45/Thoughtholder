@@ -15,6 +15,7 @@ import 'settings_service.dart';
 import 'thought_provider.dart';
 import 'utils/my_words.dart';
 import 'utils/next_action.dart';
+import 'utils/today_list.dart';
 import 'utils/words.dart';
 
 class NotificationService extends ChangeNotifier {
@@ -86,15 +87,17 @@ class NotificationService extends ChangeNotifier {
         if (t['id'] == pinned && !settings.isSnoozed(pinned)) task = t;
       }
     }
-    // Same order as Today: Main first, then a project's next step.
-    for (final t in provider.mainThoughts) {
+    // Same order as Today: today's tasks first, then a project's next step.
+    final marks = settings.todayMarks;
+    final now = DateTime.now();
+    final today = tasksInState(provider.thoughts, marks, TodayState.today, now);
+    final asking = tasksInState(provider.thoughts, marks, TodayState.ask, now);
+    for (final t in today) {
       if (task != null) break;
-      if (!provider.isDone(t) && !settings.isSnoozed('${t['id']}')) task = t;
+      if (!settings.isSnoozed('${t['id']}')) task = t;
     }
     final steps0 = projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed);
     if (steps0.isNotEmpty) task ??= steps0.first;
-    final best = provider.bestNextThought;
-    if (best != null && isSuggestable(best, provider.buckets)) task ??= best;
     String? stepText;
     var stepNo = 0, stepCount = 0;
     if (task != null) {
@@ -109,6 +112,8 @@ class NotificationService extends ChangeNotifier {
     return NudgeContext(
       mainTitle: task == null ? null : (task['content'] as String?),
       mainReason: task == null ? null : RankingEngine.getReason(task),
+      leftover: asking.isEmpty ? null : asking.first['content'] as String?,
+      unplanned: today.isEmpty && provider.thoughts.isNotEmpty,
       stepText: stepText,
       stepNumber: stepNo,
       stepCount: stepCount,
@@ -121,7 +126,9 @@ class NotificationService extends ChangeNotifier {
 
   /// Today's tasks for the widget; with none, the best next idea.
   List<Map<String, dynamic>> _widgetSuggestions(ThoughtProvider provider, SettingsService settings) {
-    final today = suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
+    final today = suggestions(
+        tasksInState(provider.thoughts, settings.todayMarks, TodayState.today, DateTime.now()),
+        provider.thoughts, provider.buckets,
         isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
     if (today.isNotEmpty) return today;
     final best = provider.bestNextThought;

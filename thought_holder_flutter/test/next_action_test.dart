@@ -62,6 +62,8 @@ class _Fake extends ThoughtProvider {
 
 /// Keeps the answers in memory: a widget test cannot wait on disk writes.
 class _Settings extends SettingsService {
+  @override
+  Map<String, List<int>> get todayMarks => const {};
   String want = '', future = '';
   int checked = 0;
   @override

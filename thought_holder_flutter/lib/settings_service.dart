@@ -1,4 +1,5 @@
 import 'direction/direction_data.dart';
+import 'utils/today_list.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'games/player_progress.dart';
@@ -978,6 +979,8 @@ class SettingsService extends ChangeNotifier {
     m[id] = until.millisecondsSinceEpoch;
     _snoozeCache = m; // visible immediately
     notifyListeners();
+    // A task put off comes back as planned for that day, not as a leftover.
+    if (todayMarks.containsKey(id)) await _markDay([id], dayNumber(until));
     await persistSnoozes(m);
   }
 
@@ -1092,6 +1095,45 @@ class SettingsService extends ChangeNotifier {
   bool get directionDismissed => _box.get('direction_dismissed', defaultValue: false) as bool;
 
   int get directionUpdatedAt => _box.get('direction_updated_at', defaultValue: 0) as int;
+
+  // Which day each task was chosen for. See utils/today_list.dart.
+  TodayMarks get todayMarks => readMarks(_box.get('today_marks'));
+
+  // Hive updates memory at once, so the screen never waits for the disk.
+  Future<void> _saveMarks(TodayMarks marks) async {
+    unawaited(_box.put('today_marks', marks));
+    notifyListeners();
+  }
+
+  /// Puts tasks on today.
+  Future<void> addToToday(Iterable<String> ids) => _markDay(ids, dayNumber(DateTime.now()));
+
+  /// Takes tasks off today and keeps them on the list, without asking again.
+  Future<void> leaveOnList(Iterable<String> ids) => _markDay(ids, 0);
+
+  Future<void> _markDay(Iterable<String> ids, int day) async {
+    final at = DateTime.now().millisecondsSinceEpoch;
+    await _saveMarks({...todayMarks, for (final id in ids) id: [day, at]});
+  }
+
+  /// Keeps marks in step with Main; call when the ideas change.
+  Future<void> noteMain(Iterable<Map<String, dynamic>> main) async {
+    final next = reconcileMarks(main, todayMarks, DateTime.now(), seeding: !_box.containsKey('today_marks'));
+    if (next != null) await _saveMarks(next);
+  }
+
+  Future<void> applyTodayMarks(Object? incoming) async {
+    final theirs = readMarks(incoming);
+    if (theirs.isEmpty) return;
+    await _saveMarks(mergeMarks(todayMarks, theirs));
+  }
+
+  /// Minimising the window on a computer leaves the small card instead.
+  bool get miniOnMinimize => _box.get('mini_on_minimize', defaultValue: true) as bool;
+  Future<void> setMiniOnMinimize(bool value) async {
+    await _box.put('mini_on_minimize', value);
+    notifyListeners();
+  }
 
   /// What sync sends, or null when nothing was ever written here.
   Map<String, Object>? get directionData =>

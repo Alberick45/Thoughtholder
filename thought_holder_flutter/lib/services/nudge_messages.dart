@@ -11,6 +11,8 @@ enum NudgeKind { startHere, step, sort, capture, game, earnHeart }
 class NudgeContext {
   final String? mainTitle; // the task to start with
   final String? mainReason; // e.g. "Quick to finish · due soon"
+  final String? leftover; // planned on an earlier day and not done
+  final bool unplanned; // nothing chosen for today
   final String? stepText; // the step to do next, when the task has steps
   final int stepNumber; // 1-based
   final int stepCount;
@@ -21,6 +23,8 @@ class NudgeContext {
   const NudgeContext({
     this.mainTitle,
     this.mainReason,
+    this.leftover,
+    this.unplanned = false,
     this.stepText,
     this.stepNumber = 0,
     this.stepCount = 0,
@@ -81,6 +85,15 @@ NudgeMessage composeStartHere(NudgeContext c) {
       nudgeStartRoute,
       'Your next step is ready',
     );
+  }
+  final left = c.leftover?.trim() ?? '';
+  if (left.isNotEmpty) {
+    return NudgeMessage(NudgeKind.startHere, 'Did you do this?', 'You said you would: ${_cap(left, 80)}',
+        nudgeStartRoute, 'One from before is still open');
+  }
+  if (c.unplanned) {
+    return const NudgeMessage(NudgeKind.startHere, 'Plan your day',
+        'One small step toward a goal is enough. Tap to choose.', nudgeStartRoute, 'Plan your day');
   }
   if (c.unsorted > 0) return composeSort(c);
   return composeCapture(c);
@@ -147,6 +160,9 @@ String widgetHeadline(NudgeContext c, {required bool showWords}) {
   final main = c.mainTitle?.trim() ?? '';
   if (step.isNotEmpty) return showWords ? 'Next: ${_cap(step, 90)}' : 'A small step is ready';
   if (main.isNotEmpty) return showWords ? 'Start: ${_cap(main, 90)}' : 'Your next step is ready';
+  final left = c.leftover?.trim() ?? '';
+  if (left.isNotEmpty) return showWords ? 'Did you do this? ${_cap(left, 80)}' : 'One from before is still open';
+  if (c.unplanned) return 'Plan your day: one step is enough';
   if (c.unsorted > 0) return 'Sort one idea to find your next step';
   return "All clear. What's on your mind?";
 }

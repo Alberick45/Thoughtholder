@@ -106,6 +106,14 @@ class _ComputerGroupContentState extends State<ComputerGroupContent> {
           colors: colors,
         ),
 
+        SettingsSwitchRow(
+          title: 'Minimise to the small window',
+          subtitle: 'Minimising leaves What\'s next on screen. Minimise the small window to hide it too',
+          value: settings.miniOnMinimize,
+          onChanged: (val) async { await settings.setMiniOnMinimize(val); if (mounted) setState(() {}); },
+          colors: colors,
+        ),
+
         // 2. Launch at startup
         SettingsSwitchRow(
           title: 'Launch at startup',

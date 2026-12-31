@@ -358,6 +358,14 @@ class DesktopManager with WindowListener, TrayListener {
 
   // --- WindowListener Callbacks ---
 
+  /// Minimising the app leaves the small card as a reminder. Minimising the
+  /// card itself really minimises.
+  @override
+  void onWindowMinimize() async {
+    if (miniMode.value || !(_settingsService?.miniOnMinimize ?? false)) return;
+    await showMini();
+  }
+
   @override
   void onWindowClose() async {
     if (miniMode.value) return closeMini(); // the X closes the small card only

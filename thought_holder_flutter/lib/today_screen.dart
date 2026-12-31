@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_theme.dart';
 import 'games/game_widgets.dart';
+import 'desktop_manager.dart';
 import 'focus_screen.dart';
 
 
@@ -18,6 +19,7 @@ import 'thought_provider.dart';
 import 'direction/direction_screen.dart';
 import 'utils/my_words.dart';
 import 'utils/next_action.dart';
+import 'utils/today_list.dart';
 import 'widgets/cheer_line.dart';
 import 'widgets/goal_nudge.dart';
 import 'weekly_checkin_screen.dart';
@@ -70,8 +72,19 @@ class TodayScreen extends StatelessWidget {
     final nav = context.read<NavigationNotifier>();
     final colors = AppColors.of(settings.theme);
 
-    final all = provider.mainThoughts;
+    // Today holds only what was chosen for today; older plans are asked about.
+    final marks = settings.todayMarks;
+    final now = DateTime.now();
+    final all = todayRows(provider.thoughts, marks, now);
     final open = all.where((t) => !_isDone(t)).toList();
+    final asking = [
+      for (final t in tasksInState(provider.thoughts, marks, TodayState.ask, now))
+        if (!settings.isSnoozed(t['id'])) t,
+    ];
+    final listed = [
+      for (final t in tasksInState(provider.thoughts, marks, TodayState.listed, now))
+        if (!settings.isSnoozed(t['id'])) t,
+    ];
     final active = open.where((t) => !settings.isSnoozed(t['id'])).toList();
     // The task you chose to start with goes first.
     final pinned = settings.startHereTaskId;
@@ -84,7 +97,11 @@ class TodayScreen extends StatelessWidget {
     // Only today's: older finished tasks stay under Library > Browse > Finished.
     final done = all.where((t) => _isDone(t) && _finishedToday(t)).toList();
     final unsorted = provider.unsortedThoughts.length;
-    final goalSteps = projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed);
+    final openIds = {for (final t in open) t['id']};
+    final goalSteps = [
+      for (final t in projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed))
+        if (!openIds.contains(t['id'])) t,
+    ];
     // Start focus on Main; with nothing there, on the next steps of the goals.
     final startOn = focus.isNotEmpty ? focus : goalSteps;
 
@@ -98,7 +115,22 @@ class TodayScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_greeting(), style: appFont(color: colors.text, fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
+                  Row(children: [
+                    Expanded(
+                      child: Text(_greeting(),
+                          style: appFont(color: colors.text, fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
+                    ),
+                    if (DesktopManager.isDesktop)
+                      TextButton.icon(
+                        onPressed: DesktopManager.instance.showMini,
+                        style: TextButton.styleFrom(
+                            minimumSize: Size.zero,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        icon: const Icon(Icons.picture_in_picture_alt, size: 18),
+                        label: const Text('Small window'),
+                      ),
+                  ]),
                   const SizedBox(height: 2),
                   Text(_date(), style: appFont(color: colors.mute, fontSize: 14)),
                   const SizedBox(height: 4),
@@ -112,6 +144,21 @@ class TodayScreen extends StatelessWidget {
                 ]),
               ),
               _progressCard(colors, game, open.length + done.length, done.length, open),
+              if (asking.isNotEmpty) _askCard(context, provider, settings, colors, asking),
+              if (active.isEmpty && done.isEmpty && provider.thoughts.isNotEmpty)
+                _FreshDay(
+                  colors: colors,
+                  thoughts: provider.thoughts,
+                  buckets: provider.buckets,
+                  skip: {for (final t in asking) '${t['id']}', for (final t in open) '${t['id']}'},
+                  isSnoozed: settings.isSnoozed,
+                  onPick: (t) async {
+                    final id = t['id'] as String;
+                    if (movesToMain(t)) await provider.fileThought(id, 'Main');
+                    await settings.addToToday([id]);
+                    await settings.setStartHereTask(id);
+                  },
+                ),
               GoalNudge(
                   colors: colors, thoughts: provider.thoughts, buckets: provider.buckets, isSnoozed: settings.isSnoozed),
               if (checkinDue(settings, DateTime.now()))
@@ -202,6 +249,13 @@ class TodayScreen extends StatelessWidget {
                     children: [for (final t in done) _taskTile(context, provider, colors, t, done: true)],
                   ),
               ],
+              if (listed.isNotEmpty)
+                _AlsoOnMain(
+                  colors: colors,
+                  count: listed.length,
+                  label: 'On your list, not today',
+                  children: [for (final t in listed) _listTile(settings, colors, t)],
+                ),
               SectionTitle('Quick moves', colors: colors),
               Row(children: [
                 Expanded(
@@ -261,7 +315,7 @@ class TodayScreen extends StatelessWidget {
     final String sub;
     if (total == 0) {
       headline = 'Nothing planned yet';
-      sub = 'Pick a few Main tasks and today gets simple.';
+      sub = 'One thing that moves a goal is a good day. Up to three is plenty.';
     } else if (doneCount == total) {
       headline = 'All done';
       sub = 'Everything on Main is finished. Well done.';
@@ -358,6 +412,7 @@ class TodayScreen extends StatelessWidget {
     final title = fullText(t);
     final steps = parseSubSteps(t['sub_steps']);
     final stepsDone = currentStepIndex(t['next_sub_step_index'], steps.length);
+    final marked = context.read<SettingsService>().todayMarks.containsKey('${t['id']}');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GameCard(
@@ -410,6 +465,23 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
           ),
+          // Main tasks can be taken off today; goal steps are only suggestions.
+          if (!done && (marked || (t['bucket'] ?? '').toString().trim().toLowerCase() == 'main'))
+            IconButton(
+              tooltip: 'Not today',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.close, size: 18, color: colors.mute),
+              onPressed: () {
+                final settings = context.read<SettingsService>();
+                unawaited(settings.leaveOnList([t['id'] as String]));
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(
+                    content: const Text('Off today. Still on your list.'),
+                    action: SnackBarAction(label: 'Undo', onPressed: () => settings.addToToday([t['id'] as String])),
+                  ));
+              },
+            ),
           if (backAgain)
             // It used to be a plain label that nothing could clear. One tap now says "seen it".
             Padding(
@@ -453,6 +525,59 @@ class TodayScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// "Did you do this?" for what was planned on an earlier day.
+  Widget _askCard(BuildContext context, ThoughtProvider provider, SettingsService settings, AppColors colors,
+      List<Map<String, dynamic>> asking) {
+    const shown = 3;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GameCard(
+        colors: colors,
+        accent: colors.gold,
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('You planned ${asking.length == 1 ? 'this' : 'these'} before. Did you do ${asking.length == 1 ? 'it' : 'them'}?',
+              style: appFont(color: colors.text, fontSize: 16, fontWeight: FontWeight.w800, height: 1.25)),
+          for (final t in asking.take(shown)) ...[
+            const SizedBox(height: 12),
+            MoreText(fullText(t),
+                lines: 2, style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+            Wrap(spacing: 8, children: [
+              FilledButton.tonal(onPressed: () => settings.addToToday([t['id'] as String]), child: const Text('Today')),
+              OutlinedButton(onPressed: () => completeMainTask(context, provider, t), child: const Text('I did it')),
+              TextButton(onPressed: () => settings.leaveOnList([t['id'] as String]), child: const Text('Later')),
+            ]),
+          ],
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: () => settings.leaveOnList([for (final t in asking) t['id'] as String]),
+            child: Text(asking.length > shown
+                ? 'Put all ${asking.length} on my list and start fresh'
+                : 'Start fresh: keep on my list'),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _listTile(SettingsService settings, AppColors colors, Map<String, dynamic> t) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: GameCard(
+          colors: colors,
+          padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+          child: Row(children: [
+            Expanded(
+              child: MoreText(fullText(t),
+                  lines: 2, style: appFont(color: colors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.25)),
+            ),
+            TextButton(
+              onPressed: () => settings.addToToday([t['id'] as String]),
+              child: Text('Add to today', style: appFont(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      );
 
   Widget _laterTile(BuildContext context, SettingsService settings, AppColors colors, Map<String, dynamic> t) {
     final until = settings.snoozedUntil(t['id']);
@@ -638,6 +763,63 @@ class _QuestsCard extends StatelessWidget {
   }
 }
 
+/// A day with nothing chosen: something from a goal, everyday and ideas.
+class _FreshDay extends StatefulWidget {
+  final AppColors colors;
+  final List<Map<String, dynamic>> thoughts;
+  final List<Map<String, dynamic>> buckets;
+  final Set<String> skip;
+  final bool Function(String id) isSnoozed;
+  final void Function(Map<String, dynamic> t) onPick;
+  const _FreshDay(
+      {required this.colors,
+      required this.thoughts,
+      required this.buckets,
+      required this.skip,
+      required this.isSnoozed,
+      required this.onPick});
+  @override
+  State<_FreshDay> createState() => _FreshDayState();
+}
+
+class _FreshDayState extends State<_FreshDay> {
+  int _turn = DateTime.now().day;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    final picks =
+        freshPicks(widget.thoughts, widget.buckets, turn: _turn, skip: widget.skip, isSnoozed: widget.isSnoozed);
+    if (picks.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GameCard(
+        colors: c,
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('A fresh day. Take one step?',
+              style: appFont(color: c.text, fontSize: 16, fontWeight: FontWeight.w800)),
+          for (final t in picks)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text((t['bucket'] ?? '').toString(), style: appFont(color: c.mute, fontSize: 12)),
+                    MoreText(fullText(t),
+                        lines: 2, style: appFont(color: c.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+                  ]),
+                ),
+                TextButton(onPressed: () => widget.onPick(t), child: const Text('Do today')),
+              ]),
+            ),
+          TextButton(onPressed: () => setState(() => _turn++), child: const Text('Show me others')),
+        ]),
+      ),
+    );
+  }
+}
+
 /// The tasks past today's first few. Folded away until you want to look.
 class _DoNextSection extends StatefulWidget {
   final AppColors colors;
@@ -746,10 +928,11 @@ class _DoNextSectionState extends State<_DoNextSection> {
 }
 
 class _AlsoOnMain extends StatefulWidget {
+  final String label;
   final AppColors colors;
   final int count;
   final List<Widget> children;
-  const _AlsoOnMain({required this.colors, required this.count, required this.children});
+  const _AlsoOnMain({required this.colors, required this.count, required this.children, this.label = 'Also on Main'});
   @override
   State<_AlsoOnMain> createState() => _AlsoOnMainState();
 }
@@ -771,7 +954,7 @@ class _AlsoOnMainState extends State<_AlsoOnMain> {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                _open ? 'Also on Main (${widget.count})' : 'Also on Main (${widget.count}). Tap to see',
+                _open ? '${widget.label} (${widget.count})' : '${widget.label} (${widget.count}). Tap to see',
                 style: appFont(color: c.mute, fontSize: 14, fontWeight: FontWeight.w700),
               ),
             ),

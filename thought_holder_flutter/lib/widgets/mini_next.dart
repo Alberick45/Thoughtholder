@@ -8,6 +8,7 @@ import '../thought_provider.dart';
 import '../utils/my_words.dart';
 import '../utils/next_action.dart';
 import '../utils/task_completion.dart';
+import '../utils/today_list.dart';
 import 'cheer_line.dart';
 import 'task_info.dart';
 
@@ -15,7 +16,8 @@ import 'task_info.dart';
 class MiniNext extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onOpenApp;
-  const MiniNext({super.key, required this.onClose, required this.onOpenApp});
+  final VoidCallback? onPlan;
+  const MiniNext({super.key, required this.onClose, required this.onOpenApp, this.onPlan});
 
   @override
   State<MiniNext> createState() => _MiniNextState();
@@ -30,7 +32,8 @@ class _MiniNextState extends State<MiniNext> {
     final provider = context.watch<ThoughtProvider>();
     final settings = context.watch<SettingsService>();
     final colors = AppColors.of(settings.theme);
-    final list = suggestions(provider.mainThoughts, provider.thoughts, provider.buckets,
+    final today = tasksInState(provider.thoughts, settings.todayMarks, TodayState.today, DateTime.now());
+    final list = suggestions(today, provider.thoughts, provider.buckets,
         isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
     final task = list.isEmpty ? null : list[_index % list.length];
     final goal = task == null ? null : projectNamed(provider.buckets, task['bucket']?.toString());
@@ -97,6 +100,13 @@ class _MiniNextState extends State<MiniNext> {
                     ),
                   if (list.length > 1)
                     OutlinedButton(onPressed: () => setState(() => _index++), child: const Text('Another one')),
+                  if (task != null && today.any((t) => t['id'] == task['id']))
+                    TextButton(
+                      onPressed: () => settings.leaveOnList([task['id'] as String]),
+                      child: const Text('Not today'),
+                    ),
+                  if (today.isEmpty && widget.onPlan != null)
+                    FilledButton.tonal(onPressed: widget.onPlan, child: const Text('Plan my day')),
                   TextButton(onPressed: widget.onOpenApp, child: const Text('Open app')),
                 ]),
               ]),

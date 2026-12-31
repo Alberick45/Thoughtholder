@@ -4,17 +4,20 @@ import '../app_theme.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
 import '../utils/title_generator.dart';
+import '../utils/today_list.dart';
 
 /// Ideas that could become today's Main tasks: not already Main, not done, not trashed.
 /// Newest first; [query] filters by words in the title or text.
-List<Map<String, dynamic>> pickableForMain(List<Map<String, dynamic>> thoughts, String query) {
+/// [onToday] hides what is already there; without it, everything on Main is hidden.
+List<Map<String, dynamic>> pickableForMain(List<Map<String, dynamic>> thoughts, String query,
+    {bool Function(Map<String, dynamic>)? onToday}) {
   final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
   bool isDone(Map<String, dynamic> t) =>
       (t['done'] as num?)?.toInt() == 1 || t['status'] == 'completed';
   final out = thoughts.where((t) {
     if ((t['trashed'] as num?)?.toInt() == 1 || t['status'] == 'vaulted_trash') return false;
     if (isDone(t)) return false;
-    if ((t['bucket'] ?? '').toString().trim().toLowerCase() == 'main') return false;
+    if (onToday != null ? onToday(t) : (t['bucket'] ?? '').toString().trim().toLowerCase() == 'main') return false;
     if (words.isEmpty) return true;
     final hay = '${t['title'] ?? ''} ${t['content'] ?? ''}'.toLowerCase();
     return words.every(hay.contains);
@@ -45,6 +48,7 @@ class _MainPickerSheetState extends State<MainPickerSheet> {
   final _search = TextEditingController();
   final Set<String> _picked = {};
   String _query = '';
+  String _filter = pickFilters.first;
   bool _saving = false;
 
   @override
@@ -57,10 +61,12 @@ class _MainPickerSheetState extends State<MainPickerSheet> {
     if (_picked.isEmpty || _saving) return;
     setState(() => _saving = true);
     final provider = context.read<ThoughtProvider>();
+    final settings = context.read<SettingsService>();
     final n = _picked.length;
-    for (final id in _picked) {
-      await provider.fileThought(id, 'Main');
+    for (final t in provider.thoughts.where((t) => _picked.contains(t['id'])).toList()) {
+      if (movesToMain(t)) await provider.fileThought(t['id'] as String, 'Main');
     }
+    await settings.addToToday(_picked);
     if (mounted) Navigator.pop(context, n);
   }
 
@@ -68,8 +74,15 @@ class _MainPickerSheetState extends State<MainPickerSheet> {
   Widget build(BuildContext context) {
     final provider = context.watch<ThoughtProvider>();
     final colors = AppColors.of(context.watch<SettingsService>().theme);
-    final items = pickableForMain(provider.thoughts, _query);
-    final alreadyMain = provider.mainThoughts.where((t) => (t['done'] as num?)?.toInt() != 1).length;
+    final settings = context.read<SettingsService>();
+    final marks = settings.todayMarks;
+    final current = tasksInState(provider.thoughts, marks, TodayState.today, DateTime.now());
+    final onToday = {for (final t in current) t['id']};
+    final items = [
+      for (final t in pickableForMain(provider.thoughts, _query, onToday: (t) => onToday.contains(t['id'])))
+        if (_filter == pickFilters.first || matchesPickFilter(t, provider.buckets, _filter)) t,
+    ];
+    final alreadyMain = current.length;
     final total = alreadyMain + _picked.length;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
@@ -130,14 +143,35 @@ class _MainPickerSheetState extends State<MainPickerSheet> {
               ),
             ),
           ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final f in pickFilters)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(f),
+                      selected: _filter == f,
+                      onSelected: (_) => setState(() => _filter = f),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Flexible(
             child: items.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(32),
                     child: Text(
-                      _query.isEmpty
-                          ? 'No other ideas to pick yet. Capture something first.'
-                          : 'Nothing matches "$_query".',
+                      _query.isNotEmpty
+                          ? 'Nothing matches "$_query".'
+                          : _filter != pickFilters.first
+                              ? 'Nothing under $_filter.'
+                              : 'No other ideas to pick yet. Capture something first.',
                       textAlign: TextAlign.center,
                       style: appFont(color: colors.mute, fontSize: 14),
                     ),

@@ -12,6 +12,7 @@ import 'package:thought_holder_flutter/settings_service.dart';
 import 'package:thought_holder_flutter/sound_service.dart';
 import 'package:thought_holder_flutter/thought_provider.dart';
 import 'package:thought_holder_flutter/today_screen.dart';
+import 'package:thought_holder_flutter/utils/today_list.dart';
 
 class _Fake extends ThoughtProvider {
   final List<Map<String, dynamic>> items;
@@ -104,6 +105,30 @@ void main() {
   testWidgets('five or fewer: no fold at all', (tester) async {
     await pump(tester, [for (var i = 1; i <= 3; i++) _t('$i', 'Small $i', bucket: 'Main')]);
     expect(find.textContaining('Also on Main'), findsNothing);
+  });
+
+  testWidgets('a task from yesterday is asked about, can wait on the list, and come back', (tester) async {
+    final yesterday = dayNumber(DateTime.now().subtract(const Duration(days: 1)));
+    await settings.applyTodayMarks({
+      'old': [yesterday, 1]
+    });
+    await pump(tester, [_t('old', 'Ring the bank', bucket: 'Main')]);
+    expect(find.text('You planned this before. Did you do it?'), findsOneWidget);
+    expect(find.textContaining('Start focus'), findsNothing);
+
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Did you do it?'), findsNothing);
+    await tester.tap(find.textContaining('On your list, not today (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start focus'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Not today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Off today. Still on your list.'), findsOneWidget);
+    expect(find.textContaining('Start focus'), findsNothing);
   });
 
   testWidgets('Plan my day: a typed line is matched to an existing idea and pinned to Main', (tester) async {
