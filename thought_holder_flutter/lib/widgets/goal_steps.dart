@@ -9,6 +9,7 @@ import '../thought_provider.dart';
 import '../utils/goals.dart';
 import '../utils/task_completion.dart';
 import '../utils/title_generator.dart';
+import '../weekly_checkin_screen.dart';
 import 'add_step_dialog.dart';
 import 'task_peek.dart';
 
@@ -34,7 +35,17 @@ class GoalSteps extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('One step for each goal', style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+        Row(children: [
+          Expanded(
+            child: Text('My goals: one step each',
+                style: appFont(color: colors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+          ),
+          TextButton(
+            key: const Key('goals_open'),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen())),
+            child: const Text('Check-in'),
+          ),
+        ]),
         for (final goal in goals) _row(context, provider, settings, goal, dayStart),
       ]),
     );
@@ -42,10 +53,11 @@ class GoalSteps extends StatelessWidget {
 
   Widget _row(
       BuildContext context, ThoughtProvider provider, SettingsService settings, String goal, int dayStart) {
-    final done = movedToday(goal, provider.thoughts, dayStart);
+    final done = movedToday(goal, provider.thoughts, dayStart, under: settings.goalUnder);
     final step = done
         ? null
-        : nextGoalStep(goal, provider.thoughts, (id) => onToday.contains(id) || settings.isSnoozed(id));
+        : nextGoalStep(goal, provider.thoughts, (id) => onToday.contains(id) || settings.isSnoozed(id),
+            under: settings.goalUnder);
     final text = done
         ? 'Done for today. Well done.'
         : step == null

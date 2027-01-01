@@ -98,6 +98,7 @@ List<Map<String, dynamic>> suggestions(
   Iterable<Map<String, dynamic>> buckets, {
   bool Function(String id)? isSnoozed,
   String? pinned,
+  List<Map<String, dynamic>>? goalSteps,
 }) {
   final open = main.where((t) => _open(t) && !(isSnoozed?.call('${t['id']}') ?? false)).toList();
   final out = [
@@ -105,5 +106,6 @@ List<Map<String, dynamic>> suggestions(
     ...open.where((t) => t['id'] != pinned),
   ];
   final seen = {for (final t in out) t['id']};
-  return out..addAll(projectNextSteps(thoughts, buckets, isSnoozed: isSnoozed).where((t) => !seen.contains(t['id'])));
+  final steps = goalSteps ?? projectNextSteps(thoughts, buckets, isSnoozed: isSnoozed);
+  return out..addAll(steps.where((t) => !seen.contains(t['id'])));
 }

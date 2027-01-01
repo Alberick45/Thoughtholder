@@ -1,3 +1,4 @@
+import '../utils/goals.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -35,8 +36,13 @@ class _MiniNextState extends State<MiniNext> {
     final colors = AppColors.of(settings.theme);
     final today = tasksInState(provider.thoughts, settings.todayMarks, TodayState.today, DateTime.now());
     final goals = goalBuckets(provider.buckets, settings.goalChoice);
+    final chosenGoals = goalsInOrder(provider.buckets, settings.goalChoice);
     final list = suggestions(today, provider.thoughts, goals,
-        isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
+        isSnoozed: settings.isSnoozed,
+        pinned: settings.startHereTaskId,
+        goalSteps: chosenGoals.isEmpty
+            ? null
+            : goalNextSteps(chosenGoals, provider.thoughts, settings.goalUnder, settings.isSnoozed));
     final task = list.isEmpty ? null : list[_index % list.length];
     final goal = task == null ? null : projectNamed(provider.buckets, task['bucket']?.toString());
 

@@ -18,9 +18,41 @@ bool _open(Map<String, dynamic> t) =>
     (t['trashed'] as num?)?.toInt() != 1 &&
     t['status'] != 'vaulted_trash';
 
-/// In the goal's own bucket, or linked to it while staying where it was.
-bool belongsTo(Map<String, dynamic> t, String goal) =>
-    _key(t['bucket']) == _key(goal) || _key(t['project_id']) == _key(goal);
+/// In the goal's own bucket, linked to it, or in a project the person said
+/// helps it. [under] maps a project to its goal, in lower case; '' means "no".
+bool belongsTo(Map<String, dynamic> t, String goal, [Map<String, String> under = const {}]) =>
+    _key(t['bucket']) == _key(goal) ||
+    _key(t['project_id']) == _key(goal) ||
+    under[_key(t['bucket'])] == _key(goal);
+
+/// Only the ideas that help one of the goals.
+List<Map<String, dynamic>> helpful(
+        Iterable<Map<String, dynamic>> thoughts, List<String> goals, Map<String, String> under) =>
+    [for (final t in thoughts) if (goals.any((g) => belongsTo(t, g, under))) t];
+
+/// The next project to ask "does this help a goal?" about.
+String? projectToAsk(Iterable<Map<String, dynamic>> buckets, List<String> goals, Map<String, String> under) {
+  if (goals.isEmpty) return null;
+  final taken = {for (final g in goals) _key(g)};
+  for (final b in activeProjects(buckets)) {
+    final name = (b['name'] ?? '').toString();
+    final key = _key(name);
+    if (key.isEmpty || name.startsWith('Unfiled ') || taken.contains(key)) continue;
+    // An answer pointing at something that is no longer a goal is asked again.
+    final answer = under[key];
+    if (answer == null || (answer.isNotEmpty && !taken.contains(answer))) return name;
+  }
+  return null;
+}
+
+/// The next step of each goal, in the person's order.
+List<Map<String, dynamic>> goalNextSteps(
+  List<String> goals,
+  Iterable<Map<String, dynamic>> thoughts,
+  Map<String, String> under,
+  bool Function(String id) skip,
+) =>
+    [for (final g in goals) nextGoalStep(g, thoughts, skip, under: under)].nonNulls.toList();
 
 /// The chosen goals that are still going, in the order the person picked them.
 List<String> goalsInOrder(Iterable<Map<String, dynamic>> buckets, Set<String>? chosen) {
@@ -31,20 +63,22 @@ List<String> goalsInOrder(Iterable<Map<String, dynamic>> buckets, Set<String>? c
   ].take(goalsPerDay).toList();
 }
 
-/// The step to show: the goal's own steps first, then ideas linked to it.
-Map<String, dynamic>? nextGoalStep(String goal, Iterable<Map<String, dynamic>> thoughts, bool Function(String id) skip) {
+/// The step to show: the goal's own steps first, then the rest that helps it.
+Map<String, dynamic>? nextGoalStep(String goal, Iterable<Map<String, dynamic>> thoughts, bool Function(String id) skip,
+    {Map<String, String> under = const {}}) {
   bool usable(Map<String, dynamic> t) => !skip('${t['id']}');
   final own = stepsOf(goal, thoughts).where(usable).firstOrNull;
   if (own != null) return own;
   int made(Map<String, dynamic> t) => (t['created_at'] as num?)?.toInt() ?? 0;
-  final linked = thoughts.where((t) => _key(t['project_id']) == _key(goal) && _open(t) && usable(t)).toList()
+  final linked = thoughts.where((t) => belongsTo(t, goal, under) && _open(t) && usable(t)).toList()
     ..sort((a, b) => made(a).compareTo(made(b)));
   return linked.firstOrNull;
 }
 
 /// Whether a step for this goal was finished since [dayStart] (milliseconds).
-bool movedToday(String goal, Iterable<Map<String, dynamic>> thoughts, int dayStart) =>
-    thoughts.any((t) => belongsTo(t, goal) && !_open(t) && ((t['done_at'] as num?)?.toInt() ?? 0) >= dayStart);
+bool movedToday(String goal, Iterable<Map<String, dynamic>> thoughts, int dayStart,
+        {Map<String, String> under = const {}}) =>
+    thoughts.any((t) => belongsTo(t, goal, under) && !_open(t) && ((t['done_at'] as num?)?.toInt() ?? 0) >= dayStart);
 
 /// Open ideas that share words with a goal, for the first goal that has any.
 /// On this device only. [skip] holds ideas the person already said no to.

@@ -43,4 +43,18 @@ void main() {
     expect([for (final t in found.ideas) t['id']], ['a']);
     expect(looksLikeGoal(['Thesis'], thoughts, skip: {'a'}), isNull);
   });
+
+  test('a project said to help a goal counts as that goal; each other one is asked about once', () {
+    final thoughts = [_t('shop', 'buy shoes', bucket: 'Garden', made: 1), _t('x', 'call bank', bucket: 'Business')];
+    const under = {'garden': 'fitness', 'business': ''};
+    expect(nextGoalStep('Fitness', thoughts, (_) => false), isNull);
+    expect(nextGoalStep('Fitness', thoughts, (_) => false, under: under)!['id'], 'shop');
+    expect([for (final t in goalNextSteps(['Fitness'], thoughts, under, (_) => false)) t['id']], ['shop']);
+    expect([for (final t in helpful(thoughts, ['Fitness'], under)) t['id']], ['shop']);
+    expect(projectToAsk(buckets, ['Fitness'], under), 'Thesis');
+    expect(projectToAsk(buckets, ['Fitness'], {...under, 'thesis': ''}), isNull);
+    // The goal it pointed at was dropped, so it is asked again.
+    expect(projectToAsk(buckets, ['Thesis'], {'garden': 'fitness'}), 'Fitness');
+    expect(projectToAsk(buckets, const [], const {}), isNull);
+  });
 }

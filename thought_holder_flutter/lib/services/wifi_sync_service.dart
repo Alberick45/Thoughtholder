@@ -114,7 +114,7 @@ class DbSyncStore implements SyncStore {
       today: settings.todayMarks,
       goals: settings.goalChoice == null
           ? null
-          : {'names': settings.goalChoice!.toList(), 'at': settings.goalChoiceAt},
+          : {'names': settings.goalChoice!.toList(), 'at': settings.goalChoiceAt, 'under': settings.goalUnder},
     );
   }
 
@@ -148,6 +148,9 @@ class DbSyncStore implements SyncStore {
     await settings.applyTodayMarks(s.today);
     if (s.goals case {'names': final List names, 'at': final int at} when at > settings.goalChoiceAt) {
       await settings.setGoalChoice(names.cast<String>(), at: at);
+      if (s.goals?['under'] case final Map under) {
+        await settings.setAllGoalUnder(under.map((k, v) => MapEntry('$k', '$v')));
+      }
     }
   }
 }

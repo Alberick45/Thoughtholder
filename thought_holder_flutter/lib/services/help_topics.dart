@@ -6,7 +6,7 @@
 library;
 
 /// Where a "Take me there" button can send the person.
-enum HelpGo { today, capture, library, sorted, unsorted, trash, games, none }
+enum HelpGo { today, goals, capture, library, sorted, unsorted, trash, games, none }
 
 class HelpTopic {
   final String id;
@@ -46,6 +46,19 @@ const List<HelpTopic> helpTopics = [
     ],
     keywords: ['home', 'start', 'next', 'what do i do', 'focus', 'main task', 'lost'],
     go: HelpGo.today,
+  ),
+  HelpTopic(
+    id: 'goals',
+    title: 'My goals and check-in',
+    summary: 'Up to three goals. Today shows one step for each and only offers what helps them.',
+    actions: [
+      'See them on Today under "My goals", or in Settings > My goals and check-in.',
+      'Pick or change them with "Choose my goals".',
+      'Say which project helps which goal. Choose "No goal" for ones that do not.',
+      'Tap "Find ideas for my goals" to link single ideas.',
+    ],
+    keywords: ['goal', 'goals', 'check-in', 'checkin', 'check in', 'weekly', 'direction', 'project'],
+    go: HelpGo.goals,
   ),
   HelpTopic(
     id: 'capture',

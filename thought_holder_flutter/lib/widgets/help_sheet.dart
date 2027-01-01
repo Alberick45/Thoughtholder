@@ -6,6 +6,7 @@ import '../navigation_service.dart';
 import '../now_screen.dart';
 import 'plan_day_sheet.dart';
 import '../settings_service.dart';
+import '../weekly_checkin_screen.dart';
 import '../services/help_topics.dart';
 
 /// "I'm lost" help. Shows where you are, what you can do here, and a search box
@@ -60,6 +61,8 @@ class _HelpSheetState extends State<HelpSheet> {
     switch (t.go) {
       case HelpGo.today:
         nav.goToToday();
+      case HelpGo.goals:
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen()));
       case HelpGo.capture:
         nav.goToCapture();
       case HelpGo.library:

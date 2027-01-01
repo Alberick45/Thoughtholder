@@ -1170,6 +1170,22 @@ class SettingsService extends ChangeNotifier {
 
   /// Which projects are the person's goals; null until they have said.
   Set<String>? get goalChoice => (_box.get('goal_names') as List?)?.cast<String>().toSet();
+  /// Which goal each other project helps, lower case; '' means none.
+  Map<String, String> get goalUnder =>
+      (_box.get('goal_under') as Map?)?.map((k, v) => MapEntry('$k', '$v')) ?? const {};
+
+  Future<void> setGoalUnder(String project, String goal) async {
+    unawaited(_box.put('goal_under', {...goalUnder, project.trim().toLowerCase(): goal.trim().toLowerCase()}));
+    unawaited(_box.put('goal_names_at', DateTime.now().millisecondsSinceEpoch)); // so sync carries it
+    notifyListeners();
+  }
+
+  /// Replaces every answer, as received from sync.
+  Future<void> setAllGoalUnder(Map<String, String> under) async {
+    await _box.put('goal_under', under);
+    notifyListeners();
+  }
+
   int get goalChoiceAt => _box.get('goal_names_at', defaultValue: 0) as int;
 
   Future<void> setGoalChoice(Iterable<String> names, {int? at}) async {

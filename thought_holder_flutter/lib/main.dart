@@ -285,12 +285,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       await settings.noteMain(provider.mainThoughts);
       provider.addListener(() => unawaited(settings.noteMain(provider.mainThoughts)));
 
-      // Now and then, offer ideas that look like a goal. Waits behind the small window.
-      Future.delayed(const Duration(seconds: 4), () async {
+      // Now and then, ask about goals.
+      Future<void> askAboutGoals() async {
         final navigator = GlobalErrorHandler.navigatorKey.currentState;
         final ctx = GlobalErrorHandler.navigatorKey.currentContext;
         if (!mounted || navigator == null || ctx == null || navigator.canPop()) return;
-        await offerGoalIdeas(ctx, provider, settings);
+        await offerGoalQuestions(ctx, provider, settings);
+      }
+
+      Future.delayed(const Duration(seconds: 4), () {
+        final mini = DesktopManager.instance.miniMode;
+        if (!mini.value) {
+          unawaited(askAboutGoals());
+          return;
+        }
+        // The small window hides dialogs, so ask once it is closed.
+        void onFull() {
+          if (mini.value) return;
+          mini.removeListener(onFull);
+          unawaited(askAboutGoals());
+        }
+
+        mini.addListener(onFull);
       });
 
       // Goal steps and put-off tasks wait on the Board.
@@ -302,7 +318,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       // Windows companion: opt-in daily briefing/check-in + lost hotkey nudge.
       if (DesktopManager.isDesktop) {
         DesktopManager.instance.onLostHotKey = () {
-          WindowsCompanionService.instance.showLostNudge(provider);
+          WindowsCompanionService.instance.showLostNudge(provider, settings);
         };
         await WindowsCompanionService.instance.init();
         await WindowsCompanionService.instance.maybeShowDailyNudges(settings, provider);

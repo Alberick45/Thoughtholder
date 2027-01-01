@@ -24,7 +24,7 @@ import 'direction/direction_screen.dart';
 import 'utils/my_words.dart';
 import 'utils/today_list.dart';
 import 'widgets/cheer_line.dart';
-import 'widgets/goal_nudge.dart';
+import 'widgets/goal_link_dialog.dart';
 import 'weekly_checkin_screen.dart';
 import 'utils/repeat_rule.dart';
 import 'utils/today_plan.dart';
@@ -80,6 +80,7 @@ class TodayScreen extends StatelessWidget {
     final now = DateTime.now();
     final all = todayRows(provider.thoughts, marks, now);
     final open = all.where((t) => !_isDone(t)).toList();
+    final goals = goalsInOrder(provider.buckets, settings.goalChoice);
     final asking = [
       for (final t in tasksInState(provider.thoughts, marks, TodayState.ask, now))
         if (!settings.isSnoozed(t['id'])) t,
@@ -155,7 +156,8 @@ class TodayScreen extends StatelessWidget {
               if (active.isEmpty && done.isEmpty && provider.thoughts.isNotEmpty)
                 _FreshDay(
                   colors: colors,
-                  thoughts: provider.thoughts,
+                  // With goals chosen, only what helps them is offered.
+                  thoughts: goals.isEmpty ? provider.thoughts : helpful(provider.thoughts, goals, settings.goalUnder),
                   buckets: provider.buckets,
                   skip: {for (final t in asking) '${t['id']}', for (final t in open) '${t['id']}'},
                   isSnoozed: settings.isSnoozed,
@@ -167,11 +169,12 @@ class TodayScreen extends StatelessWidget {
                   },
                 ),
               // With goals chosen, each has its own row below instead.
-              if (settings.goalChoice == null) GoalNudge(
-                  colors: colors,
-                  thoughts: provider.thoughts,
-                  buckets: goalBuckets(provider.buckets, settings.goalChoice),
-                  isSnoozed: settings.isSnoozed),
+              if (goals.isEmpty && activeProjects(provider.buckets).isNotEmpty)
+                _prompt(colors, 'What are your goals? Pick them and you will only be offered what helps them.',
+                    'Pick my goals', () async {
+                  await chooseGoals(context, settings, activeProjects(provider.buckets));
+                  if (context.mounted) await askProjectGoals(context, provider, settings);
+                }),
               if (checkinDue(settings, DateTime.now()))
                 _prompt(colors, 'Time for your weekly check-in', 'Check in',
                     () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen())))
@@ -236,10 +239,10 @@ class TodayScreen extends StatelessWidget {
                   ],
                 ),
               ],
-              if (goalsInOrder(provider.buckets, settings.goalChoice).isNotEmpty)
+              if (goals.isNotEmpty)
                 GoalSteps(
                   colors: colors,
-                  goals: goalsInOrder(provider.buckets, settings.goalChoice),
+                  goals: goals,
                   onToday: {for (final t in open) '${t['id']}'},
                 ),
               if (done.isNotEmpty)

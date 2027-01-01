@@ -334,7 +334,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen> {
         row(Icons.palette_outlined, 'Look and feel', lookSummary, const LookGroupScreen()),
         row(Icons.science_outlined, 'Labs', 'Show or hide optional experiments', const LabsGroupScreen()),
         row(Icons.flag_outlined, 'My direction', 'What you want, and your goals', const DirectionScreen()),
-        row(Icons.insights_outlined, 'Weekly check-in', 'Are you still moving towards it?', const WeeklyCheckinScreen()),
+        row(Icons.insights_outlined, 'My goals and check-in', 'See your goals and what helps them', const WeeklyCheckinScreen()),
         row(Icons.auto_fix_high_outlined, 'Re-sort old buckets', 'Give each one a kind, or sort again', const TidyBucketsScreen()),
         row(Icons.notifications_none_outlined, 'Notifications', notificationsSummary,
             const NotificationsGroupScreen()),

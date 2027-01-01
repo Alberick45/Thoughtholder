@@ -1,3 +1,4 @@
+import 'utils/goals.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -96,7 +97,10 @@ class NotificationService extends ChangeNotifier {
       if (task != null) break;
       if (!settings.isSnoozed('${t['id']}')) task = t;
     }
-    final steps0 = projectNextSteps(provider.thoughts, goalBuckets(provider.buckets, settings.goalChoice), isSnoozed: settings.isSnoozed);
+    final goals = goalsInOrder(provider.buckets, settings.goalChoice);
+    final steps0 = goals.isEmpty
+        ? projectNextSteps(provider.thoughts, goalBuckets(provider.buckets, settings.goalChoice), isSnoozed: settings.isSnoozed)
+        : goalNextSteps(goals, provider.thoughts, settings.goalUnder, settings.isSnoozed);
     if (steps0.isNotEmpty) task ??= steps0.first;
     String? stepText;
     var stepNo = 0, stepCount = 0;
@@ -126,12 +130,20 @@ class NotificationService extends ChangeNotifier {
 
   /// Today's tasks for the widget; with none, the best next idea.
   List<Map<String, dynamic>> _widgetSuggestions(ThoughtProvider provider, SettingsService settings) {
+    final goals = goalsInOrder(provider.buckets, settings.goalChoice);
     final today = suggestions(
         tasksInState(provider.thoughts, settings.todayMarks, TodayState.today, DateTime.now()),
         provider.thoughts, goalBuckets(provider.buckets, settings.goalChoice),
-        isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
+        isSnoozed: settings.isSnoozed,
+        pinned: settings.startHereTaskId,
+        goalSteps: goals.isEmpty ? null : goalNextSteps(goals, provider.thoughts, settings.goalUnder, settings.isSnoozed));
     if (today.isNotEmpty) return today;
-    final best = provider.bestNextThought;
+    // The fallback must help a goal too.
+    final best = goals.isEmpty
+        ? provider.bestNextThought
+        : helpful(provider.sortedThoughts, goals, settings.goalUnder)
+            .where((t) => !settings.isSnoozed('${t['id']}'))
+            .firstOrNull;
     if (best == null || settings.isSnoozed('${best['id']}') || !isSuggestable(best, provider.buckets)) return const [];
     return [best];
   }

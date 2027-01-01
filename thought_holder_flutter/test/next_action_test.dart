@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:thought_holder_flutter/widgets/goal_link_dialog.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:thought_holder_flutter/direction/direction_screen.dart';
@@ -10,7 +11,6 @@ import 'package:thought_holder_flutter/thought_provider.dart';
 import 'package:thought_holder_flutter/app_theme.dart';
 import 'package:thought_holder_flutter/utils/next_action.dart';
 import 'package:thought_holder_flutter/utils/task_completion.dart';
-import 'package:thought_holder_flutter/widgets/goal_nudge.dart';
 import 'package:thought_holder_flutter/widgets/mini_next.dart';
 import 'package:thought_holder_flutter/weekly_checkin_screen.dart';
 
@@ -102,6 +102,17 @@ class _Settings extends SettingsService {
   }
 }
 
+class _Answers extends _Settings {
+  final Map<String, String> said = {};
+  @override
+  Set<String>? get goalChoice => {'fitness'};
+  @override
+  Map<String, String> get goalUnder => said;
+  @override
+  Future<void> setGoalUnder(String project, String goal) async =>
+      said[project.toLowerCase()] = goal.toLowerCase();
+}
+
 void main() {
   testWidgets('the small window offers one task and can be closed', (tester) async {
     final provider = _Fake()
@@ -159,41 +170,26 @@ void main() {
     expect(find.text('Walk ten minutes'), findsOneWidget);
   });
 
-  testWidgets('after finishing a step, or with none, the goal asks what is next', (tester) async {
+  testWidgets('each other project is asked about, and Later stops the asking', (tester) async {
+    final answers = _Answers();
     final provider = _Fake()
-      ..made.add({'name': 'Health', 'kind': 'project'})
-      ..steps.add(_t('Walk ten minutes', 'Health'));
-    Widget app() => MultiProvider(
-          providers: [
-            ChangeNotifierProvider<SettingsService>.value(value: _Settings()),
-            ChangeNotifierProvider<ThoughtProvider>.value(value: provider),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: Consumer<ThoughtProvider>(
-                builder: (_, p, __) => GoalNudge(
-                    colors: AppColors.of('dark'), thoughts: p.thoughts, buckets: p.buckets, isSnoozed: (_) => false),
-              ),
-            ),
-          ),
-        );
-    addTearDown(() => justFinishedIn.value = null);
-    justFinishedIn.value = 'Health';
-    await tester.pumpWidget(app());
-    expect(find.text("Done. What's next for Health?"), findsOneWidget);
-
-    justFinishedIn.value = null;
-    provider.steps.clear();
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(app());
-    expect(find.text('What is the next move for Health?'), findsOneWidget);
-    await tester.tap(find.text('Add a step'));
+      ..made.addAll([for (final n in ['Fitness', 'Garden', 'Business']) {'name': n, 'kind': 'project'}]);
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) =>
+            TextButton(onPressed: () => askProjectGoals(context, provider, answers), child: const Text('go')),
+      ),
+    ));
+    await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('checkin_step_field')), 'Stretch');
-    await tester.tap(find.text('Add'));
+    expect(find.text('Does "Garden" help one of your goals?'), findsOneWidget);
+    await tester.tap(find.text('Yes, Fitness'));
     await tester.pumpAndSettle();
-    expect(provider.steps.single['content'], 'Stretch');
-    expect(find.text('What is the next move for Health?'), findsNothing);
+    expect(find.text('Does "Business" help one of your goals?'), findsOneWidget);
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    expect(answers.goalUnder, {'garden': 'fitness'});
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   late _Settings settings;

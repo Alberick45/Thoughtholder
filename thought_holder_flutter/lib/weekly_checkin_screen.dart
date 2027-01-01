@@ -16,39 +16,6 @@ const checkinEvery = Duration(days: 7);
 bool checkinDue(SettingsService s, DateTime now) =>
     s.hasDirection && now.difference(DateTime.fromMillisecondsSinceEpoch(s.lastCheckinAt)) >= checkinEvery;
 
-Future<void> _chooseGoals(BuildContext context, SettingsService settings, List<Map<String, dynamic>> all) async {
-  String key(Map<String, dynamic> b) => (b['name'] ?? '').toString().trim().toLowerCase();
-  final names = {for (final b in all) key(b)};
-  final picked = <String>{...?settings.goalChoice?.where(names.contains).take(goalsPerDay)};
-  final save = await showDialog<bool>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: const Text('Pick up to 3, most important first'),
-        content: SizedBox(
-          width: 360,
-          child: ListView(shrinkWrap: true, children: [
-            for (final b in all)
-              CheckboxListTile(
-                title: Text((b['name'] ?? '').toString()),
-                subtitle: picked.contains(key(b)) ? Text('Goal ${picked.toList().indexOf(key(b)) + 1}') : null,
-                value: picked.contains(key(b)),
-                onChanged: picked.length >= goalsPerDay && !picked.contains(key(b))
-                    ? null
-                    : (on) => setState(() => on == true ? picked.add(key(b)) : picked.remove(key(b))),
-              ),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
-        ],
-      ),
-    ),
-  );
-  if (save == true) await settings.setGoalChoice(picked);
-}
-
 /// Are you still moving towards what you said you want?
 class WeeklyCheckinScreen extends StatelessWidget {
   const WeeklyCheckinScreen({super.key});
@@ -63,7 +30,16 @@ class WeeklyCheckinScreen extends StatelessWidget {
         (t['trashed'] as num?)?.toInt() != 1 && ((t['done_at'] as num?)?.toInt() ?? 0) >= weekAgo).toList();
     final all = activeProjects(provider.buckets);
     final chosen = settings.goalChoice;
+    final goals = goalsInOrder(all, chosen);
+    final under = settings.goalUnder;
     final projects = goalBuckets(all, chosen);
+    final others = [
+      for (final p in all)
+        if (goals.isNotEmpty &&
+            !goals.contains((p['name'] ?? '').toString()) &&
+            !(p['name'] ?? '').toString().startsWith('Unfiled '))
+          (p['name'] ?? '').toString(),
+    ];
 
     Widget card(List<Widget> children) => Container(
           width: double.infinity,
@@ -80,7 +56,7 @@ class WeeklyCheckinScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: colors.bg,
         iconTheme: IconThemeData(color: colors.text),
-        title: Text('Check-in', style: appFont(color: colors.text, fontWeight: FontWeight.w800)),
+        title: Text('My goals and check-in', style: appFont(color: colors.text, fontWeight: FontWeight.w800)),
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         card([
@@ -107,7 +83,7 @@ class WeeklyCheckinScreen extends StatelessWidget {
                 : 'Each one gets a step on Today.'),
             TextButton(
               key: const Key('checkin_choose_goals'),
-              onPressed: () => _chooseGoals(context, settings, all),
+              onPressed: () => chooseGoals(context, settings, all),
               child: const Text('Choose my goals'),
             ),
             if (chosen != null)
@@ -127,9 +103,41 @@ class WeeklyCheckinScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Builder(builder: (_) {
               final steps = stepsOf(p['name'], provider.thoughts);
-              return small(steps.isEmpty ? 'No next step yet.' : 'Next: ${steps.first['content']}');
+              final step = nextGoalStep((p['name'] ?? '').toString(), provider.thoughts, settings.isSnoozed, under: under);
+              final next = step ?? steps.firstOrNull;
+              return small(next == null ? 'No next step yet.' : 'Next: ${next['content']}');
             }),
             TextButton(onPressed: () => addGoalStep(context, (p['name'] ?? '').toString()), child: const Text('Add a step')),
+          ]),
+        if (others.isNotEmpty)
+          card([
+            strong('Which projects help which goal?'),
+            const SizedBox(height: 4),
+            small('Only ones that help a goal are suggested to you.'),
+            for (final name in others)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  Expanded(child: Text(name, style: appFont(color: colors.text, fontSize: 14))),
+                  const SizedBox(width: 8),
+                  DropdownButton<String>(
+                    key: Key('under_$name'),
+                    dropdownColor: colors.card,
+                    style: appFont(color: colors.text, fontSize: 14),
+                    hint: small('Choose'),
+                    value: () {
+                      final v = under[name.trim().toLowerCase()];
+                      if (v == null) return null;
+                      return v.isEmpty || goals.any((g) => g.toLowerCase() == v) ? v : null;
+                    }(),
+                    items: [
+                      for (final g in goals) DropdownMenuItem(value: g.toLowerCase(), child: Text(g)),
+                      const DropdownMenuItem(value: '', child: Text('No goal')),
+                    ],
+                    onChanged: (v) => settings.setGoalUnder(name, v ?? ''),
+                  ),
+                ]),
+              ),
           ]),
         FilledButton(
           key: const Key('checkin_done'),

@@ -1,4 +1,5 @@
-﻿import 'package:flutter/foundation.dart';
+﻿import '../utils/goals.dart';
+import 'package:flutter/foundation.dart';
 import 'package:local_notifier/local_notifier.dart';
 
 import '../settings_service.dart';
@@ -27,8 +28,10 @@ class WindowsCompanionService {
   String _todayKey(DateTime now) =>
       '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
-  Map<String, dynamic>? _pickNext(ThoughtProvider provider) {
-    final candidates = provider.thoughts.where((t) {
+  Map<String, dynamic>? _pickNext(ThoughtProvider provider, SettingsService? settings) {
+    final goals = goalsInOrder(provider.buckets, settings?.goalChoice);
+    final pool = goals.isEmpty ? provider.thoughts : helpful(provider.thoughts, goals, settings!.goalUnder);
+    final candidates = pool.where((t) {
       final b = t['bucket'];
       final filed = b != null && b.toString().trim().isNotEmpty;
       final trashed = (t['trashed'] as int? ?? 0) == 1;
@@ -45,7 +48,7 @@ class WindowsCompanionService {
     final t = now ?? DateTime.now();
     final today = _todayKey(t);
     final ignoredCount = settings.ignoredBriefingDate == today ? settings.ignoredBriefingCount : 0;
-    final next = _pickNext(provider);
+    final next = _pickNext(provider, settings);
 
     if (CompanionRules.shouldShowBriefing(
       enabled: settings.dailyBriefingEnabled,
@@ -78,10 +81,10 @@ class WindowsCompanionService {
     }
   }
 
-  Future<void> showLostNudge(ThoughtProvider provider) async {
+  Future<void> showLostNudge(ThoughtProvider provider, [SettingsService? settings]) async {
     if (!_inited) await init();
     if (!_inited) return;
-    final next = _pickNext(provider);
+    final next = _pickNext(provider, settings);
     await _notify(
       title: 'Next small step',
       body: next == null ? 'Capture one thought, then pick a 2-minute start.' : TitleGenerator.getIdeaName(next),
