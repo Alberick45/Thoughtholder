@@ -844,6 +844,10 @@ class ThoughtProvider with ChangeNotifier {
     if (trimmed.isEmpty) return false;
     if (bucketNameTaken(trimmed, except: oldName)) return false;
     await DatabaseHelper.instance.renameBucket(oldName, trimmed);
+    final goals = _settings?.goalChoice;
+    if (goals != null && goals.remove(oldName.trim().toLowerCase())) {
+      await _settings!.setGoalChoice({...goals, trimmed});
+    }
     await loadAll();
     return true;
   }

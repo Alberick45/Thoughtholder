@@ -14,6 +14,11 @@ import 'navigation_service.dart';
 import 'services/economy_config.dart';
 import 'services/gamification_service.dart';
 import 'settings_service.dart';
+import 'utils/declutter.dart';
+import 'utils/goals.dart';
+import 'utils/next_action.dart';
+import 'widgets/goal_steps.dart';
+import 'widgets/declutter_card.dart';
 import 'thought_provider.dart';
 import 'direction/direction_screen.dart';
 import 'utils/my_words.dart';
@@ -93,6 +98,7 @@ class TodayScreen extends StatelessWidget {
     final focus = plan.focus;
     // Only today's: older finished tasks stay under Library > Browse > Finished.
     final done = all.where((t) => _isDone(t) && _finishedToday(t)).toList();
+    final unsorted = provider.thoughts.where(provider.isUnsorted).length;
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -124,7 +130,7 @@ class TodayScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   CheerLine(
                     colors: colors,
-                    goals: goalNames(provider.buckets),
+                    goals: goalNames(goalBuckets(provider.buckets, settings.goalChoice)),
                     own: ownWords(provider.thoughts),
                     cheeky: settings.cheekyLines,
                     onOpen: focus.isEmpty ? null : () => unawaited(showTaskPeek(context, focus.first)),
@@ -133,6 +139,17 @@ class TodayScreen extends StatelessWidget {
               ),
               _progressCard(colors, game, open.length + done.length, done.length, labs: settings.labsEnabled),
               if (asking.isNotEmpty) Appear(child: _askCard(context, provider, settings, colors, asking)),
+              if (unsorted > declutterLimit || (settings.declutterStartedToday && settings.declutterSorted.isNotEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: DeclutterCard(
+                    colors: colors,
+                    sorted: settings.declutterSorted.length,
+                    left: unsorted,
+                    still: reduceMotion(context, settings),
+                    onSort: () => nav.goToStream(subTab: 'unsorted'),
+                  ),
+                ),
               // Nothing left to do: planning is the main thing to do.
               if (active.isEmpty) Appear(child: _planCard(context, colors, done: done.isNotEmpty)),
               if (active.isEmpty && done.isEmpty && provider.thoughts.isNotEmpty)
@@ -149,8 +166,12 @@ class TodayScreen extends StatelessWidget {
                     await settings.setStartHereTask(id);
                   },
                 ),
-              GoalNudge(
-                  colors: colors, thoughts: provider.thoughts, buckets: provider.buckets, isSnoozed: settings.isSnoozed),
+              // With goals chosen, each has its own row below instead.
+              if (settings.goalChoice == null) GoalNudge(
+                  colors: colors,
+                  thoughts: provider.thoughts,
+                  buckets: goalBuckets(provider.buckets, settings.goalChoice),
+                  isSnoozed: settings.isSnoozed),
               if (checkinDue(settings, DateTime.now()))
                 _prompt(colors, 'Time for your weekly check-in', 'Check in',
                     () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen())))
@@ -215,6 +236,12 @@ class TodayScreen extends StatelessWidget {
                   ],
                 ),
               ],
+              if (goalsInOrder(provider.buckets, settings.goalChoice).isNotEmpty)
+                GoalSteps(
+                  colors: colors,
+                  goals: goalsInOrder(provider.buckets, settings.goalChoice),
+                  onToday: {for (final t in open) '${t['id']}'},
+                ),
               if (done.isNotEmpty)
                 ExpansionTile(
                   tilePadding: const EdgeInsets.symmetric(horizontal: 4),

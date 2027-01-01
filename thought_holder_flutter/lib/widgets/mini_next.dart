@@ -34,7 +34,8 @@ class _MiniNextState extends State<MiniNext> {
     final settings = context.watch<SettingsService>();
     final colors = AppColors.of(settings.theme);
     final today = tasksInState(provider.thoughts, settings.todayMarks, TodayState.today, DateTime.now());
-    final list = suggestions(today, provider.thoughts, provider.buckets,
+    final goals = goalBuckets(provider.buckets, settings.goalChoice);
+    final list = suggestions(today, provider.thoughts, goals,
         isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
     final task = list.isEmpty ? null : list[_index % list.length];
     final goal = task == null ? null : projectNamed(provider.buckets, task['bucket']?.toString());
@@ -60,7 +61,7 @@ class _MiniNextState extends State<MiniNext> {
                 ]),
                 CheerLine(
                   colors: colors,
-                  goals: goalNames(provider.buckets),
+                  goals: goalNames(goals),
                   own: ownWords(provider.thoughts),
                   cheeky: settings.cheekyLines,
                 ),

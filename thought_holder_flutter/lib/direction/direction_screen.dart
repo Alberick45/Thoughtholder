@@ -8,6 +8,7 @@ import '../app_theme.dart';
 import '../settings/notifications_group.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
+import '../utils/next_action.dart';
 import '../utils/bucket_kind.dart';
 
 const maxGoals = 3;
@@ -67,15 +68,23 @@ class _DirectionScreenState extends State<DirectionScreen> {
       await _settings.setDirection(want: want, future: future);
     }
     await _settings.dismissDirection(); // setup was done, stop offering it
+    final hadProjects = activeProjects(provider.buckets).isNotEmpty;
+    final added = <String>[];
     for (final i in _named) {
       var name = _goals[i].text.trim();
       if (_reserved.contains(name.toLowerCase())) name = 'Goal: $name';
       final bucket = await provider.addBucket(name, icon: 'folder', kind: BucketKinds.project);
+      added.add(name);
       final step = _steps[i].text.trim();
       if (step.isNotEmpty) {
         await provider.addThought(step, 'thought', bucket: bucket);
         _first ??= step;
       }
+    }
+    // With older projects around and no choice yet, the check-in asks instead.
+    final chosen = _settings.goalChoice;
+    if (added.isNotEmpty && (chosen != null || !hadProjects)) {
+      await _settings.setGoalChoice({...?chosen, ...added});
     }
   }
 

@@ -13,6 +13,7 @@ import 'thought_provider.dart';
 import 'capture_screen.dart';
 import 'today_screen.dart';
 import 'services/board_filler.dart';
+import 'widgets/goal_link_dialog.dart';
 import 'widgets/plan_day_sheet.dart';
 import 'library_screen.dart';
 import 'games/games_menu_screen.dart';
@@ -275,8 +276,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       // Today is cleared each day; new arrivals on Main count for today.
       // Loaded first, so an empty Main really is empty.
       await provider.loadThoughts();
+      void countSorted() => unawaited(settings.noteUnsorted(
+            {for (final t in provider.thoughts.where(provider.isUnsorted)) '${t['id']}'},
+            {for (final t in provider.thoughts) '${t['id']}'},
+          ));
+      countSorted();
+      provider.addListener(countSorted);
       await settings.noteMain(provider.mainThoughts);
       provider.addListener(() => unawaited(settings.noteMain(provider.mainThoughts)));
+
+      // Now and then, offer ideas that look like a goal. Waits behind the small window.
+      Future.delayed(const Duration(seconds: 4), () async {
+        final navigator = GlobalErrorHandler.navigatorKey.currentState;
+        final ctx = GlobalErrorHandler.navigatorKey.currentContext;
+        if (!mounted || navigator == null || ctx == null || navigator.canPop()) return;
+        await offerGoalIdeas(ctx, provider, settings);
+      });
 
       // Goal steps and put-off tasks wait on the Board.
       void fill() => unawaited(fillBoard(provider, settings));

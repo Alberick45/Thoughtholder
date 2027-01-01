@@ -64,6 +64,8 @@ class _Fake extends ThoughtProvider {
 class _Settings extends SettingsService {
   @override
   Map<String, List<int>> get todayMarks => const {};
+  @override
+  Set<String>? get goalChoice => null;
   String want = '', future = '';
   int checked = 0;
   @override

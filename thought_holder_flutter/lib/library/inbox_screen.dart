@@ -6,7 +6,10 @@ import 'package:provider/provider.dart';
 import '../app_theme.dart';
 import '../settings_service.dart';
 import '../thought_provider.dart';
+import '../utils/declutter.dart';
 import '../utils/where_suggester.dart';
+import '../widgets/declutter_card.dart';
+import '../widgets/motion.dart';
 import 'browse_rules.dart';
 import 'details_panel.dart';
 import 'kinds.dart';
@@ -150,11 +153,22 @@ class _InboxScreenState extends State<InboxScreen> {
     final colors = AppColors.of(context.watch<SettingsService>().theme);
     final waiting = provider.unsortedThoughts;
     final canGoBack = _history.isNotEmpty || provider.sessionSkippedCount > 0;
+    final settings = context.watch<SettingsService>();
+    final tidying = waiting.length > declutterLimit ||
+        (settings.declutterStartedToday && settings.declutterSorted.isNotEmpty);
+    Widget tidyCard() => DeclutterCard(
+          colors: colors,
+          sorted: settings.declutterSorted.length,
+          left: waiting.length,
+          still: reduceMotion(context, settings),
+          celebrate: widget.active,
+        );
 
     if (waiting.isEmpty) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Inbox is clear.', style: appFont(color: colors.text, fontSize: 18, fontWeight: FontWeight.w700)),
+          if (tidying) Padding(padding: const EdgeInsets.all(16), child: tidyCard()),
           if (_moved != null) ...[const SizedBox(height: 8), _movedLine(colors)],
           if (canGoBack) ...[
             const SizedBox(height: 12),
@@ -228,7 +242,7 @@ class _InboxScreenState extends State<InboxScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Column(children: [
-                  Text('${waiting.length} left', style: appFont(color: colors.mute, fontSize: 13)),
+                  if (tidying) tidyCard() else Text('${waiting.length} left', style: appFont(color: colors.mute, fontSize: 13)),
                   const SizedBox(height: 8),
                   Flexible(child: card),
                 ]),

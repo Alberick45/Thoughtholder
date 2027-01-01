@@ -24,6 +24,12 @@ List<Map<String, dynamic>> activeProjects(Iterable<Map<String, dynamic>> buckets
           b,
     ];
 
+/// The buckets that count as goals: all of them until the person has chosen.
+List<Map<String, dynamic>> goalBuckets(Iterable<Map<String, dynamic>> buckets, Set<String>? chosen) => [
+      for (final b in buckets)
+        if (chosen == null || chosen.contains((b['name'] ?? '').toString().trim().toLowerCase())) b,
+    ];
+
 /// The open steps of one project, in the order to do them: marked for today
 /// first, then oldest first.
 List<Map<String, dynamic>> stepsOf(Object? project, Iterable<Map<String, dynamic>> thoughts) {

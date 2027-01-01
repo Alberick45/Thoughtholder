@@ -96,7 +96,7 @@ class NotificationService extends ChangeNotifier {
       if (task != null) break;
       if (!settings.isSnoozed('${t['id']}')) task = t;
     }
-    final steps0 = projectNextSteps(provider.thoughts, provider.buckets, isSnoozed: settings.isSnoozed);
+    final steps0 = projectNextSteps(provider.thoughts, goalBuckets(provider.buckets, settings.goalChoice), isSnoozed: settings.isSnoozed);
     if (steps0.isNotEmpty) task ??= steps0.first;
     String? stepText;
     var stepNo = 0, stepCount = 0;
@@ -128,7 +128,7 @@ class NotificationService extends ChangeNotifier {
   List<Map<String, dynamic>> _widgetSuggestions(ThoughtProvider provider, SettingsService settings) {
     final today = suggestions(
         tasksInState(provider.thoughts, settings.todayMarks, TodayState.today, DateTime.now()),
-        provider.thoughts, provider.buckets,
+        provider.thoughts, goalBuckets(provider.buckets, settings.goalChoice),
         isSnoozed: settings.isSnoozed, pinned: settings.startHereTaskId);
     if (today.isNotEmpty) return today;
     final best = provider.bestNextThought;
@@ -156,7 +156,7 @@ class NotificationService extends ChangeNotifier {
       showWords: showWords,
       // The person's own words go on the widget only if they allow that.
       dayLines: dayLines(
-        goals: showWords && provider != null ? goalNames(provider.buckets) : const [],
+        goals: showWords && provider != null ? goalNames(goalBuckets(provider.buckets, settings.goalChoice)) : const [],
         own: showWords && provider != null ? ownWords(provider.thoughts) : const [],
         cheeky: settings.cheekyLines,
       ),

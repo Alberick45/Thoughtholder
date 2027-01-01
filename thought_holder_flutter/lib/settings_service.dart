@@ -1,4 +1,5 @@
 import 'direction/direction_data.dart';
+import 'utils/declutter.dart';
 import 'utils/today_list.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1139,6 +1140,53 @@ class SettingsService extends ChangeNotifier {
   Future<void> setMiniOnMinimize(bool value) async {
     await _box.put('mini_on_minimize', value);
     notifyListeners();
+  }
+
+  Set<String>? _unsortedBefore;
+
+  /// Counts what has been sorted since the last call; call when the ideas change.
+  Future<void> noteUnsorted(Set<String> unsorted, Set<String> existing) async {
+    if (existing.isEmpty) return;
+    final before = _unsortedBefore;
+    _unsortedBefore = unsorted;
+    final today = declutterSorted;
+    final next = before == null ? today : sortedAfter(today, before, unsorted, existing);
+    final day = dayNumber(DateTime.now());
+    final startsNow = (before ?? unsorted).length > declutterLimit && _box.get('declutter_on_day') != day;
+    if (startsNow) unawaited(_box.put('declutter_on_day', day));
+    if (next.length == today.length && next.containsAll(today) && !startsNow) return;
+    unawaited(_box.put('declutter_sorted', [day, ...next]));
+    notifyListeners();
+  }
+
+  Set<String> get declutterSorted {
+    final raw = _box.get('declutter_sorted');
+    if (raw is! List || raw.isEmpty || raw.first != dayNumber(DateTime.now())) return {};
+    return raw.skip(1).cast<String>().toSet();
+  }
+
+  /// The pile was over the limit at some point today.
+  bool get declutterStartedToday => _box.get('declutter_on_day') == dayNumber(DateTime.now());
+
+  /// Which projects are the person's goals; null until they have said.
+  Set<String>? get goalChoice => (_box.get('goal_names') as List?)?.cast<String>().toSet();
+  int get goalChoiceAt => _box.get('goal_names_at', defaultValue: 0) as int;
+
+  Future<void> setGoalChoice(Iterable<String> names, {int? at}) async {
+    unawaited(_box.put('goal_names', {for (final n in names) n.trim().toLowerCase()}.toList()));
+    unawaited(_box.put('goal_names_at', at ?? DateTime.now().millisecondsSinceEpoch));
+    notifyListeners();
+  }
+
+  int get goalAskedAt => _box.get('goal_asked_at', defaultValue: 0) as int;
+  Future<void> noteGoalAsked(DateTime at) async {
+    unawaited(_box.put('goal_asked_at', at.millisecondsSinceEpoch));
+  }
+
+  /// Ideas the person said do not belong to a goal.
+  Set<String> get goalNotThese => {...(_box.get('goal_not_these') as List? ?? const []).cast<String>()};
+  Future<void> noteGoalNotThese(Iterable<String> ids) async {
+    unawaited(_box.put('goal_not_these', {...goalNotThese, ...ids}.toList()));
   }
 
   /// What sync sends, or null when nothing was ever written here.

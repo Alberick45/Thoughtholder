@@ -1228,6 +1228,12 @@ WHERE id = ?
         }
       }
 
+      // Ideas linked to this goal follow the new name.
+      await txn.rawUpdate(
+          'UPDATE thoughts SET project_id = ?, updated_at = ?, updated_by = ?, revision = revision + 1 '
+          'WHERE LOWER(TRIM(project_id)) = ?',
+          [trimmed, Hlc.now(node).toString(), node, oldName.trim().toLowerCase()]);
+
       await txn.rawUpdate('''
 UPDATE buckets SET
   name = ?,

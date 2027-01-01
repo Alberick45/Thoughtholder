@@ -29,7 +29,11 @@ class SyncSnapshot {
   /// Which day each task was chosen for.
   final TodayMarks today;
 
+  /// Which projects are goals: {'names': [...], 'at': ms}; null if never chosen.
+  final Map<String, Object?>? goals;
+
   const SyncSnapshot({
+    this.goals,
     this.direction,
     this.today = const {},
     required this.deviceId,
@@ -51,6 +55,7 @@ class SyncSnapshot {
         'aliases': aliases,
         if (direction != null) 'direction': direction,
         if (today.isNotEmpty) 'today': today,
+        if (goals != null) 'goals': goals,
       };
 
   static List<Map<String, dynamic>> _rows(dynamic v) =>
@@ -66,6 +71,7 @@ class SyncSnapshot {
         aliases: _rows(j['aliases']),
         direction: readDirection(j['direction']),
         today: readMarks(j['today']),
+        goals: j['goals'] is Map ? Map<String, Object?>.from(j['goals'] as Map) : null,
       );
 }
 
@@ -106,6 +112,9 @@ class DbSyncStore implements SyncStore {
       aliases: await db.query('bucket_aliases'),
       direction: settings.directionData,
       today: settings.todayMarks,
+      goals: settings.goalChoice == null
+          ? null
+          : {'names': settings.goalChoice!.toList(), 'at': settings.goalChoiceAt},
     );
   }
 
@@ -137,6 +146,9 @@ class DbSyncStore implements SyncStore {
     });
     await settings.applyDirection(s.direction);
     await settings.applyTodayMarks(s.today);
+    if (s.goals case {'names': final List names, 'at': final int at} when at > settings.goalChoiceAt) {
+      await settings.setGoalChoice(names.cast<String>(), at: at);
+    }
   }
 }
 
@@ -333,6 +345,7 @@ class WifiSyncHost {
         aliases: result.finalAliases,
         direction: newerDirection(local.direction, remote.direction),
         today: mergeMarks(local.today, remote.today),
+        goals: ((remote.goals?['at'] as int?) ?? 0) > ((local.goals?['at'] as int?) ?? 0) ? remote.goals : local.goals,
       );
       await store.replaceWith(merged);
 

@@ -14,7 +14,8 @@ Future<void> fillBoard(ThoughtProvider provider, SettingsService settings) async
     final marks = settings.todayMarks;
     final now = DateTime.now();
     final add = boardAdditions(
-      goalSteps: projectNextSteps(provider.thoughts, provider.buckets),
+      // Chosen goals have their own rows on Today, so they are not doubled here.
+      goalSteps: settings.goalChoice == null ? projectNextSteps(provider.thoughts, provider.buckets) : const [],
       putOff: provider.thoughts.where((t) => settings.isSnoozed(t['id']) && !provider.isDone(t)),
       todayIds: {
         for (final t in tasksInState(provider.thoughts, marks, TodayState.today, now))
