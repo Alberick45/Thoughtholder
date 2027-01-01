@@ -95,7 +95,7 @@ const List<HelpTopic> helpTopics = [
     summary: 'Every idea you sorted, in one list you can search and filter.',
     actions: [
       'Choose a kind along the top. Filters has Where, Tags, and To do or Finished; tap a chip under the kinds to remove that filter. Archive shows what you put away.',
-      'Tick the box to finish an idea; it asks first. Untick it under Finished to bring it back. Tap the idea to change its details, or use ⋮ then Open for the full page.',
+      'Tick the box, then choose Done (green) or Trash (red). Untick it under Finished to bring it back. Tap the idea to change its details, or use ⋮ then Open for the full page.',
       'Use ⋮ on an idea to move it, send it back to the Inbox or trash it.',
       'Old buckets: in the Library ⋮ menu choose "Re-sort old buckets". Give a whole bucket a kind, or sort its ideas one by one.',
     ],

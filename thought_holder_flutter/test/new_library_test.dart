@@ -47,6 +47,10 @@ class _Fake extends ThoughtProvider {
   @override
   Future<void> unfileThought(String id) async => _set(id, {'bucket': null});
   @override
+  Future<void> moveToTrash(String id) async => _set(id, {'trashed': 1});
+  @override
+  Future<void> restoreFromTrash(String id) async => _set(id, {'trashed': 0});
+  @override
   Future<void> setWhereVal(String id, String whereVal) async => _set(id, {'where_val': whereVal});
   @override
   Future<void> setDueDate(String id, DateTime? due) async => _set(id, {'due_at': due?.millisecondsSinceEpoch});
@@ -201,10 +205,25 @@ void main() {
 
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.tap(find.byKey(const Key('browse_done')));
     await tester.pumpAndSettle();
     expect(provider.ideas.single['done'], 1);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('Browse: the same tick can trash instead, with Undo', (tester) async {
+    final provider = _Fake([_t('1', 'fix login', bucket: 'Thesis')]);
+    await show(tester, provider, const BrowseScreen());
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('browse_trash')));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.single['trashed'], 1);
+    expect(provider.ideas.single['done'], 0);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(provider.ideas.single['trashed'], 0);
   });
 
   testWidgets('Inbox: tags go with the idea, beside its own markers', (tester) async {

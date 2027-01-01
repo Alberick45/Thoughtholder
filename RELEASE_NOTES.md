@@ -7,7 +7,7 @@ plain and true. Start a new section for each version; never add to an old one.
 ## 1.7.8
 
 - ThoughtHolder is now about one thing: knowing what to do next
-- Choose up to 3 goals in the weekly check-in. Each gets one next step on Today, with ready-made openings when you don't know the step
+- Ticking a note in Browse now asks "Done, or trash?", in green and red\n- Choose up to 3 goals in the weekly check-in. Each gets one next step on Today, with ready-made openings when you don't know the step
 - Now and then the app asks whether ideas you wrote belong to a goal. "Maybe later" waits a few days, and nothing gets moved
 - More than 30 unsorted ideas starts a tidy-up: sort 10 a day, with a progress bar and a cheer
 - Sync no longer loses a tick when the same task was changed later on your other device. Update both devices before syncing

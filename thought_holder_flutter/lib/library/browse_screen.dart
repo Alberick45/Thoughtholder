@@ -83,7 +83,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       ..showSnackBar(SnackBar(content: Text(message), action: SnackBarAction(label: 'Undo', onPressed: () => undo())));
   }
 
-  /// Ticking asks first. Unticking (under Finished) just puts the idea back.
+  /// Ticking asks: finished or thrown away? Unticking (under Finished) just puts the idea back.
   Future<void> _toggleDone(Map<String, dynamic> t) async {
     final provider = context.read<ThoughtProvider>();
     final id = t['id'] as String;
@@ -92,22 +92,40 @@ class _BrowseScreenState extends State<BrowseScreen> {
       return;
     }
     final title = (t['title'] ?? t['content'] ?? '').toString();
-    final yes = await showDialog<bool>(
+    final colors = AppColors.of(context.read<SettingsService>().theme);
+    // Green for finished, red for thrown away, each with its own icon and word.
+    Widget choice(BuildContext dialog, String key, String label, IconData icon, Color fill) => FilledButton.icon(
+          key: Key(key),
+          style: FilledButton.styleFrom(
+            backgroundColor: fill,
+            foregroundColor:
+                ThemeData.estimateBrightnessForColor(fill) == Brightness.dark ? Colors.white : Colors.black,
+            minimumSize: const Size(110, 44),
+          ),
+          onPressed: () => Navigator.pop(dialog, key),
+          icon: Icon(icon, size: 18),
+          label: Text(label),
+        );
+    final picked = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Mark as done?'),
+        title: const Text('Done, or trash?'),
         content: Text([
           title,
-          if (provider.isPinned(t)) 'It will also come off the Board.',
-          'You can find it later under Show: Finished.',
-        ].join('\n\n'), maxLines: 8, overflow: TextOverflow.ellipsis),
+          if (provider.isPinned(t)) 'Either way it comes off the Board.',
+          'Done: you did it. It is kept under Show: Finished.',
+          'Trash: you do not want it any more.',
+        ].join('\n\n'), maxLines: 10, overflow: TextOverflow.ellipsis),
+        actionsOverflowButtonSpacing: 8,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Done')),
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+          choice(dialog, 'browse_trash', 'Trash', Icons.delete_outline, colors.bad),
+          choice(dialog, 'browse_done', 'Done', Icons.check, colors.ok),
         ],
       ),
     );
-    if (yes == true) await provider.markDone(id, true);
+    if (picked == 'browse_done') await provider.markDone(id, true);
+    if (picked == 'browse_trash' && mounted) await _trash(t);
   }
 
   Future<void> _backToInbox(Map<String, dynamic> t) async {
